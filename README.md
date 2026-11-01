@@ -3,14 +3,33 @@
 <p align="center"><b>Character rigging for the form family: skeleton, skin, controls, face and retargeting from any mesh, on your own computer.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.0.1-f97316" alt="version v0.0.1" />
-  <img src="https://img.shields.io/badge/status-planning-555555" alt="status planning" />
+  <img src="https://img.shields.io/badge/version-v0.1.0-f97316" alt="version v0.1.0" />
+  <img src="https://img.shields.io/badge/status-early%20development-555555" alt="status early development" />
   <img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="license Apache 2.0" />
 </p>
 
 ## Status
 
-Planning. This repository holds the licence and notice only; no app code exists yet. The development plan is under review by the owner, and the build starts when it is approved.
+Early development, v0.1.0. FormRig opens a character (GLB, glTF, FBX, OBJ, STL, PLY, VRM), shows it in a 3D viewport with its skeleton, lets you inspect every joint, and saves `.frig` projects and GLB or glTF exports. Rigging itself (markers, skeleton generation, skinning, controls) arrives from v0.2.0 on, three phases per release.
+
+## Quick start
+
+```
+./formrig_oc_install     # backend venv, Rust engine module, frontend packages
+./formrig                # engine on 127.0.0.1:8270 and the window on http://localhost:5270
+```
+
+Desktop app: `./formrig install-desktop`, then `./formrig desktop dev`, or `./build_app` for an installable bundle. `./formrig doctor` checks the toolchain and ports; `./formrig help` lists every command.
+
+Needs Node 22, Python 3.12 or newer, and Rust (the pinned 1.99.1 installs through rustup). Linux desktop builds also need the WebKitGTK 4.1 development packages.
+
+| Service | Address | Variable |
+| --- | --- | --- |
+| Engine | 127.0.0.1:8270 | `FORMRIG_PORT` |
+| Window (dev) | localhost:5270, HMR 5271 | `FORMRIG_FRONTEND_PORT` |
+| Data folder | `~/Formrig` | `FORMRIG_DATA_DIR` |
+
+Both servers answer this computer only.
 
 ## What it will be
 
@@ -21,8 +40,8 @@ Planning. This repository holds the licence and notice only; no app code exists 
 - **Every target.** Exports for Unity, Unreal, Godot, VRM and VRChat, Blender and Maya, with retargeting of existing motion.
 - **Family member.** Released by formcompiler, installed and updated by formportal, and sends rigged assets to the other form apps.
 
-**Stack (planned):** Tauri 2 shell · vanilla TypeScript and Vite · three.js viewport · Python and FastAPI engine · Rust kernels · **Ports:** engine 8270, interface 5270, both on 127.0.0.1 only
+**Stack:** Tauri 2 shell · vanilla TypeScript and Vite · three.js viewport · Python and FastAPI service · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** 9 engine commands, 28 themes, 30 interface languages (English plus 29 tables)
 
 ## Licence
 
-Apache License 2.0, Copyright 2026 NodeAgentc, Inc. See `LICENSE` and `NOTICE`.
+Apache License 2.0, Copyright 2026 NodeAgentc, Inc. See `LICENSE`, `NOTICE` and `LICENSES.md`.
