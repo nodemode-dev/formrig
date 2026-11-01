@@ -59,6 +59,10 @@ export const ICONS: Record<string, string> = {
   shaded: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" fill-opacity=".35"/></svg>`,
   wireframe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="3.500" ry="8"/><path d="M4 12h16M5.500 7.500h13M5.500 16.500h13"/></svg>`,
   xray: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.500"/><path d="M12 7v10M12 10l-3 2M12 10l3 2" /><circle cx="12" cy="7" r="1.100" fill="currentColor"/></svg>`,
+  select: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.500 3.500l12.500 7-5.600 1.500-2.900 5.500z"/><path d="M12.400 12l4.600 6.500"/></svg>`,
+  orbit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.200"/><path d="M20.500 12c0 2.300-3.800 4.200-8.500 4.200S3.500 14.300 3.500 12 7.300 7.800 12 7.800c2.600 0 4.900.6 6.500 1.500"/><path d="M16.800 7.200l1.900 2.200-2.600 1"/></svg>`,
+  markers: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.500s-5.800-5.100-5.800-9.800a5.800 5.800 0 0 1 11.600 0c0 4.700-5.800 9.800-5.800 9.800z"/><circle cx="12" cy="10.600" r="2.100"/></svg>`,
+  paint: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18.300 3.700a2 2 0 0 1 2.900 2.900L12.400 15.400 9.500 12.500z"/><path d="M9 13.200c-2.100 0-3.800 1.700-3.800 3.800 0 1.400-.9 2.400-1.900 2.900 2.900 1 6.700 0 7.500-3.100"/></svg>`,
 };
 
 export function icon(name: string, size = 16): string {

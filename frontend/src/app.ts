@@ -86,6 +86,7 @@ export function startApp(): void {
   const onSummary = (s: DocSummary | null): void => {
     summary = s;
     if (!s) { status.setCounts(null, null); return; }
+    if (!session.active && (s.meshes.length > 0 || s.path)) session.set(s.path, s.dirty, s.name);
     status.setCounts(s.skeleton?.joints.length ?? 0, s.meshes.reduce((n, m) => n + m.triangles, 0));
     session.docName = s.name || session.docName;
     title();

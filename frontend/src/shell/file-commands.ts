@@ -34,7 +34,6 @@ export class Files {
   constructor(private readonly c: FileCtx) {}
 
   async refresh(): Promise<void> {
-    if (!this.c.session.active) return;
     try { this.c.onSummary(await this.c.engine.call<DocSummary>('doc.summary')); } catch { this.c.onSummary(null); }
   }
 

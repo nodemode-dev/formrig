@@ -17,3 +17,17 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 - `LayoutState` is `'inspector' | 'viewport'`, stored in `formrig.layout`.
 - Preferences for rigging defaults, AI models and plugins are stored only; nothing reads them yet in 0.1.0.
 - Drag and drop uses DOM events (Tauri drag-drop handler disabled); dropped files go through engine `upload()`.
+
+## VIEWPORT (engine client and workspace)
+
+- `engine/sse.ts` is a local copy of formfabric's fetch-stream reader (formfabric keeps it under `dock/`, which this app does not have); `events.ts` reads unnamed `data:` lines and keeps only `type: "engine.changed"`.
+- Joint markers and bone lines are drawn from `doc.summary` world matrices, not from the GLB bones, so picking and the tree share one index space. Markers are one InstancedMesh with depthTest off and constant screen size.
+- The model is parsed before the old one is removed; both swap inside one frame, so no blank render. Camera is kept unless the document identity (path, name, format) or a file.new/import/open event says otherwise.
+- Render on demand: a single rAF per request, continuing only while OrbitControls damping reports motion.
+
+## Integration (parent session)
+
+- A document that arrives without the shell's own file commands (an agent dispatch, later GoF and MCP) is adopted: `Files.refresh()` always asks for `doc.summary`, and `onSummary` marks the session active when the summary has a mesh or a path. Home then hides itself, the title and status bar name the document. Before this, Home covered a loaded model and the status read "No document".
+- Rail icons `select`, `orbit`, `markers`, `paint` added to `ui/icons.ts` in the 24-unit, 1.6-stroke style; the rail no longer falls back to `info`.
+- Checked in headless Chromium at 4x CPU throttle: `#app` visible before `app-ready` in 0 frames; female to male model swap removed 0 nodes under the workspace and kept the same canvas; no console errors.
+- Known small pop-in: the workspace empty card appears after the first `doc.summary` round trip in a fresh window. Home covers the stage at that moment by default, so it is not seen in the default flow; reserve it properly when the empty card is reworked.
