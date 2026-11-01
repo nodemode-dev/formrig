@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -e
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+say() { echo "[formrig] $*"; }
+[ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH"
+export PATH
+unset RUSTC RUSTC_WORKSPACE_WRAPPER RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS CARGO_BUILD_TARGET CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR CARGO_BUILD_RUSTC
+export RUSTC_WRAPPER="" CARGO_BUILD_RUSTC_WRAPPER=""
+command -v cargo >/dev/null 2>&1 || { say "cargo not found; install Rust from https://rustup.rs"; exit 1; }
+if [ -f "$ROOT/backend/venv/bin/activate" ]; then
+  . "$ROOT/backend/venv/bin/activate"
+elif [ -f "$ROOT/backend/venv/Scripts/activate" ]; then
+  . "$ROOT/backend/venv/Scripts/activate"
+else
+  say "backend/venv is missing; run ./formrig install first"
+  exit 1
+fi
+command -v maturin >/dev/null 2>&1 || pip install maturin==1.11.5
+cd "$ROOT/native"
+cargo build --workspace --release --exclude frg-py "$@"
+say "engine built in native/target/release"
+( cd "$ROOT/native/crates/frg-py" && CARGO_TARGET_DIR="$ROOT/native/target" maturin develop --release )
+python -c "import frg_engine; print('[formrig] python engine module', frg_engine.version())"

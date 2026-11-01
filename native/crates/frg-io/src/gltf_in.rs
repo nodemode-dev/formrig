@@ -1,0 +1,204 @@
+use std::collections::HashMap;
+use std::path::Path;
+
+use frg_core::{Document, Joint, Material, Mesh, Morph, Node, Skeleton, SkinSet};
+
+const MAX_DATA_URI: usize = 256 << 20;
+const MAX_BUFFER: u64 = 512 << 20;
+const MAX_TOTAL: u64 = 1 << 30;
+
+fn external(dir: &Path, uri: &str) -> Result<Vec<u8>, String> {
+    let name = uri.replace("%20", " ");
+    let refuse = || format!("the glTF buffer URI {uri} is not a plain relative path inside the model folder");
+    if name.is_empty() || name.contains(':') || name.contains('\\') || name.contains('\0') || name.starts_with('/') {
+        return Err(refuse());
+    }
+    let relative = Path::new(&name);
+    if relative.components().any(|c| !matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir)) {
+        return Err(refuse());
+    }
+    let root = dir.canonicalize().map_err(|e| format!("could not resolve the model folder: {e}"))?;
+    let full = root.join(relative).canonicalize().map_err(|e| format!("could not read buffer {name}: {e}"))?;
+    if !full.starts_with(&root) {
+        return Err(refuse());
+    }
+    let meta = std::fs::metadata(&full).map_err(|e| format!("could not read buffer {name}: {e}"))?;
+    if !meta.is_file() || meta.len() > MAX_BUFFER {
+        return Err(format!("the glTF buffer {name} is not a regular file under 512 MB"));
+    }
+    std::fs::read(&full).map_err(|e| format!("could not read buffer {name}: {e}"))
+}
+
+fn load_buffers(g: &gltf::Gltf, dir: Option<&Path>) -> Result<Vec<Vec<u8>>, String> {
+    let mut out = Vec::new();
+    let mut total = 0u64;
+    for b in g.document.buffers() {
+        let data = match b.source() {
+            gltf::buffer::Source::Bin => g.blob.clone().ok_or("the GLB has no binary chunk")?,
+            gltf::buffer::Source::Uri(uri) => {
+                if let Some(rest) = uri.strip_prefix("data:") {
+                    let (_, payload) = rest.split_once(',').ok_or("bad data URI")?;
+                    if payload.len() > MAX_DATA_URI {
+                        return Err("a glTF data URI is larger than 256 MB".into());
+                    }
+                    crate::b64::decode(payload)?
+                } else {
+                    external(dir.ok_or("a .gltf with external buffers needs a file path")?, uri)?
+                }
+            }
+        };
+        total += data.len() as u64;
+        if total > MAX_TOTAL {
+            return Err("the glTF buffers are larger than the import limit".into());
+        }
+        out.push(data);
+    }
+    Ok(out)
+}
+
+fn flat(m: [[f32; 4]; 4]) -> [f32; 16] {
+    let mut out = [0.0; 16];
+    for (c, col) in m.iter().enumerate() {
+        out[c * 4..c * 4 + 4].copy_from_slice(col);
+    }
+    out
+}
+
+pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
+    let g = gltf::Gltf::from_slice(bytes).map_err(|e| format!("not a valid glTF file: {e}"))?;
+    let buffers = load_buffers(&g, dir)?;
+    let data = |b: gltf::Buffer| buffers.get(b.index()).map(|v| v.as_slice());
+    let src = &g.document;
+    let mut doc = Document::default();
+
+    for m in src.materials() {
+        doc.materials.push(Material { name: m.name().unwrap_or("").to_string(), base_color: m.pbr_metallic_roughness().base_color_factor() });
+    }
+    for n in src.nodes() {
+        let (t, r, s) = n.transform().decomposed();
+        let name = n.name().map_or_else(|| format!("node_{}", n.index()), str::to_string);
+        doc.nodes.push(Node { name, children: n.children().map(|c| c.index()).collect(), translation: t, rotation: r, scale: s, ..Node::default() });
+    }
+    for i in 0..doc.nodes.len() {
+        for c in doc.nodes[i].children.clone() {
+            if doc.nodes[c].parent.is_some() {
+                return Err("the glTF node graph is not a tree".into());
+            }
+            doc.nodes[c].parent = Some(i);
+        }
+    }
+    let world = doc.world_matrices();
+
+    let first_skin = src.skins().next();
+    let mut joint_of: HashMap<usize, usize> = HashMap::new();
+    if let Some(skin) = &first_skin {
+        let nodes: Vec<usize> = skin.joints().map(|n| n.index()).collect();
+        for (k, n) in nodes.iter().enumerate() {
+            joint_of.insert(*n, k);
+        }
+        let ibm: Option<Vec<[f32; 16]>> = skin.reader(data).read_inverse_bind_matrices().map(|it| it.map(flat).collect());
+        let mut joints = Vec::new();
+        for (k, n) in nodes.iter().enumerate() {
+            let inverse_bind = match ibm.as_ref().and_then(|v| v.get(k)) {
+                Some(m) => *m,
+                None => world[*n].inverse().to_cols_array(),
+            };
+            let mut parent = None;
+            let mut up = doc.nodes[*n].parent;
+            while let Some(p) = up {
+                if let Some(j) = joint_of.get(&p) {
+                    parent = Some(*j);
+                    break;
+                }
+                up = doc.nodes[p].parent;
+            }
+            joints.push(Joint { name: doc.nodes[*n].name.clone(), node: *n, parent, inverse_bind });
+        }
+        doc.skeleton = Some(Skeleton { joints });
+    }
+    if src.skins().len() > 1 {
+        doc.warnings.push(format!("the file has {} skins; only the first is kept", src.skins().len()));
+    }
+    let joint_count = joint_of.len();
+
+    let mut built: HashMap<(usize, bool), Vec<usize>> = HashMap::new();
+    for node in src.nodes() {
+        let Some(mesh) = node.mesh() else { continue };
+        let skinned = first_skin.is_some() && node.skin().map(|s| s.index()) == first_skin.as_ref().map(|s| s.index());
+        if node.skin().is_some() && !skinned {
+            doc.warnings.push(format!("node {} uses a skin other than the first; its weights are dropped", doc.nodes[node.index()].name));
+        }
+        let key = (mesh.index(), skinned);
+        if let std::collections::hash_map::Entry::Vacant(slot) = built.entry(key) {
+            let mut made = Vec::new();
+            for (pi, prim) in mesh.primitives().enumerate() {
+                if prim.mode() != gltf::mesh::Mode::Triangles {
+                    doc.warnings.push(format!("mesh {} primitive {pi} is not a triangle list and was skipped", mesh.index()));
+                    continue;
+                }
+                let reader = prim.reader(data);
+                let Some(pos) = reader.read_positions() else { continue };
+                let positions: Vec<[f32; 3]> = pos.collect();
+                let n = positions.len();
+                let indices: Vec<u32> = match reader.read_indices() {
+                    Some(ix) => ix.into_u32().collect(),
+                    None => (0..n as u32).collect(),
+                };
+                let mut out = Mesh {
+                    name: match (mesh.name(), mesh.primitives().len()) {
+                        (Some(name), 1) => name.to_string(),
+                        (Some(name), _) => format!("{name}_{pi}"),
+                        (None, _) => format!("mesh_{}_{pi}", mesh.index()),
+                    },
+                    positions,
+                    indices: indices.as_chunks::<3>().0.iter().flatten().copied().collect(),
+                    material: prim.material().index(),
+                    ..Mesh::default()
+                };
+                out.normals = reader.read_normals().map(|it| it.collect()).unwrap_or_default();
+                out.uvs = reader.read_tex_coords(0).map(|it| it.into_f32().collect()).unwrap_or_default();
+                if out.normals.len() != n {
+                    out.compute_normals();
+                }
+                if out.uvs.len() != n {
+                    out.uvs.clear();
+                }
+                if skinned {
+                    for set in 0..2u32 {
+                        let (Some(j), Some(w)) = (reader.read_joints(set), reader.read_weights(set)) else { break };
+                        let joints: Vec<[u16; 4]> = j.into_u16().collect();
+                        let weights: Vec<[f32; 4]> = w.into_f32().collect();
+                        if joints.len() != n || weights.len() != n || joints.iter().any(|v| v.iter().any(|x| *x as usize >= joint_count)) {
+                            doc.warnings.push(format!("mesh {} has a malformed skin set and its weights were dropped", out.name));
+                            out.skin.clear();
+                            break;
+                        }
+                        out.skin.push(SkinSet { joints, weights });
+                    }
+                    out.normalize_weights();
+                }
+                for (ti, (dp, dn, _)) in reader.read_morph_targets().enumerate() {
+                    let positions: Vec<[f32; 3]> = dp.map(|it| it.collect()).unwrap_or_else(|| vec![[0.0; 3]; n]);
+                    let normals: Vec<[f32; 3]> = dn.map(|it| it.collect()).unwrap_or_default();
+                    if positions.len() != n || (!normals.is_empty() && normals.len() != n) {
+                        doc.warnings.push(format!("mesh {} has a malformed morph target {ti} and it was dropped", out.name));
+                        continue;
+                    }
+                    out.morphs.push(Morph { name: format!("target_{ti}"), positions, normals });
+                }
+                let weights = mesh.weights().map(<[f32]>::to_vec).unwrap_or_default();
+                out.morph_weights = (0..out.morphs.len()).map(|i| weights.get(i).copied().unwrap_or(0.0)).collect();
+                doc.meshes.push(out);
+                made.push(doc.meshes.len() - 1);
+            }
+            slot.insert(made);
+        }
+        let made = built[&key].clone();
+        doc.nodes[node.index()].skinned = made.iter().any(|m| doc.meshes[*m].skinned());
+        doc.nodes[node.index()].meshes = made;
+    }
+    if doc.meshes.is_empty() && doc.nodes.is_empty() {
+        return Err("the glTF file has no meshes".into());
+    }
+    Ok(doc)
+}

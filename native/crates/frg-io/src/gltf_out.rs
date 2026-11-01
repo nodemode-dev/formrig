@@ -1,0 +1,251 @@
+use std::collections::HashMap;
+
+use frg_core::Document;
+use serde_json::{json, Map, Value};
+
+const F32: u32 = 5126;
+const U16: u32 = 5123;
+const U32: u32 = 5125;
+const ARRAY: u32 = 34962;
+const ELEMENTS: u32 = 34963;
+
+#[derive(Default)]
+struct Builder {
+    bin: Vec<u8>,
+    views: Vec<Value>,
+    accessors: Vec<Value>,
+}
+
+impl Builder {
+    fn accessor(&mut self, bytes: &[u8], target: Option<u32>, component: u32, count: usize, kind: &str, bounds: Option<(Vec<f32>, Vec<f32>)>) -> usize {
+        while !self.bin.len().is_multiple_of(4) {
+            self.bin.push(0);
+        }
+        let mut view = json!({"buffer": 0, "byteOffset": self.bin.len(), "byteLength": bytes.len()});
+        if let Some(t) = target {
+            view["target"] = json!(t);
+        }
+        self.bin.extend_from_slice(bytes);
+        self.views.push(view);
+        let mut acc = json!({"bufferView": self.views.len() - 1, "componentType": component, "count": count, "type": kind});
+        if let Some((min, max)) = bounds {
+            acc["min"] = json!(min);
+            acc["max"] = json!(max);
+        }
+        self.accessors.push(acc);
+        self.accessors.len() - 1
+    }
+
+    fn floats(&mut self, data: &[f32], target: Option<u32>, count: usize, kind: &str, bounds: Option<(Vec<f32>, Vec<f32>)>) -> usize {
+        let bytes: Vec<u8> = data.iter().flat_map(|f| f.to_le_bytes()).collect();
+        self.accessor(&bytes, target, F32, count, kind, bounds)
+    }
+}
+
+fn vec3_bounds(items: &[[f32; 3]]) -> (Vec<f32>, Vec<f32>) {
+    let mut min = [f32::INFINITY; 3];
+    let mut max = [f32::NEG_INFINITY; 3];
+    for p in items {
+        for k in 0..3 {
+            min[k] = min[k].min(p[k]);
+            max[k] = max[k].max(p[k]);
+        }
+    }
+    (min.to_vec(), max.to_vec())
+}
+
+fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), String> {
+    doc.validate()?;
+    let mut b = Builder::default();
+
+    let mut prim_values: Vec<Value> = Vec::new();
+    let mut prim_names: Vec<Vec<String>> = Vec::new();
+    let mut prim_weights: Vec<Vec<f32>> = Vec::new();
+    for mesh in &doc.meshes {
+        let mut attrs = Map::new();
+        let flat: Vec<f32> = mesh.positions.iter().flatten().copied().collect();
+        attrs.insert("POSITION".into(), json!(b.floats(&flat, Some(ARRAY), mesh.positions.len(), "VEC3", Some(vec3_bounds(&mesh.positions)))));
+        if !mesh.normals.is_empty() {
+            let flat: Vec<f32> = mesh.normals.iter().flatten().copied().collect();
+            attrs.insert("NORMAL".into(), json!(b.floats(&flat, Some(ARRAY), mesh.normals.len(), "VEC3", None)));
+        }
+        if !mesh.uvs.is_empty() {
+            let flat: Vec<f32> = mesh.uvs.iter().flatten().copied().collect();
+            attrs.insert("TEXCOORD_0".into(), json!(b.floats(&flat, Some(ARRAY), mesh.uvs.len(), "VEC2", None)));
+        }
+        for (si, set) in mesh.skin.iter().enumerate() {
+            let bytes: Vec<u8> = set.joints.iter().flatten().flat_map(|j| j.to_le_bytes()).collect();
+            attrs.insert(format!("JOINTS_{si}"), json!(b.accessor(&bytes, Some(ARRAY), U16, set.joints.len(), "VEC4", None)));
+            let flat: Vec<f32> = set.weights.iter().flatten().copied().collect();
+            attrs.insert(format!("WEIGHTS_{si}"), json!(b.floats(&flat, Some(ARRAY), set.weights.len(), "VEC4", None)));
+        }
+        let mut prim = json!({"attributes": Value::Object(attrs), "mode": 4});
+        if !mesh.indices.is_empty() {
+            let bytes: Vec<u8> = mesh.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+            prim["indices"] = json!(b.accessor(&bytes, Some(ELEMENTS), U32, mesh.indices.len(), "SCALAR", None));
+        }
+        if let Some(m) = mesh.material {
+            if m < doc.materials.len() {
+                prim["material"] = json!(m);
+            }
+        }
+        if !mesh.morphs.is_empty() {
+            let mut targets = Vec::new();
+            for morph in &mesh.morphs {
+                let mut t = Map::new();
+                let flat: Vec<f32> = morph.positions.iter().flatten().copied().collect();
+                t.insert("POSITION".into(), json!(b.floats(&flat, Some(ARRAY), morph.positions.len(), "VEC3", Some(vec3_bounds(&morph.positions)))));
+                if !morph.normals.is_empty() {
+                    let flat: Vec<f32> = morph.normals.iter().flatten().copied().collect();
+                    t.insert("NORMAL".into(), json!(b.floats(&flat, Some(ARRAY), morph.normals.len(), "VEC3", None)));
+                }
+                targets.push(Value::Object(t));
+            }
+            prim["targets"] = Value::Array(targets);
+        }
+        prim_values.push(prim);
+        prim_names.push(mesh.morphs.iter().map(|m| m.name.clone()).collect());
+        prim_weights.push((0..mesh.morphs.len()).map(|i| mesh.morph_weights.get(i).copied().unwrap_or(0.0)).collect());
+    }
+
+    let mut gltf_meshes: Vec<Value> = Vec::new();
+    let mut by_group: HashMap<Vec<usize>, usize> = HashMap::new();
+    let mut group_of = |ids: &[usize], gltf_meshes: &mut Vec<Value>| -> usize {
+        if let Some(i) = by_group.get(ids) {
+            return *i;
+        }
+        let first = ids[0];
+        let mut m = json!({"name": doc.meshes[first].name, "primitives": ids.iter().map(|i| prim_values[*i].clone()).collect::<Vec<_>>()});
+        if !prim_weights[first].is_empty() {
+            m["weights"] = json!(prim_weights[first]);
+            m["extras"] = json!({"targetNames": prim_names[first]});
+        }
+        gltf_meshes.push(m);
+        by_group.insert(ids.to_vec(), gltf_meshes.len() - 1);
+        gltf_meshes.len() - 1
+    };
+
+    let has_skin = doc.skeleton.as_ref().is_some_and(|s| !s.joints.is_empty());
+    let mut nodes: Vec<Value> = Vec::new();
+    let mut placed = vec![false; doc.meshes.len()];
+    for node in &doc.nodes {
+        let mut n = Map::new();
+        n.insert("name".into(), json!(node.name));
+        if !node.children.is_empty() {
+            n.insert("children".into(), json!(node.children));
+        }
+        if node.translation != [0.0; 3] {
+            n.insert("translation".into(), json!(node.translation));
+        }
+        if node.rotation != [0.0, 0.0, 0.0, 1.0] {
+            n.insert("rotation".into(), json!(node.rotation));
+        }
+        if node.scale != [1.0; 3] {
+            n.insert("scale".into(), json!(node.scale));
+        }
+        if !node.meshes.is_empty() {
+            node.meshes.iter().for_each(|m| placed[*m] = true);
+            n.insert("mesh".into(), json!(group_of(&node.meshes, &mut gltf_meshes)));
+            if has_skin && node.meshes.iter().any(|m| doc.meshes[*m].skinned()) {
+                n.insert("skin".into(), json!(0));
+            }
+        }
+        nodes.push(Value::Object(n));
+    }
+    let mut roots: Vec<usize> = doc.roots();
+    for (mi, mesh) in doc.meshes.iter().enumerate() {
+        if placed[mi] {
+            continue;
+        }
+        let mut n = json!({"name": mesh.name, "mesh": group_of(&[mi], &mut gltf_meshes)});
+        if has_skin && mesh.skinned() {
+            n["skin"] = json!(0);
+        }
+        nodes.push(n);
+        roots.push(nodes.len() - 1);
+    }
+
+    let mut root = Map::new();
+    root.insert("asset".into(), json!({"version": "2.0", "generator": format!("FormRig {}", frg_core::ENGINE_VERSION)}));
+    root.insert("scene".into(), json!(0));
+    root.insert("scenes".into(), json!([{"name": doc.name, "nodes": roots}]));
+    if !nodes.is_empty() {
+        root.insert("nodes".into(), Value::Array(nodes));
+    }
+    if !gltf_meshes.is_empty() {
+        root.insert("meshes".into(), Value::Array(gltf_meshes));
+    }
+    if !doc.materials.is_empty() {
+        let mats: Vec<Value> = doc
+            .materials
+            .iter()
+            .map(|m| {
+                let mut v = json!({"name": m.name, "pbrMetallicRoughness": {"baseColorFactor": m.base_color, "metallicFactor": 0.0, "roughnessFactor": 0.8}});
+                if m.base_color[3] < 1.0 {
+                    v["alphaMode"] = json!("BLEND");
+                }
+                v
+            })
+            .collect();
+        root.insert("materials".into(), Value::Array(mats));
+    }
+    if let Some(skeleton) = doc.skeleton.as_ref().filter(|s| !s.joints.is_empty()) {
+        let ibm: Vec<f32> = skeleton.joints.iter().flat_map(|j| j.inverse_bind).collect();
+        let acc = b.floats(&ibm, None, skeleton.joints.len(), "MAT4", None);
+        let mut skin = json!({"joints": skeleton.joints.iter().map(|j| j.node).collect::<Vec<_>>(), "inverseBindMatrices": acc});
+        if let Some(r) = skeleton.joints.iter().find(|j| j.parent.is_none()) {
+            skin["skeleton"] = json!(r.node);
+        }
+        root.insert("skins".into(), json!([skin]));
+    }
+    if !b.bin.is_empty() {
+        while !b.bin.len().is_multiple_of(4) {
+            b.bin.push(0);
+        }
+        let mut buffer = json!({"byteLength": b.bin.len()});
+        if let Some(uri) = buffer_uri {
+            buffer["uri"] = json!(uri);
+        }
+        root.insert("buffers".into(), json!([buffer]));
+        root.insert("bufferViews".into(), Value::Array(b.views));
+        root.insert("accessors".into(), Value::Array(b.accessors));
+    }
+    Ok((Value::Object(root), b.bin))
+}
+
+fn pad(buf: &mut Vec<u8>, with: u8) {
+    while !buf.len().is_multiple_of(4) {
+        buf.push(with);
+    }
+}
+
+pub fn to_glb(doc: &Document) -> Result<Vec<u8>, String> {
+    let (json, bin) = build(doc, None)?;
+    let mut text = serde_json::to_vec(&json).map_err(|e| e.to_string())?;
+    pad(&mut text, b' ');
+    let mut bin = bin;
+    pad(&mut bin, 0);
+    let mut total = 12 + 8 + text.len();
+    if !bin.is_empty() {
+        total += 8 + bin.len();
+    }
+    let mut out = Vec::with_capacity(total);
+    out.extend_from_slice(b"glTF");
+    out.extend_from_slice(&2u32.to_le_bytes());
+    out.extend_from_slice(&(total as u32).to_le_bytes());
+    out.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    out.extend_from_slice(b"JSON");
+    out.extend_from_slice(&text);
+    if !bin.is_empty() {
+        out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"BIN\0");
+        out.extend_from_slice(&bin);
+    }
+    Ok(out)
+}
+
+pub fn to_gltf(doc: &Document, bin_name: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let (json, bin) = build(doc, Some(bin_name))?;
+    let text = serde_json::to_vec_pretty(&json).map_err(|e| e.to_string())?;
+    Ok((text, bin))
+}

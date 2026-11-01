@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["nodemode-ai"]
+rust-version = "1.88"
+publish = false
+
+[workspace.dependencies]
+frg-core = { path = "crates/frg-core" }
+frg-io = { path = "crates/frg-io" }
+frg-commands = { path = "crates/frg-commands" }
+glam = "0.34"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1
