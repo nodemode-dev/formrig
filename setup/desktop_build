@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+frg_rust_env
+"$FRG_ROOT/setup/build_frontend"
+"$FRG_ROOT/setup/freeze_backend"
+cd "$FRG_ROOT"
+[ -f src-tauri/icons/icon.icns ] || frontend/node_modules/.bin/tauri icon assets/formrig_icon.png -o src-tauri/icons
+frontend/node_modules/.bin/tauri build "$@"
+frg_say "bundles are in src-tauri/target/release/bundle"

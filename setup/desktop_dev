@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+frg_rust_env
+triple="$(frg_target_triple)" || frg_die "rustc not found; run ./formrig install-desktop"
+[ -x "$FRG_ROOT/src-tauri/binaries/formrig-engine-${triple}$(frg_exe)" ] || [ -x "$FRG_ROOT/src-tauri/engine/formrig-engine" ] || "$FRG_ROOT/setup/freeze_backend"
+cd "$FRG_ROOT"
+exec frontend/node_modules/.bin/tauri dev "$@"

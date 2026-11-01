@@ -1,0 +1,6 @@
+{
+  "bundle": {
+    "externalBin": [],
+    "resources": { "../LICENSE": "LICENSE", "../NOTICE": "NOTICE", "engine": "engine" }
+  }
+}

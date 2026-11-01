@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+frg_rust_env
+sign_engine() {
+  local ent="$FRG_ROOT/src-tauri/entitlements.plist" f info signed=0 kept=0
+  local files=()
+  while IFS= read -r f; do
+    if file -b "$f" | grep -Eq 'Mach-O.*(executable|shared library|bundle)'; then files+=("$f"); fi
+  done < <(find "$1" -type f | awk -F/ '{print NF "\t" $0}' | sort -rn | cut -f2-)
+  for f in "${files[@]}"; do
+    info="$(codesign -d --verbose=4 "$f" 2>&1 || true)"
+    if printf '%s\n' "$info" | grep -q '^Timestamp=' \
+      && printf '%s\n' "$info" | grep -Eq '^CodeDirectory .*flags=[^ ]*runtime' \
+      && ! printf '%s\n' "$info" | grep -q '^Signature=adhoc' \
+      && codesign -d --entitlements - "$f" 2>/dev/null | grep -q 'com.apple.security.cs.disable-library-validation'; then
+      kept=$((kept + 1))
+      continue
+    fi
+    codesign --force --timestamp --options runtime --entitlements "$ent" --sign "$APPLE_SIGNING_IDENTITY" "$f"
+    signed=$((signed + 1))
+  done
+  for f in "${files[@]}"; do codesign --verify "$f" || frg_die "engine file failed its signature check: $f"; done
+  frg_say "engine signed: ${#files[@]} Mach-O files, $signed signed here, $kept already signed by PyInstaller"
+}
+frg_venv
+python -c "import PyInstaller" 2>/dev/null || frg_die "PyInstaller missing, run ./formrig install-desktop"
+triple="$(frg_target_triple)" || frg_die "rustc not found; install Rust or set FRG_TARGET"
+[ -f "$FRG_ROOT/frontend/dist/index.html" ] || "$FRG_ROOT/setup/build_frontend"
+( cd "$FRG_ROOT/backend" && python -c "import frg_engine, app; assert frg_engine.version() == app.__version__" ) 2>/dev/null || "$FRG_ROOT/setup/engine_build"
+cd "$FRG_ROOT/backend"
+sep=":"
+[ "$(frg_os)" = windows ] && sep=";"
+ext="$(frg_exe)"
+src="$(frg_native_path "$FRG_ROOT")"
+extra=()
+[ -z "${FRG_PYI_ARCH:-}" ] || extra+=(--target-arch "$FRG_PYI_ARCH")
+mode=--onefile
+if [ "$(frg_os)" = macos ]; then
+  mode=--onedir
+  [ -z "${APPLE_SIGNING_IDENTITY:-}" ] || extra+=(--codesign-identity "$APPLE_SIGNING_IDENTITY" --osx-entitlements-file "$FRG_ROOT/src-tauri/entitlements.plist")
+fi
+rm -rf build/pyinstaller dist-engine
+pyinstaller --noconfirm --clean "$mode" --name formrig-engine \
+  --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
+  --add-data "$src/frontend/dist${sep}frontend_dist" \
+  --collect-submodules app --collect-submodules uvicorn --collect-all frg_engine \
+  "${extra[@]}" \
+  "$src/backend/formrig_engine.py"
+if [ "$mode" = --onedir ]; then
+  out="$FRG_ROOT/src-tauri/engine"
+  rm -rf "$out"
+  cp -R dist-engine/formrig-engine "$out"
+  [ -z "${APPLE_SIGNING_IDENTITY:-}" ] || sign_engine "$out"
+  "$out/formrig-engine" --selfcheck
+  frg_say "engine folder ready: $out"
+  exit 0
+fi
+mkdir -p "$FRG_ROOT/src-tauri/binaries"
+out="$FRG_ROOT/src-tauri/binaries/formrig-engine-${triple}${ext}"
+cp "dist-engine/formrig-engine${ext}" "$out"
+"$out" --selfcheck
+frg_say "sidecar ready: $out"
