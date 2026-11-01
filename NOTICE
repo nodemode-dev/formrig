@@ -12,6 +12,13 @@ their owners.
 
 Third-party material
 
-No third-party code ships yet. Every dependency, model weight and dataset added later is
-listed in LICENSES.md with its version, licence, where it ships and what the licence asks of
-us, and is cleared against the policy in DEV_PLAN.md before it is added.
+Every third-party item that ships with FormRig or builds it is listed in LICENSES.md with
+its version, licence, where it ships and what the licence asks of us. These obligations must
+travel with the app.
+
+MPL-2.0, unmodified. The Rust crates cssparser, cssparser-macros, dtoa-short, option-ext and
+selectors (linked into the desktop binary through Tauri) are licensed under the Mozilla
+Public License 2.0. They are distributed unmodified; their source is the published crate on
+crates.io.
+
+Fonts. Inter and JetBrains Mono are licensed under the SIL Open Font License 1.1.
