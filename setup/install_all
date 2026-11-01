@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+frg_rust_env
+command -v cargo >/dev/null 2>&1 || frg_die "Rust is not installed; the engine needs it. Install from https://rustup.rs"
+frg_say "installing backend"
+( cd "$FRG_ROOT/backend" && ./oc_install )
+frg_say "building the engine"
+"$FRG_ROOT/setup/engine_build"
+frg_say "installing frontend"
+( cd "$FRG_ROOT/frontend" && ./oc_install )
+frg_say "done. Boot with ./formrig"

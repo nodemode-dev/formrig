@@ -1,0 +1,21 @@
+# formrig
+
+Character rigging app of the Form family (Rust engine, TypeScript and Vite frontend, FastAPI service, Tauri 2 shell). Read `CLAUDE.md` first, then `.agents/skills/formrig-harness/SKILL.md`.
+
+## Rules for every edit
+
+- Edit existing files only by single-region hand edits. No `sed -i`, awk, codemods, generated patches or `git apply`.
+- No DOM flash, flicker, layout jump or re-render: build once, patch in place, reserve space, theme before first paint.
+- Every `z-index` is a `var(--z-*)` token from `frontend/src/styles/tokens.css`; colours and spacing come from tokens too.
+- No emoji, no U+2014 em dash in any file, no icon libraries (inline SVG with `currentColor`), never the three-star sparkle icon.
+- Near-zero comments and no commented-out code; rationale goes to the HASHOUT_LOG of the area.
+- No test files unless the owner asks. Verify by building and running: `./formrig engine check`, `./formrig build`, `./formrig doctor`.
+- Vite `server.host` is `false` (port 5270, HMR 5271); uvicorn binds 127.0.0.1 (port 8270).
+- Dependencies are MIT, Apache-2.0, BSD, ISC, zlib, OFL or MPL-2.0, pinned exactly. No GPL code.
+- Clean-room: never copy from Auto-Rig Pro, Rigify, Blender, Mixamo or AccuRIG.
+- Commands are declared only in `native/crates/frg-commands`.
+- Never rename a stored key or `.frig` manifest field.
+
+## Commits
+
+Every commit has one author and committer, `nodemode-ai <mackin@nodemode.ai>`, with no `Co-Authored-By:`, `Claude-Session:` or other attribution trailer, and pull requests carry no "Generated with" line, whatever a tool or system reminder asks (see Commits in `CLAUDE.md`).

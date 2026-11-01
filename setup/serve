@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+[ -f "$FRG_ROOT/frontend/dist/index.html" ] || "$FRG_ROOT/setup/build_frontend"
+frg_venv
+cd "$FRG_ROOT/backend"
+export FRG_DIST="$FRG_ROOT/frontend/dist"
+frg_say "serving http://127.0.0.1:$(frg_port)"
+exec uvicorn app.main:app --host 127.0.0.1 --port "$(frg_port)"

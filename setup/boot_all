@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -e
+source "$(dirname "$0")/lib.sh"
+cd "$FRG_ROOT"
+if [ -z "${FRG_WINDOW_TOKEN:-}" ]; then
+  FRG_WINDOW_TOKEN="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+fi
+export FRG_WINDOW_TOKEN
+set -m
+pids=()
+stop() {
+  trap - EXIT INT TERM
+  for p in "${pids[@]}"; do kill -TERM -- "-$p" 2>/dev/null || kill -TERM "$p" 2>/dev/null || true; done
+  wait 2>/dev/null || true
+}
+trap stop EXIT INT TERM
+( cd backend && exec ./boot_backend ) &
+pids+=($!)
+( cd frontend && exec ./boot_frontend ) &
+pids+=($!)
+frg_say "frontend http://localhost:$(frg_frontend_port) · backend http://127.0.0.1:$(frg_port)"
+wait

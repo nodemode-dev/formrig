@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+source "$(dirname "$0")/lib.sh"
+fail=0
+ok() { printf '  %sok%s     %s\n' "$FRG_C_OK" "$FRG_C_OFF" "$1"; }
+bad() { printf '  %sFAIL%s   %s · %s\n' "$FRG_C_BAD" "$FRG_C_OFF" "$1" "$2"; fail=1; }
+warn() { printf '  %swarn%s   %s · %s\n' "$FRG_C_WARN" "$FRG_C_OFF" "$1" "$2"; }
+frg_rust_env
+frg_say "doctor · $(frg_os)"
+if command -v node >/dev/null 2>&1 && node -e 'const [m,n]=process.versions.node.split(".").map(Number);process.exit((m===22&&n>=12)||m>=23?0:1)'; then ok "node $(node -v)"; else bad "node" "Node 22 is required"; fi
+if command -v npm >/dev/null 2>&1; then ok "npm $(npm -v)"; else bad "npm" "install npm with Node 22"; fi
+if py="$(frg_python)"; then ok "python $("$py" -V 2>&1 | awk '{print $2}')"; else bad "python" "Python 3.12+ is required"; fi
+if command -v rustup >/dev/null 2>&1; then
+  if rustup toolchain list 2>/dev/null | grep -q '^1\.99\.1'; then ok "rustup toolchain 1.99.1"; else warn "rust toolchain" "1.99.1 is pinned in rust-toolchain.toml; it installs on the first cargo run, or run: rustup toolchain install 1.99.1"; fi
+elif command -v rustc >/dev/null 2>&1; then
+  v="$(rustc --version | awk '{print $2}')"
+  if [ "$v" = "1.99.1" ]; then ok "rust $v"; else warn "rust $v" "1.99.1 is pinned; install rustup from https://rustup.rs"; fi
+else
+  bad "rust" "the engine needs https://rustup.rs"
+fi
+if command -v cargo >/dev/null 2>&1; then ok "cargo"; else bad "cargo" "install Rust from https://rustup.rs"; fi
+vpy="$(frg_venv_python 2>/dev/null)" || vpy=""
+if [ -n "$vpy" ]; then ok "backend venv"; else warn "backend venv" "run ./formrig install"; fi
+if [ -n "$vpy" ] && "$vpy" -m maturin --version >/dev/null 2>&1; then ok "maturin $("$vpy" -m maturin --version | awk '{print $2}') (venv)"
+elif command -v maturin >/dev/null 2>&1; then ok "maturin $(maturin --version | awk '{print $2}')"
+else warn "maturin" "run ./formrig install"; fi
+if [ -n "$vpy" ] && "$vpy" -c 'import frg_engine' >/dev/null 2>&1; then ok "frg_engine importable ($("$vpy" -c 'import frg_engine; print(frg_engine.version())' 2>/dev/null))"; else warn "frg_engine" "run ./formrig engine build"; fi
+if [ -d "$FRG_ROOT/frontend/node_modules" ]; then ok "frontend node_modules"; else warn "frontend node_modules" "run ./formrig install"; fi
+if [ "$(frg_os)" = linux ]; then
+  if pkg-config --exists webkit2gtk-4.1 2>/dev/null; then ok "webkit2gtk-4.1 for desktop builds"; else warn "webkit2gtk-4.1" "desktop builds need the packages ./formrig install-desktop lists"; fi
+fi
+if [ -n "${py:-}" ] && [ -d "$FRG_ROOT/frontend/src/ui/i18n" ]; then
+  if (cd "$FRG_ROOT" && "$py" -I setup/i18n.py check >/dev/null 2>&1); then ok "interface translations complete"; else warn "interface translations" "run ./formrig i18n check"; fi
+fi
+for port in "$(frg_frontend_port)" "$(frg_port)"; do
+  if frg_port_busy "$port"; then warn "port $port" "already in use"; else ok "port $port free"; fi
+done
+if [ "$fail" = 0 ]; then frg_say "ready"; else frg_say "fix the FAIL lines above"; fi
+exit "$fail"

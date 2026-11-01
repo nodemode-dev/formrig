@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")"
+command -v npm >/dev/null 2>&1 || { echo "[formrig] npm is required (Node 22)" >&2; exit 1; }
+npm install
