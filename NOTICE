@@ -1,0 +1,17 @@
+formrig
+Copyright 2026 NodeAgentc, Inc.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+formrig is an independent work written from a behaviour specification. Apart from the
+owner's own form-family code, it contains no source code, assets, text or trademarks taken
+from any other application. Products named in the documentation (Auto-Rig Pro, Mixamo,
+AccuRIG, Maya, 3ds Max, Houdini, Unreal Engine, Unity, Blender, VRM, VRChat) are named only
+to describe compatibility and feature parity; formrig is not affiliated with or endorsed by
+their owners.
+
+Third-party material
+
+No third-party code ships yet. Every dependency, model weight and dataset added later is
+listed in LICENSES.md with its version, licence, where it ships and what the licence asks of
+us, and is cleared against the policy in DEV_PLAN.md before it is added.
