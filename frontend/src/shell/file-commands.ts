@@ -1,0 +1,192 @@
+import type { Command, Commands } from '../ui/commands';
+import { askSaveChanges, promptName } from '../ui/dialogs';
+import { t } from '../ui/i18n';
+import type { Prefs } from '../ui/prefs';
+import type { EngineApi } from './deps';
+import { MODEL_EXT, PROJECT_EXT, exportFolder, nativeDialogs, pickBrowserFile, pickOpen, pickSave } from './file-dialog';
+import type { Session } from './session';
+import type { StatusBar } from './statusbar';
+
+export interface DocSummary {
+  name: string;
+  path: string | null;
+  source_format: string | null;
+  dirty: boolean;
+  bounds: { min: number[]; max: number[] } | null;
+  meshes: Array<{ name: string; vertices: number; triangles: number; skinned: boolean; morphs: number; influences: number }>;
+  skeleton: { joints: Array<{ index: number; name: string; parent: number | null }> } | null;
+  warnings: string[];
+}
+
+export interface FileCtx {
+  commands: Commands;
+  engine: EngineApi;
+  status: StatusBar;
+  session: Session;
+  prefs: () => Prefs;
+  toast: (text: string, kind?: 'info' | 'error') => void;
+  onSummary: (s: DocSummary | null) => void;
+}
+
+const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+export class Files {
+  constructor(private readonly c: FileCtx) {}
+
+  async refresh(): Promise<void> {
+    if (!this.c.session.active) return;
+    try { this.c.onSummary(await this.c.engine.call<DocSummary>('doc.summary')); } catch { this.c.onSummary(null); }
+  }
+
+  private async guard<T>(label: string, run: () => Promise<T>): Promise<T | undefined> {
+    const end = this.c.status.working(label);
+    try { return await run(); } catch (err) {
+      this.c.toast(message(err), 'error');
+      this.c.status.setHint(message(err), true);
+      return undefined;
+    } finally { end(); }
+  }
+
+  private async mayReplace(): Promise<boolean> {
+    const s = this.c.session;
+    if (!s.active || !s.dirty || !this.c.prefs().askBeforeReplace) return true;
+    const choice = await askSaveChanges(s.name());
+    if (choice === 'cancel') return false;
+    if (choice === 'save') await this.save();
+    return true;
+  }
+
+  async newRig(): Promise<void> {
+    if (!(await this.mayReplace())) return;
+    await this.guard('New Rig', async () => {
+      await this.c.engine.call('file.new', {});
+      this.c.session.set(null, false, 'Untitled');
+      await this.refresh();
+    });
+  }
+
+  private landed(s: DocSummary, remember: string | null, kind: 'project' | 'model', project: string | null): void {
+    this.c.session.set(project, false, s.name || '');
+    if (remember) this.c.session.remember(remember, kind, this.c.prefs().recentFileCount);
+    this.c.onSummary(s);
+    void this.c.session.pull();
+  }
+
+  async importPath(path: string): Promise<void> {
+    if (!(await this.mayReplace())) return;
+    await this.guard('Importing', async () => {
+      const s = await this.c.engine.call<DocSummary>('file.import', { path });
+      this.landed(s, path, 'model', null);
+    });
+  }
+
+  async importFile(file: File): Promise<void> {
+    if (!MODEL_EXT.test(file.name)) {
+      this.c.toast(PROJECT_EXT.test(file.name) ? t('Open projects with File, Open Project.') : `${t('This file type is not supported')}: ${file.name}`, 'error');
+      return;
+    }
+    if (!(await this.mayReplace())) return;
+    await this.guard('Importing', async () => {
+      const s = await this.c.engine.upload<DocSummary>(file);
+      this.landed(s, s.path ?? null, 'model', null);
+    });
+  }
+
+  async importCharacter(): Promise<void> {
+    if (nativeDialogs()) {
+      const path = await this.dialog(() => pickOpen('model'));
+      if (path) await this.importPath(path);
+      return;
+    }
+    const file = await pickBrowserFile('.glb,.gltf,.fbx,.obj,.vrm,.ply,.stl');
+    if (file) await this.importFile(file);
+  }
+
+  async openPath(path: string): Promise<void> {
+    if (MODEL_EXT.test(path)) { await this.importPath(path); return; }
+    if (!(await this.mayReplace())) return;
+    await this.guard('Opening', async () => {
+      const s = await this.c.engine.call<DocSummary>('file.open', { path });
+      this.landed(s, path, 'project', path);
+    });
+  }
+
+  async openProject(): Promise<void> {
+    const path = nativeDialogs() ? await this.dialog(() => pickOpen('project')) : await promptName('Open Project', '', 'Open');
+    if (path) await this.openPath(path);
+  }
+
+  private async dialog<T>(run: () => Promise<T>): Promise<T | null> {
+    try { return await run(); } catch (err) {
+      this.c.toast(message(err), 'error');
+      return null;
+    }
+  }
+
+  private async target(kind: 'project' | 'glb' | 'gltf', current: string | null, fallback: string): Promise<string | null> {
+    if (nativeDialogs()) return this.dialog(() => pickSave(kind, current, fallback));
+    const folder = await exportFolder();
+    return promptName('Save As', current ?? `${folder}${fallback}`, 'Save');
+  }
+
+  async save(): Promise<void> {
+    const s = this.c.session;
+    if (!s.active) return;
+    if (s.path && PROJECT_EXT.test(s.path)) { await this.saveTo(s.path); return; }
+    await this.saveAs();
+  }
+
+  async saveAs(): Promise<void> {
+    const s = this.c.session;
+    if (!s.active) return;
+    const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
+    const path = await this.target('project', s.path, `${base}.frig`);
+    if (path) await this.saveTo(path);
+  }
+
+  private async saveTo(path: string): Promise<void> {
+    await this.guard('Saving', async () => {
+      await this.c.engine.call('file.save', { path });
+      this.c.session.set(path, false, this.c.session.docName);
+      this.c.session.remember(path, 'project', this.c.prefs().recentFileCount);
+      void this.c.session.pull();
+      await this.refresh();
+    });
+  }
+
+  async exportAs(format: 'glb' | 'gltf'): Promise<void> {
+    const s = this.c.session;
+    if (!s.active) return;
+    const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
+    const path = await this.target(format, null, `${base}.${format}`);
+    if (!path) return;
+    await this.guard('Exporting', async () => {
+      await this.c.engine.call('file.export', { path, format });
+      this.c.session.addOutput(path);
+      this.c.toast(`${t('Exported')}: ${path}`);
+    });
+  }
+
+  async history(which: 'undo' | 'redo'): Promise<void> {
+    if (!this.c.session.active) return;
+    await this.guard(which === 'undo' ? 'Undo' : 'Redo', async () => {
+      await this.c.engine.call(`history.${which}`, {});
+      await this.refresh();
+    });
+  }
+}
+
+export function fileCommands(files: Files, session: Session): Command[] {
+  const has = (): boolean => session.active;
+  return [
+    { id: 'file.new', label: 'New Rig', keys: ['Mod+N'], icon: 'newFile', run: () => files.newRig() },
+    { id: 'file.import', label: 'Import Character...', keys: ['Mod+I'], icon: 'import', run: () => files.importCharacter() },
+    { id: 'file.open', label: 'Open Project...', keys: ['Mod+O'], icon: 'folderOpen', run: () => files.openProject() },
+    { id: 'file.save', label: 'Save', keys: ['Mod+S'], icon: 'save', enabled: has, run: () => files.save() },
+    { id: 'file.save_as', label: 'Save As...', keys: ['Mod+Shift+S'], enabled: has, run: () => files.saveAs() },
+    { id: 'file.export_glb', label: 'Export GLB...', icon: 'export', enabled: has, run: () => files.exportAs('glb') },
+    { id: 'file.export_gltf', label: 'Export glTF...', icon: 'export', enabled: has, run: () => files.exportAs('gltf') },
+    { id: 'history.undo', label: 'Undo', keys: ['Mod+Z'], icon: 'undo', enabled: has, run: () => files.history('undo') },
+    { id: 'history.redo', label: 'Redo', keys: ['Mod+Shift+Z', 'Mod+Y'], icon: 'redo', enabled: has, run: () => files.history('redo') },
+  ];
+}

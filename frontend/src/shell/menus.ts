@@ -1,0 +1,31 @@
+import type { Commands } from '../ui/commands';
+import type { MenuDef, MenuItem } from '../ui/menu';
+import { PREF_SECTIONS } from '../ui/settings';
+
+const NONE: MenuItem[] = ['app.none'];
+
+export function buildMenus(commands: Commands, recent: () => number): MenuDef[] {
+  const has = (id: string): boolean => !!commands.get(id);
+  const present = (ids: MenuItem[]): MenuItem[] => ids.filter((i) => typeof i !== 'string' || i === '-' || has(i));
+  const tidy = (items: MenuItem[]): MenuItem[] => {
+    const out: MenuItem[] = [];
+    for (const i of items) {
+      if (i === '-' && (!out.length || out[out.length - 1] === '-')) continue;
+      out.push(i);
+    }
+    while (out.length && out[out.length - 1] === '-') out.pop();
+    return out;
+  };
+
+  return [
+    { label: 'File', items: () => {
+      const files = Array.from({ length: Math.min(10, recent()) }, (_, i) => `app.recent.${i}`);
+      return tidy([...present(['file.new', 'file.import', 'file.open']), { label: 'Open Recent', items: files.length ? [...files, '-', 'app.clear_recent'] : NONE }, '-', ...present(['file.save', 'file.save_as']), '-', ...present(['file.export_glb', 'file.export_gltf']), '-', ...present(['app.exit'])]);
+    } },
+    { label: 'Edit', items: () => tidy([...present(['history.undo', 'history.redo', '-', 'app.cut', 'app.copy', 'app.paste', 'app.select_all', '-', 'app.palette', 'app.shortcuts', 'app.settings']), { label: 'Preferences', items: PREF_SECTIONS.map((s) => `app.prefs.${s}`) }]) },
+    { label: 'View', items: () => tidy(present(['view.frame', '-', 'view.shaded', 'view.wire', 'view.xray', '-', 'view.skeleton', '-', 'app.custom_title_bar', 'app.menus_in_window', '-', 'app.home', 'app.palette'])) },
+    { label: 'Rig', items: () => tidy(present(['rig.markers', 'rig.skeleton', 'rig.skin', 'rig.controls', 'rig.face'])) },
+    { label: 'Window', items: () => tidy(present(['app.home', 'app.jobs'])) },
+    { label: 'Help', items: () => tidy(present(['app.about', 'app.shortcuts'])) },
+  ];
+}
