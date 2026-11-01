@@ -1,0 +1,4 @@
+fastapi==0.141.1
+uvicorn[standard]==0.53.0
+python-multipart==0.0.32
+maturin==1.11.5

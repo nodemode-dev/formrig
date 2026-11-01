@@ -1,0 +1,33 @@
+# HASHOUT_LOG · backend
+
+Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
+
+## v0.1.0 · 2026-11-01
+
+### Shape
+
+- Ported from formfabric's service (Apache-2.0, nodemode-ai): core (isolation, loopback guard, prefs, quiet log, window guard), the engine, events and recent services, and the system, engine and events routers, renamed by hand. Left out for now: terminal, Claude Code, chat, scripting, plugins, MCP router, autosave and the terminal socket.
+- `app/mcp_stdio.py` is a stub that prints `FormRig MCP arrives in a later version` to stderr and exits 2, so `./formrig mcp` has a target until Phase 24.
+
+### Engine
+
+- `services/engine.py` imports `frg_engine`; without it every engine route answers 503 with `the engine module is not built; run ./formrig engine build`, and `/api/health` reports `engine.native=false`.
+- `engine.changed` is published inside `services.engine.dispatch` so every caller broadcasts it. `file.import`, `file.open` and `file.save` successes are noted in the recent list (`<data>/recent.json`, 20 entries, pruned of missing files).
+- `GET /api/engine/glb` returns `Engine.glb()` bytes as `model/gltf-binary` with `x-frg-epoch` (exposed to CORS), or 204 when the document is empty. It reads under the same lock as dispatch, so bytes and epoch always agree.
+- `POST /api/engine/upload`: filename reduced to its basename and `[A-Za-z0-9._ -]`, extension whitelist glb gltf fbx obj stl ply vrm frig, streamed to `<data>/imports/` in 1 MB blocks with a 2 GB cap (a partial file is deleted on any failure). `.frig` dispatches `file.open`, everything else `file.import`.
+
+### Events
+
+- `/api/events` is server-sent events in formfabric's shape: a `hello` first, then one unnamed `data:` JSON message per event, `{"seq","type":"engine.changed","epoch","name"}`, and `: ping` every 15 s. The type lives in the payload, not in an `event:` line, so one fetch-stream parser serves every message type.
+
+### Process
+
+- `formrig_engine.py` is the dev and PyInstaller entry. `FORMRIG_PORT` unset runs on 8270 in dev; 0 (the desktop shell) finds a free port before uvicorn starts so the `Uvicorn running on http://127.0.0.1:PORT` line names the real port. `FORMRIG_PARENT_PID` makes it exit with the shell. `--selfcheck` imports the whole app and exits 0 even before the native module is built.
+- `boot_backend` runs `python formrig_engine.py` rather than `uvicorn --reload`, so dev and desktop share one entry; reload is off.
+- `oc_install` is self-contained (it does not source `setup/lib.sh`) so the backend installs on its own.
+- Window token: the desktop shell passes `FRG_WINDOW_TOKEN` (32 characters or more); the service pops it from its environment and accepts only the `x-frg-window` header on window routes. Without a token the exact-origin rule applies and a warning is logged. Every guarded route also requires a Host of 127.0.0.1 or localhost on a configured port. formfabric's in-app agent token is not ported.
+- Env names: `FORMRIG_PORT`, `FORMRIG_FRONTEND_PORT`, `FORMRIG_DATA_DIR`, `FORMRIG_DIST`, `FORMRIG_DESKTOP`, `FORMRIG_CORS_ORIGINS`, `FORMRIG_ACCESS_LOG`, `FORMRIG_PARENT_PID`, `FRG_WINDOW_TOKEN`.
+
+### Requirements
+
+- fastapi 0.141.1, uvicorn[standard] 0.53.0, python-multipart 0.0.32, maturin 1.11.5; pyinstaller 6.22.3 for the desktop freeze (GPL-2.0 with the bootloader exception, a build tool only). macOS files are unpinned, as in formfabric. No terminal packages (ptyprocess, pywinpty).
