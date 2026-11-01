@@ -73,11 +73,32 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
             let flat: Vec<f32> = mesh.uvs.iter().flatten().copied().collect();
             attrs.insert("TEXCOORD_0".into(), json!(b.floats(&flat, Some(ARRAY), mesh.uvs.len(), "VEC2", None)));
         }
+        let mut exact: Vec<Vec<[f32; 4]>> = mesh.skin.iter().map(|s| s.weights.clone()).collect();
+        for v in 0..mesh.positions.len() {
+            let mut top = None;
+            let mut best = 0.0f32;
+            let mut total = 0.0f64;
+            for (si, set) in exact.iter().enumerate() {
+                if let Some(w) = set.get(v) {
+                    for (k, x) in w.iter().enumerate() {
+                        total += *x as f64;
+                        if *x > best {
+                            best = *x;
+                            top = Some((si, k));
+                        }
+                    }
+                }
+            }
+            if let Some((si, k)) = top {
+                let rest = total - best as f64;
+                exact[si][v][k] = (1.0 - rest) as f32;
+            }
+        }
         for (si, set) in mesh.skin.iter().enumerate() {
             let bytes: Vec<u8> = set.joints.iter().flatten().flat_map(|j| j.to_le_bytes()).collect();
             attrs.insert(format!("JOINTS_{si}"), json!(b.accessor(&bytes, Some(ARRAY), U16, set.joints.len(), "VEC4", None)));
-            let flat: Vec<f32> = set.weights.iter().flatten().copied().collect();
-            attrs.insert(format!("WEIGHTS_{si}"), json!(b.floats(&flat, Some(ARRAY), set.weights.len(), "VEC4", None)));
+            let flat: Vec<f32> = exact[si].iter().flatten().copied().collect();
+            attrs.insert(format!("WEIGHTS_{si}"), json!(b.floats(&flat, Some(ARRAY), exact[si].len(), "VEC4", None)));
         }
         let mut prim = json!({"attributes": Value::Object(attrs), "mode": 4});
         if !mesh.indices.is_empty() {

@@ -46,3 +46,9 @@ Living context for the Rust engine. What would be comments in the crates lives h
 
 - `cargo build --release`, `cargo clippy --workspace -- -D warnings` and `--all-targets` clean on 1.99.1.
 - `maturin develop --release` into a throwaway venv, then import of OBJ, ASCII and binary STL, PLY, the two formfabric MPFB2 GLBs (163 joints, 13380 vertices, 4 influences), a hand written ASCII FBX (Z up, centimetre scale converted), `glb()`, `.frig` save and open, glTF export and re-import.
+
+## v0.2.0
+
+- First skinned FBX run, on the owner's Mixamo characters (X Bot, Y Bot, Peasant Man, Lola, Zlorp; local only, never committed): all import with 43 to 67 joints, heights 1.8 to 2.05 m after unit conversion, Zlorp (121 MB) in 0.2 s. An animation-only FBX (no mesh) is refused by `file.import`; clips are Phase 19.
+- glTF-Validator flagged `ACCESSOR_WEIGHTS_NON_NORMALIZED` on X Bot (29) and Zlorp (370): after normalising in float, a lone weight can land one ulp under 1 (0.99999976), and the validator's tolerance scales with the non-zero count. `gltf_out` now snaps each vertex: the largest weight becomes 1 minus the sum of the others, across all weight sets. All seven test exports then validate with 0 errors.
+- Remaining validator warning on some FBX exports: `NODE_SKINNED_MESH_LOCAL_TRANSFORMS` (the mesh node keeps the FBX node transform; glTF ignores it for skinned meshes, so rendering is unaffected). Resetting it needs the vertices re-expressed in the skeleton's space; revisit with the export profiles in Phase 20.
