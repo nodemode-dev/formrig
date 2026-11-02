@@ -168,7 +168,27 @@ fn analyze(doc: &Document) -> Analysis {
     let convention = frg_anim::detect(&names);
     let valid: HashSet<String> = slots().into_iter().collect();
     let mut by: BTreeMap<String, usize> = BTreeMap::new();
+    let stored = doc.ext.get("convert");
+    for key in ["map", "user"] {
+        if let Some(m) = stored.and_then(|v| v.get(key)).and_then(serde_json::Value::as_object) {
+            for (joint, slot) in m {
+                let Some(i) = names.iter().position(|n| n == joint) else { continue };
+                match slot.as_str().filter(|s| valid.contains(*s)) {
+                    Some(s) => {
+                        by.retain(|_, j| *j != i);
+                        by.insert(s.to_string(), i);
+                    }
+                    None if key == "user" => by.retain(|_, j| *j != i),
+                    None => {}
+                }
+            }
+        }
+    }
+    let adopted = !by.is_empty();
     for (i, n) in names.iter().enumerate() {
+        if adopted {
+            break;
+        }
         if let Some(slot) = frg_anim::canonical(n, convention).filter(|s| valid.contains(s)) {
             by.entry(slot).or_insert(i);
         }
