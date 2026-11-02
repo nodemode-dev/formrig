@@ -47,4 +47,4 @@ Bake samples a clip at its frame rate, evaluates every driver, and writes the dr
 
 - Delta mush is a smoothing method and loses volume; use DQS or Volume for elbows.
 - Edge stretch at the hip and shoulder is usually topology, not weights.
-- A live preview of dual quaternion skinning and a live stretch heat map are not built.
+- A live preview of dual quaternion, delta mush and a stretch map is in [Live deform preview](Live-Deform-Preview).

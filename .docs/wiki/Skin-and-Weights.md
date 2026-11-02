@@ -58,5 +58,5 @@ An AI model or a previous bind can be kept as a candidate and blended into the l
 ## Limits
 
 - Interactive normalise cannot lower the only influence of a vertex.
-- Vertex transfer onto a re-meshed model is not done.
-- Dual quaternion and delta mush are available for correctives, not as a live skinning preview. See [Deform](Deform).
+- Hammer, move, copy and paste, transfer onto a re-meshed model, gradient, invert, levels and quantize are on [Weight tools](Weight-Tools).
+- Dual quaternion and delta mush can be previewed live and used for correctives. See [Live deform preview](Live-Deform-Preview) and [Deform](Deform).

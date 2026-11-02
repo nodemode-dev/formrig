@@ -40,7 +40,6 @@ Key pose writes the pose of every joint into a clip at the current time, creatin
 
 ## Limits
 
-- Eye aim and piston aim targets are not built.
-- Three-segment (digitigrade) legs solve the lower unit as one rigid piece below the knee.
-- Leg stretch on FK, pole twist and spline IK for tails and tentacles are not done.
+- Leg stretch on FK and pole twist are not done.
+- Three bone legs, spline tails and tentacles, eye aim and pistons are on [Advanced limbs](Advanced-Limbs).
 - The body picker shows a silhouette before pose mode starts.

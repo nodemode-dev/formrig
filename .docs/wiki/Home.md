@@ -15,7 +15,10 @@ This wiki covers version 0.8.0. The pages follow the order of a normal rigging s
 | Build and edit the skeleton | Skeleton | [Skeleton](Skeleton) |
 | Bind, report, paint weights | Skin | [Skin and weights](Skin-and-Weights) |
 | Animator controls and posing | Controls | [Controls](Controls) |
+| Three bone legs, spline tails, eyes, pistons | Controls | [Advanced limbs](Advanced-Limbs) |
+| Hammer, move, copy, transfer and more weight tools | Skin, paint | [Weight tools](Weight-Tools) |
 | Twist joints, correctives, drivers | Skin, Deform section | [Deform](Deform) |
+| See dual quaternion and delta mush live | Skin, Deform section | [Live deform preview](Live-Deform-Preview) |
 | Quadrupeds, birds, tentacles, machines, props | Skeleton | [Creatures](Creatures) |
 | Face parts, landmarks, face joints | Face | [Face](Face) |
 | ARKit shapes, expressions, sculpting | Face | [Shapes](Shapes) |
