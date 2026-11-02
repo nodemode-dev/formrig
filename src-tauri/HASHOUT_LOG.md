@@ -27,3 +27,7 @@ Decisions and removed code for the desktop shell, newest last.
 - Closed by the lead: `collapsible_match` at `src/main.rs:417`; the quit check is now a guard on the `ExitRequested` arm.
 - CI: `./formrig i18n check` runs in the scripts job. The macOS signing walk in `freeze_backend` was dry-run with stub `file` and `codesign`: deepest files first, symlinks and data skipped, executable last.
 - Drafts for formcompiler, formportal and formsculpt are in the planning sidecar `drafts/`.
+
+## v0.10.0 · PARENT
+
+- Icon: the owner supplied a new app icon (a rendered bone chain with IK rings on the dark tile, 1024 px RGBA with its own transparent margin and shadow). It is now `assets/formrig_icon.png`, the source the build scripts already use; the six files in `src-tauri/icons` were regenerated from it with `@tauri-apps/cli 2.12.3 icon` in scratch (Square, Android and iOS outputs not kept, as before). The old vector source `assets/formrig_icon.svg` is removed because it no longer matches; `assets/formrig_glyph.svg` stays as the monochrome mark for small UI uses. Checked at 32 and 128 px.

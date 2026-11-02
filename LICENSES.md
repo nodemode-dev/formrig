@@ -78,7 +78,7 @@ Build only: maturin 1.11.5 (MIT OR Apache-2.0); PyInstaller 6.22.3 (GPL-2.0 with
 
 | Item | Licence | Where |
 | --- | --- | --- |
-| FormRig icon (skeleton chain on a dark tile), its monochrome glyph and the generated icon set | Apache-2.0 (owner, original artwork) | `assets/formrig_icon.svg`, `assets/formrig_icon.png`, `assets/formrig_glyph.svg`, `src-tauri/icons` |
+| FormRig icon (rendered bone chain with IK rings on a dark tile, supplied by the owner in v0.10.0), its monochrome glyph and the generated icon set | Apache-2.0 (owner, original artwork) | `assets/formrig_icon.png`, `assets/formrig_glyph.svg`, `src-tauri/icons` |
 | Unity and Unreal receiver scripts | Apache-2.0 (owner) | `integrations/` |
 | Export profile and rig convention tables (facts read from vendor documentation, with sources inside the files) | Apache-2.0 (owner) | `native/crates/frg-export/assets/profiles.json`, `native/crates/frg-convert/assets/profiles.json` |
 
