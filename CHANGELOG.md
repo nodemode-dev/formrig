@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.4.0 · 2026-11-02
+
+- Controls: Build controls adds an animator's control rig to a bound character without touching its skeleton: IK and FK arms and legs with snapping between them (the hand stays put to well under a millimetre), soft IK and stretch, foot roll, bank and toe controls, finger curl, spread and fist, a spline spine, spaces and pinning. Pose mode shows the control shapes in the viewport with move and rotate handles, a click-to-select body picker, and Key pose writes the pose into a clip. A pose solves in about a millisecond.
+- Helper joints: Add helpers inserts twist joints along the upper arms, forearms, thighs and shins and volume joints at the hips and knees, and moves part of the skin onto them. On the owner's Lola character the range of motion score rises from 70 to 89, and forearms twisted 180 degrees keep their thickness instead of collapsing.
+- Correctives and drivers: the new Deform section on the Skin tab generates a corrective shape for a bent joint (dual quaternion, delta mush or volume method) that fades in with the bend, and adds parameters and drivers between joints, parameters and shapes. Bake writes the drivers into a clip. Correctives, drivers and helpers survive saving, GLB export and re-import.
+- Creatures: Quadruped (digitigrade or plantigrade, ears, jaw), Bird, Multi-leg (up to eight pairs), Tentacle, Mechanical (parts, pistons, wheels) and Prop (sockets) templates now guess their markers and build skeletons. Any marker can be skipped to leave its limb out, Snap to centre puts a marker on the centre line, and FormRig recognises arms, legs, front and hind legs, tails and necks on skeletons it did not build.
+- Every new interface string is translated in all 29 languages.
+
 ## 0.3.0 · 2026-11-02
 
 - Bind: the Skin tab lists every separate part of the model with a suggested treatment (body, rigid for eyes, teeth and props, cloth, hair) you can change, then Bind computes the skin weights part by part. The default method follows the shape through the body's volume, so arms do not grab the torso and fingers do not grab each other; closest, hierarchy and heat methods are there too. A typical character binds in about a second.

@@ -3,14 +3,14 @@
 <p align="center"><b>Character rigging for the form family: skeleton, skin, controls, face and retargeting from any mesh, on your own computer.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.3.0-f97316" alt="version v0.3.0" />
+  <img src="https://img.shields.io/badge/version-v0.4.0-f97316" alt="version v0.4.0" />
   <img src="https://img.shields.io/badge/status-early%20development-555555" alt="status early development" />
   <img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="license Apache 2.0" />
 </p>
 
 ## Status
 
-Early development, v0.3.0. FormRig opens a character (GLB, glTF, FBX, OBJ, STL, PLY, VRM), checks the mesh and fixes scale, facing, origin and seams in one click, places rig markers for you (or lets you drag them, mirrored), and builds a humanoid skeleton you can edit joint by joint. It binds the skin automatically, part by part, scores the result with a quality report, lets you paint and repair weights, and plays animation clips (FBX, BVH, a generated range of motion and a bundled library) so you can see the rig deform. It saves `.frig` projects and exports GLB or glTF with skin and animations. Controls, correctives and the face rig arrive next, three phases per release.
+Early development, v0.4.0. FormRig opens a character (GLB, glTF, FBX, OBJ, STL, PLY, VRM), checks the mesh and fixes scale, facing, origin and seams in one click, places rig markers for you (or lets you drag them, mirrored), and builds a skeleton for humanoids, quadrupeds, birds, multi-legged creatures, tentacles, machines and props that you can edit joint by joint. It binds the skin automatically, part by part, scores the result with a quality report, lets you paint and repair weights, adds twist and volume helper joints, corrective shapes and drivers, and builds an IK and FK control rig you can pose and key. It plays animation clips (FBX, BVH, a generated range of motion and a bundled library) so you can see the rig deform, saves `.frig` projects and exports GLB or glTF with skin, shapes and animations. The face rig, secondary motion and lip sync arrive next, three phases per release.
 
 ## Quick start
 
@@ -40,7 +40,7 @@ Both servers answer this computer only.
 - **Every target.** Exports for Unity, Unreal, Godot, VRM and VRChat, Blender and Maya, with retargeting of existing motion.
 - **Family member.** Released by formcompiler, installed and updated by formportal, and sends rigged assets to the other form apps.
 
-**Stack:** Tauri 2 shell · vanilla TypeScript and Vite · three.js viewport · Python and FastAPI service · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** 43 engine commands, 28 themes, 30 interface languages (English plus 29 tables)
+**Stack:** Tauri 2 shell · vanilla TypeScript and Vite · three.js viewport · Python and FastAPI service · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** 68 engine commands, 28 themes, 30 interface languages (English plus 29 tables)
 
 ## Licence
 
