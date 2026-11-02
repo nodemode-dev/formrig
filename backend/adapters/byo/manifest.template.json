@@ -1,0 +1,40 @@
+{
+  "_doc": {
+    "where": "Copy this file as manifest.json, and adapter.template.py as adapter.py, into <data dir>/models/byo/<id>/ (the folder name must equal id). 'python loader.py init <id>' does this for you. FormRig then lists the adapter with kind byo.",
+    "id": "Lower case letters, digits and underscores, starting with a letter, at most 32 characters. Not byo and not jobs. Must equal the folder name.",
+    "task": "skeleton, skin or skeleton+skin: what your tool produces. 'skeleton' results are bound by FormRig's own voxel bind.",
+    "categories": "humanoid, quadruped or any.",
+    "command": "The program and arguments to run, as a list. {mesh} is replaced by the input GLB path, {out_dir} by the output folder, {options_json} by the chosen options as JSON. The tool may print lines 'PROGRESS <0 to 1> <stage text>' for the progress bar.",
+    "output": "glb: the tool writes {out_dir}/rig.glb, a GLB with a skin (joints and JOINTS_0 and WEIGHTS_0), and FormRig reads joints and weights from it. json: the tool writes {out_dir}/result.json holding {joints: [{name, parent (a name or null), position: [x, y, z]}], weights: {mesh: 0, vertices: N, rows: [[vertex, joint name, weight]]} or {path: a .json or .npz inside out_dir}, notes: [text]}. Positions are in the frame of the input GLB.",
+    "cwd": "Folder to run the tool in, or null for this adapter's folder.",
+    "requires_cuda": "true makes the probe report the tool unavailable on a machine without an NVIDIA GPU.",
+    "licence_notes": "Optional. Each item has severity (info, warn or conflict), text and source. Add your tool's licence here so the choice is documented next to it.",
+    "options": "A JSON schema with simple properties; the window builds the form from it and passes the values as {options_json}.",
+    "never": "A byo adapter must not ask FormRig to download anything: leave code.repo null and weights and requirements empty. Install the tool yourself; FormRig only runs it."
+  },
+  "id": "my_rigger",
+  "name": "My rigging tool",
+  "kind": "byo",
+  "task": "skeleton+skin",
+  "categories": ["any"],
+  "description": "Describe what your tool does in one sentence.",
+  "command": ["/path/to/your/tool", "--input", "{mesh}", "--output", "{out_dir}/rig.glb"],
+  "output": "glb",
+  "cwd": null,
+  "requires_cuda": false,
+  "code": {"repo": null, "commit": null, "licence_spdx": "", "licence_url": ""},
+  "weights": [],
+  "python": null,
+  "requirements": [],
+  "device": {"cuda_min_vram_gb": 0, "mps": true, "cpu": true},
+  "options": {
+    "type": "object",
+    "properties": {
+      "seed": {"type": "integer", "default": 0, "title": "Seed"}
+    }
+  },
+  "licence_notes": [
+    {"severity": "info", "text": "Runs a tool you installed yourself; its licence is yours to check.", "source": "your tool's licence"}
+  ],
+  "cites": []
+}

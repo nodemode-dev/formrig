@@ -1,0 +1,24 @@
+{
+  "id": "meshy",
+  "name": "Meshy auto rigging (cloud)",
+  "kind": "cloud",
+  "task": "skeleton+skin",
+  "categories": ["humanoid"],
+  "code": {"repo": null, "commit": null, "licence_spdx": "LicenseRef-Meshy-terms", "licence_url": null},
+  "weights": [],
+  "python": "3.9+",
+  "requirements": [],
+  "device": {"cuda_min_vram_gb": null, "mps": false, "cpu": false},
+  "licence_notes": [
+    {"severity": "warn", "text": "The mesh is uploaded to Meshy as an inline data URI and a rigged copy comes back. Meshy accepts a textured humanoid .glb only, up to 380,000 triangles, facing +Z, no Draco, at most 100 MB inline. Free plan accounts get 402.", "source": "https://docs.meshy.ai/en/api/rigging-and-animation"},
+    {"severity": "info", "text": "Terms for the rigged output belong to Meshy's service terms and your plan. They were not reviewed here, and no terms address was confirmed.", "source": "https://docs.meshy.ai/en/api/rigging-and-animation"},
+    {"severity": "info", "text": "Blocked while the Local only preference is on (the default).", "source": "formrig"}
+  ],
+  "cites": [
+    "POST /openapi/v1/rigging (model_url data URI or URL, input_task_id, height_meters; response {result: task id}): https://docs.meshy.ai/en/api/rigging-and-animation",
+    "GET /openapi/v1/rigging/:id (status PENDING|IN_PROGRESS|SUCCEEDED|FAILED|CANCELED, progress 0..100, task_error.message, result.rigged_character_glb_url, consumed_credits): https://docs.meshy.ai/en/api/rigging-and-animation",
+    "GET /openapi/v1/rigging?page_size=1, used by the key test: https://docs.meshy.ai/en/api/rigging-and-animation",
+    "Authorization: Bearer key; errors 400 401 402 403 422 429: https://docs.meshy.ai/en/api/rigging-and-animation",
+    "Not used: GET /openapi/v1/rigging/:id/stream (server-sent events); Meshy documents no cancel call, so cancel stops polling and the vendor task may still finish and bill"
+  ]
+}

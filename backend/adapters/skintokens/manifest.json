@@ -1,0 +1,88 @@
+{
+  "id": "skintokens",
+  "name": "SkinTokens (TokenRig)",
+  "kind": "local",
+  "task": "skeleton+skin",
+  "categories": ["any"],
+  "description": "Unified autoregressive rigging (VAST-AI-Research, successor to UniRig). One Qwen3-based transformer writes the skeleton and learned discrete skin tokens as a single sequence. Humans, animals and objects.",
+  "code": {
+    "repo": "https://github.com/VAST-AI-Research/SkinTokens",
+    "commit": "273b691d35989d71cd17ff2895fdc735097b92d1",
+    "licence_spdx": "MIT",
+    "licence_url": "https://github.com/VAST-AI-Research/SkinTokens/blob/273b691d35989d71cd17ff2895fdc735097b92d1/LICENSE"
+  },
+  "weights": [
+    {
+      "name": "tokenrig_grpo_1400.ckpt",
+      "url": "https://huggingface.co/VAST-AI/SkinTokens/resolve/79736cad0fd84de384d5eede659b4ebd24effe33/experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt",
+      "sha256": "f4e4706a11cfb520cdde65156a0358545e4fbf8f36237aca01ea5e79d5cb5692",
+      "size_mb": 1079.2,
+      "licence_spdx": "MIT",
+      "licence_url": "https://huggingface.co/VAST-AI/SkinTokens"
+    },
+    {
+      "name": "skin_vae_last.ckpt",
+      "url": "https://huggingface.co/VAST-AI/SkinTokens/resolve/79736cad0fd84de384d5eede659b4ebd24effe33/experiments/skin_vae_2_10_32768/last.ckpt",
+      "sha256": "4843f49e58afff88345806b94ca82e6cc9d8def6e7432e2853c677b154de0ed4",
+      "size_mb": 464.7,
+      "licence_spdx": "MIT",
+      "licence_url": "https://huggingface.co/VAST-AI/SkinTokens"
+    },
+    {
+      "name": "qwen3_06b_config.json",
+      "url": "https://huggingface.co/Qwen/Qwen3-0.6B/resolve/c1899de289a04d12100db370d81485cdf75e47ca/config.json",
+      "sha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+      "size_mb": 0.001,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/Qwen/Qwen3-0.6B"
+    }
+  ],
+  "python": "3.11",
+  "requirements": [
+    "--extra-index-url https://download.pytorch.org/whl/cu128",
+    "torch==2.7.0+cu128",
+    "torchvision==0.22.0+cu128",
+    "numpy==1.26.4",
+    "scipy==1.15.2",
+    "transformers==4.57.0",
+    "diffusers==0.35.0",
+    "python-box==7.3.2",
+    "einops==0.8.1",
+    "omegaconf==2.3.0",
+    "lightning==2.5.1",
+    "addict==2.4.0",
+    "fast-simplification==0.1.9",
+    "bpy==4.2.0",
+    "trimesh==4.6.8",
+    "open3d==0.19.0",
+    "huggingface_hub==0.35.3",
+    "tqdm==4.67.1",
+    "requests==2.32.3",
+    "gradio==5.25.0",
+    "bottle==0.13.2",
+    "tornado==6.4.2",
+    "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp311-cp311-linux_x86_64.whl ; sys_platform == \"linux\""
+  ],
+  "device": {"cuda_min_vram_gb": 14, "mps": false, "cpu": false},
+  "options": {
+    "type": "object",
+    "properties": {
+      "top_k": {"type": "integer", "default": 5, "minimum": 1, "title": "Top-k"},
+      "top_p": {"type": "number", "default": 0.95, "minimum": 0.05, "maximum": 1, "title": "Top-p"},
+      "temperature": {"type": "number", "default": 1.0, "minimum": 0.1, "maximum": 2, "title": "Temperature"},
+      "repetition_penalty": {"type": "number", "default": 2.0, "minimum": 1, "maximum": 4, "title": "Repetition penalty"},
+      "num_beams": {"type": "integer", "default": 10, "minimum": 1, "maximum": 16, "title": "Beams"},
+      "use_postprocess": {"type": "boolean", "default": false, "title": "Voxel clean-up of the skin weights"}
+    }
+  },
+  "licence_notes": [
+    {"severity": "conflict", "text": "The repository contains src/model/michelangelo, 15 files that keep the class and module names of NeuralCarver/Michelangelo (AlignedShapeLatentPerceiver, ShapeAsLatentPerceiverEncoder) without any licence header, and the README credits Michelangelo as the 3D shape encoder. Michelangelo's repository is GPL-3.0 and its checkpoint card says LGPL-3.0, so whether this copy carries GPL obligations is unconfirmed. FormRig runs SkinTokens only as a separate process and never redistributes it.", "source": "SkinTokens/src/model/michelangelo/, README.md line 144; NeuralCarver/Michelangelo LICENSE; https://huggingface.co/api/models/Maikou/Michelangelo (see backend/adapters/LICENCES.md)"},
+    {"severity": "warn", "text": "Training data is ArticulationXL 2.0 (70%), VRoid Hub (20%) and ModelsResource (10%). The VRoid Hub and ModelsResource terms were not reviewed, and the ArticulationXL objects come from Objaverse-XL with individual licences. The card says the processed splits are not yet released.", "source": "https://huggingface.co/VAST-AI/SkinTokens (README); https://huggingface.co/api/datasets/Seed3D/Articulation-XL2.0"},
+    {"severity": "warn", "text": "Only the config.json of Qwen/Qwen3-0.6B (Apache-2.0) is fetched; the transformer weights come from the TokenRig checkpoint. Installs bpy (Blender as a Python module, about 300 MB). flash-attn is a prebuilt Linux x86-64 wheel from the flash-attention GitHub releases (not verifiable from the build machine); there is none for Windows in the official releases.", "source": "SkinTokens/download.py, requirements.txt"},
+    {"severity": "info", "text": "README: NVIDIA GPU with at least 14 GB of memory, CUDA Toolkit 12.1 or newer, Python 3.11 or newer, PyTorch 2.7.0 with CUDA 12.8. It starts a local helper process (bpy_server.py) on port 59876 during a run.", "source": "SkinTokens/README.md"}
+  ],
+  "cites": [
+    "Zhang et al., SkinTokens: A Learned Compact Representation for Unified Autoregressive Rigging, arXiv:2602.04805, https://arxiv.org/abs/2602.04805",
+    "https://github.com/VAST-AI-Research/SkinTokens"
+  ]
+}

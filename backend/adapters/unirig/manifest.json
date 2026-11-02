@@ -1,0 +1,84 @@
+{
+  "id": "unirig",
+  "name": "UniRig",
+  "kind": "local",
+  "task": "skeleton+skin",
+  "categories": ["any"],
+  "description": "One model to rig them all (SIGGRAPH 2025, Tsinghua University and Tripo). An autoregressive transformer predicts the skeleton, then a bone-point attention model predicts skinning weights. Humans, animals and objects.",
+  "code": {
+    "repo": "https://github.com/VAST-AI-Research/UniRig",
+    "commit": "6793c6640ff01c8fb389f3993434124bb43d2933",
+    "licence_spdx": "MIT",
+    "licence_url": "https://github.com/VAST-AI-Research/UniRig/blob/6793c6640ff01c8fb389f3993434124bb43d2933/LICENSE"
+  },
+  "weights": [
+    {
+      "name": "unirig_skeleton.ckpt",
+      "url": "https://huggingface.co/VAST-AI/UniRig/resolve/36842e2b5947e9e60f89275b83208c8e74071c63/skeleton/articulation-xl_quantization_256/model.ckpt",
+      "sha256": "d8cf9b42d56e7bc316d293597ecf8c4c39a8631cdd44a261ecf388242fabd0f4",
+      "size_mb": 1372.9,
+      "licence_spdx": "MIT",
+      "licence_url": "https://huggingface.co/VAST-AI/UniRig"
+    },
+    {
+      "name": "unirig_skin.ckpt",
+      "url": "https://huggingface.co/VAST-AI/UniRig/resolve/36842e2b5947e9e60f89275b83208c8e74071c63/skin/articulation-xl/model.ckpt",
+      "sha256": "9d40cf42fb9d4c10d8b373d9f4f557c6fbbc5ebacae7ae6b3dce5a0d8a18bc33",
+      "size_mb": 4172.8,
+      "licence_spdx": "MIT",
+      "licence_url": "https://huggingface.co/VAST-AI/UniRig"
+    }
+  ],
+  "python": "3.11",
+  "requirements": [
+    "--extra-index-url https://download.pytorch.org/whl/cu118",
+    "-f https://data.pyg.org/whl/torch-2.3.0+cu118.html",
+    "torch==2.3.1+cu118",
+    "torchvision==0.18.1+cu118",
+    "torch_scatter==2.1.2+pt23cu118",
+    "torch_cluster==1.6.3+pt23cu118",
+    "spconv-cu118==2.3.6",
+    "numpy==1.26.4",
+    "scipy==1.15.2",
+    "scikit-learn==1.6.1",
+    "matplotlib==3.9.4",
+    "pyyaml==6.0.2",
+    "transformers==4.51.3",
+    "python-box==7.3.2",
+    "einops==0.8.1",
+    "omegaconf==2.3.0",
+    "pytorch_lightning==2.5.1",
+    "lightning==2.5.1",
+    "addict==2.4.0",
+    "timm==1.0.15",
+    "fast-simplification==0.1.9",
+    "bpy==4.2.0",
+    "trimesh==4.6.8",
+    "open3d==0.19.0",
+    "pyrender==0.1.45",
+    "huggingface_hub==0.30.2",
+    "wandb==0.19.9",
+    "tensorboardX==2.6.2.2",
+    "psutil==7.0.0",
+    "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.6.3/flash_attn-2.6.3+cu118torch2.3cxx11abiFALSE-cp311-cp311-linux_x86_64.whl ; sys_platform == \"linux\""
+  ],
+  "device": {"cuda_min_vram_gb": 8, "mps": false, "cpu": false},
+  "options": {
+    "type": "object",
+    "properties": {
+      "skin": {"type": "boolean", "default": true, "title": "Predict skinning weights"},
+      "seed": {"type": "integer", "default": 12345, "title": "Seed", "description": "Another seed gives another skeleton variation."},
+      "faces_target_count": {"type": "integer", "default": 50000, "minimum": 5000, "maximum": 200000, "title": "Face budget for the model's copy of the mesh"}
+    }
+  },
+  "licence_notes": [
+    {"severity": "conflict", "text": "The repository ships a copy of Michelangelo code in src/model/michelangelo (10 files whose headers say 'derived from NeuralCarver/Michelangelo' under the GNU GPL version 3, plus a GPL-3.0 LICENSE file in that folder), while the repository LICENSE says MIT. The model encoder was trained with this code, and whether the checkpoints carry Michelangelo obligations is not stated. Michelangelo's own checkpoint card says LGPL-3.0 while its repository says GPL-3.0. FormRig runs UniRig only as a separate process and never redistributes it.", "source": "UniRig/src/model/michelangelo/*.py headers and LICENSE; NeuralCarver/Michelangelo LICENSE; https://huggingface.co/api/models/Maikou/Michelangelo (see backend/adapters/LICENCES.md)"},
+    {"severity": "warn", "text": "Training data is Articulation-XL2.0 (cc-by-4.0 label). The UniRig README says that aside from VRoid, the models come from Objaverse, whose objects carry individual licences. Only the Articulation-XL2.0 checkpoints are released, not the Rig-XL and VRoid ones from the paper.", "source": "UniRig/README.md; https://huggingface.co/api/datasets/Seed3D/Articulation-XL2.0"},
+    {"severity": "warn", "text": "Installs bpy (Blender as a Python module, about 300 MB) because UniRig reads and writes meshes through Blender. flash-attn and the PyG wheels are prebuilt Linux or Windows x86-64 builds from third-party hosts that could not be fetched from the build machine; flash-attn has no Windows prebuilt wheel in the official releases, so install it yourself there.", "source": "UniRig/requirements.txt, README.md"},
+    {"severity": "info", "text": "README: generation needs a CUDA GPU with at least 8 GB of VRAM. The skin step reads the skeleton back from an FBX file written by Blender and the adapter aligns it to your mesh by nearest-surface fitting.", "source": "UniRig/README.md line 394"}
+  ],
+  "cites": [
+    "Zhang et al., One Model to Rig Them All: Diverse Skeleton Rigging with UniRig, SIGGRAPH 2025, https://arxiv.org/abs/2504.12451",
+    "https://github.com/VAST-AI-Research/UniRig"
+  ]
+}

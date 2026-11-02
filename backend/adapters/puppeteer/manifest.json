@@ -1,0 +1,129 @@
+{
+  "id": "puppeteer",
+  "name": "Puppeteer",
+  "kind": "local",
+  "task": "skeleton+skin",
+  "categories": ["any"],
+  "description": "Skeleton generation and skinning-weight prediction for any mesh (NeurIPS 2025 Spotlight, Nanyang Technological University and ByteDance Seed). Only the rigging stages are used, not the video-guided animation.",
+  "code": {
+    "repo": "https://github.com/Seed3D/Puppeteer",
+    "commit": "1c0f9fc6ad209667a0ec5ceac9b59964938a8b51",
+    "licence_spdx": "Apache-2.0",
+    "licence_url": "https://github.com/Seed3D/Puppeteer/blob/1c0f9fc6ad209667a0ec5ceac9b59964938a8b51/LICENSE"
+  },
+  "weights": [
+    {
+      "name": "puppeteer_skeleton.pth",
+      "url": "https://huggingface.co/Seed3D/Puppeteer/resolve/d83b1b73cd2e1507968d3eade2d6314082c82763/skeleton_ckpts/puppeteer_skeleton_w_diverse_pose.pth",
+      "sha256": "2af9a75294b34adde314e20a3142e025925377f31637d232456fd09acb714b43",
+      "size_mb": 4195.6,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/Seed3D/Puppeteer"
+    },
+    {
+      "name": "puppeteer_skin.pth",
+      "url": "https://huggingface.co/Seed3D/Puppeteer/resolve/d83b1b73cd2e1507968d3eade2d6314082c82763/skinning_ckpts/puppeteer_skin_w_diverse_pose_depth1.pth",
+      "sha256": "75e36a7138b3fa859ce6e62699f3856ac231968e4a65c13810a7c45a8aacc1b2",
+      "size_mb": 1622.3,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/Seed3D/Puppeteer"
+    },
+    {
+      "name": "michelangelo_shapevae_256.ckpt",
+      "url": "https://huggingface.co/Maikou/Michelangelo/resolve/8a69a699a63f6876b2948b2d771f136bb7d5c066/checkpoints/aligned_shape_latents/shapevae-256.ckpt",
+      "sha256": "0391b81c36240e8f766fedf4265df599884193a5ef65354525074b9a00887454",
+      "size_mb": 3751.9,
+      "licence_spdx": "LGPL-3.0-only",
+      "licence_url": "https://huggingface.co/Maikou/Michelangelo"
+    },
+    {
+      "name": "michelangelo_code_c88949f2.tar.gz",
+      "url": "https://codeload.github.com/ChaoyueSong/Michelangelo/tar.gz/c88949f294fffccf40b191357ce669cae8694fd9",
+      "sha256": null,
+      "size_mb": 3.0,
+      "licence_spdx": "GPL-3.0-only",
+      "licence_url": "https://github.com/ChaoyueSong/Michelangelo/blob/c88949f294fffccf40b191357ce669cae8694fd9/LICENSE"
+    },
+    {
+      "name": "partfield_code_9bdf4770.tar.gz",
+      "url": "https://codeload.github.com/ChaoyueSong/PartField/tar.gz/9bdf4770bef0163e277ee8fd85644642ab6f6b2b",
+      "sha256": null,
+      "size_mb": 6.0,
+      "licence_spdx": "LicenseRef-NVIDIA-Source-Code-NonCommercial",
+      "licence_url": "https://github.com/ChaoyueSong/PartField/blob/9bdf4770bef0163e277ee8fd85644642ab6f6b2b/LICENSE"
+    },
+    {
+      "name": "partfield_model_objaverse.ckpt",
+      "url": "https://huggingface.co/mikaelaangel/partfield-ckpt/resolve/90b9b1e08b6a12fdcb6ee26b4854a26235e1765f/model_objaverse.ckpt",
+      "sha256": "463efc8a3afd3913142aa025e0125c00f16ef452b8de6a132ebe32bbe7877ee4",
+      "size_mb": 1186.0,
+      "licence_spdx": "LicenseRef-NVIDIA-Source-Code-NonCommercial",
+      "licence_url": "https://huggingface.co/mikaelaangel/partfield-ckpt/blob/90b9b1e08b6a12fdcb6ee26b4854a26235e1765f/LICENSE"
+    },
+    {
+      "name": "opt350m_config.json",
+      "url": "https://huggingface.co/facebook/opt-350m/resolve/08ab08cc4b72ff5593870b5d527cf4230323703c/config.json",
+      "sha256": "3ec75df0e166476e342cf95226ba775d8155449a7b1e430728b3ca26b425e4ab",
+      "size_mb": 0.001,
+      "licence_spdx": "LicenseRef-OPT-other",
+      "licence_url": "https://huggingface.co/facebook/opt-350m"
+    }
+  ],
+  "python": "3.10",
+  "requirements": [
+    "--extra-index-url https://download.pytorch.org/whl/cu118",
+    "-f https://data.pyg.org/whl/torch-2.1.0+cu118.html",
+    "-f https://dl.fbaipublicfiles.com/pytorch3d/packaging/wheels/py310_cu118_pyt211/download.html",
+    "torch==2.1.1+cu118",
+    "torchvision==0.16.1+cu118",
+    "torch_scatter==2.1.2+pt21cu118",
+    "pytorch3d==0.7.5 ; sys_platform == \"linux\"",
+    "numpy==1.26.4",
+    "scipy==1.11.4",
+    "scikit-image==0.22.0",
+    "scikit-learn==1.4.2",
+    "trimesh==4.2.3",
+    "accelerate==0.28.0",
+    "--no-binary mesh2sdf",
+    "mesh2sdf==1.1.0",
+    "transformers==4.46.1",
+    "pyrender==0.1.45",
+    "tqdm==4.66.2",
+    "opencv-python==4.9.0.80",
+    "omegaconf==2.3.0",
+    "einops==0.7.0",
+    "timm==0.9.12",
+    "lightning==2.2.0",
+    "h5py==3.10.0",
+    "plyfile==1.0.3",
+    "yacs==0.1.8",
+    "boto3==1.34.69",
+    "tetgen==0.6.4",
+    "vtk==9.3.1",
+    "matplotlib==3.8.4",
+    "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.6.3/flash_attn-2.6.3+cu118torch2.1cxx11abiFALSE-cp310-cp310-linux_x86_64.whl ; sys_platform == \"linux\""
+  ],
+  "device": {"cuda_min_vram_gb": 6, "mps": false, "cpu": false},
+  "options": {
+    "type": "object",
+    "properties": {
+      "skin": {"type": "boolean", "default": true, "title": "Predict skinning weights", "description": "Off runs the skeleton stage only and never loads PartField (NVIDIA non-commercial licence)."},
+      "seed": {"type": "integer", "default": 0, "title": "Seed"},
+      "points": {"type": "integer", "default": 8192, "minimum": 2048, "maximum": 16384, "title": "Input points"},
+      "marching_cubes": {"type": "boolean", "default": true, "title": "Rebuild the surface first (slower, more robust)"}
+    }
+  },
+  "licence_notes": [
+    {"severity": "conflict", "text": "Needs Michelangelo, whose code licence (GPL-3.0, repository LICENSE) and checkpoint card (LGPL-3.0) disagree. The GPL-3.0 Michelangelo code is downloaded and imported at run time (skeleton/skeleton_models/skeletongen.py and skinning/skinning_models/models.py import third_partys.Michelangelo.encode), and the 3.9 GB Michelangelo checkpoint is downloaded as well. FormRig runs it only as a separate process and never redistributes it.", "source": "Puppeteer/.gitmodules, skeleton/download.py; NeuralCarver/Michelangelo LICENSE; https://huggingface.co/api/models/Maikou/Michelangelo (see backend/adapters/LICENCES.md)"},
+    {"severity": "conflict", "text": "The skinning stage needs PartField code and weights under the NVIDIA licence, section 3.3: use only 'non-commercially', meaning non-commercial research and educational purposes only. Do not accept this if you use FormRig commercially. Turning off 'Predict skinning weights' keeps PartField unused, but it is still downloaded by this install.", "source": "https://github.com/ChaoyueSong/PartField/blob/9bdf4770bef0163e277ee8fd85644642ab6f6b2b/LICENSE; https://huggingface.co/mikaelaangel/partfield-ckpt (LICENSE file, no license field)"},
+    {"severity": "warn", "text": "Training data is Articulation-XL2.0 including its diverse-pose subset (cc-by-4.0 label), filtered from Objaverse-XL, whose objects carry individual licences.", "source": "https://huggingface.co/api/datasets/Seed3D/Articulation-XL2.0"},
+    {"severity": "warn", "text": "Only the config.json of facebook/opt-350m (licence 'other', the OPT licence) is fetched; no OPT weights are used.", "source": "https://huggingface.co/facebook/opt-350m"},
+    {"severity": "warn", "text": "Dependencies were chosen by reading the skeleton and skinning imports, not the animation stage, so the animation-only packages of the upstream requirements.txt are left out. mesh2sdf is built from source (no wheel on Linux) and needs a C++ compiler. flash-attn, pytorch3d and torch_scatter are Linux x86-64 prebuilt wheels from third-party hosts that could not be fetched from the build machine.", "source": "Puppeteer/README.md, requirements.txt"},
+    {"severity": "info", "text": "Skeleton stage 4.6 GB and skinning stage 4.2 GB of VRAM according to the upstream READMEs; the manifest asks for 6 GB for headroom. Skinning is limited to 70 joints.", "source": "Puppeteer/skeleton/README.md, skinning/README.md, skinning/main.py"}
+  ],
+  "cites": [
+    "Song et al., Puppeteer: Rig and Animate Your 3D Models, NeurIPS 2025, https://arxiv.org/abs/2508.10898",
+    "Zhao et al., Michelangelo: Conditional 3D Shape Generation based on Shape-Image-Text Aligned Latent Representation, https://arxiv.org/abs/2306.17115",
+    "Liu et al., PartField: Learning 3D Feature Fields for Part Segmentation and Beyond, ICCV 2025, https://arxiv.org/abs/2504.11451"
+  ]
+}

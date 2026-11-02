@@ -1,0 +1,98 @@
+{
+  "id": "make_it_animatable",
+  "name": "Make-It-Animatable",
+  "kind": "local",
+  "task": "skeleton+skin",
+  "categories": ["humanoid"],
+  "description": "Fits a Mixamo-style humanoid skeleton and blend weights to a T-pose character mesh (CVPR 2025 Highlight). The skeleton is a fixed template with fingers, not a free-form prediction.",
+  "code": {
+    "repo": "https://github.com/jasongzy/Make-It-Animatable",
+    "commit": "8fb51382ff6da556cdb95cc03a48200603f3a493",
+    "licence_spdx": "MIT",
+    "licence_url": "https://github.com/jasongzy/Make-It-Animatable/blob/8fb51382ff6da556cdb95cc03a48200603f3a493/LICENSE"
+  },
+  "weights": [
+    {
+      "name": "mia_bw.pth",
+      "url": "https://huggingface.co/jasongzy/Make-It-Animatable/resolve/ca0daf6cb164f939e77bf32667513fc7558d5f98/output/best/new/bw.pth",
+      "sha256": "8ff6abc9ed78665513d2dcd7b2d7e8430f6c86335389120281be3bd999d27830",
+      "size_mb": 405.0,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/jasongzy/Make-It-Animatable"
+    },
+    {
+      "name": "mia_bw_normal.pth",
+      "url": "https://huggingface.co/jasongzy/Make-It-Animatable/resolve/ca0daf6cb164f939e77bf32667513fc7558d5f98/output/best/new/bw_normal.pth",
+      "sha256": "d69d259863af77a06b6c4ee3d1fc2cb8566194fc8fc08cecbcb065bf9fa94818",
+      "size_mb": 409.1,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/jasongzy/Make-It-Animatable"
+    },
+    {
+      "name": "mia_joints.pth",
+      "url": "https://huggingface.co/jasongzy/Make-It-Animatable/resolve/ca0daf6cb164f939e77bf32667513fc7558d5f98/output/best/new/joints.pth",
+      "sha256": "595587abb2ef9977bc9e49f8221c326da473de8ff1cd8785eb55ac63acde2b8e",
+      "size_mb": 501.5,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/jasongzy/Make-It-Animatable"
+    },
+    {
+      "name": "mia_joints_coarse.pth",
+      "url": "https://huggingface.co/jasongzy/Make-It-Animatable/resolve/ca0daf6cb164f939e77bf32667513fc7558d5f98/output/best/new/joints_coarse.pth",
+      "sha256": "389e18f92a65e7925c1a940dfff22cc85e9ac4ead17ab4a65fd4ef5d6088b96b",
+      "size_mb": 405.0,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/jasongzy/Make-It-Animatable"
+    },
+    {
+      "name": "mia_pose.pth",
+      "url": "https://huggingface.co/jasongzy/Make-It-Animatable/resolve/ca0daf6cb164f939e77bf32667513fc7558d5f98/output/best/new/pose.pth",
+      "sha256": "4996440d7d90064516e134e748abacd3b96e17856a7d8a4a245bbeb205402b7e",
+      "size_mb": 501.5,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/jasongzy/Make-It-Animatable"
+    }
+  ],
+  "python": "3.11",
+  "requirements": [
+    "--extra-index-url https://download.pytorch.org/whl/cu121",
+    "--extra-index-url https://miropsota.github.io/torch_packages_builder",
+    "-f https://data.pyg.org/whl/torch-2.1.0+cu121.html",
+    "torch==2.1.2+cu121",
+    "torchvision==0.16.2+cu121",
+    "torch_cluster==1.6.3+pt21cu121",
+    "pytorch3d==0.7.7+pt2.1.2cu121",
+    "numpy==1.26.4",
+    "scipy==1.15.2",
+    "einops==0.8.1",
+    "timm==1.0.15",
+    "PyMCubes==0.1.6",
+    "bpy==4.3.0",
+    "gradio==5.25.0",
+    "spaces==0.36.0",
+    "matplotlib==3.9.4",
+    "plyfile==1.0.3",
+    "potpourri3d==1.2.1",
+    "shapely==2.0.7",
+    "trimesh==4.6.8",
+    "tqdm==4.67.1"
+  ],
+  "device": {"cuda_min_vram_gb": 8, "mps": false, "cpu": false},
+  "options": {
+    "type": "object",
+    "properties": {
+      "fingers": {"type": "boolean", "default": true, "title": "Include fingers", "description": "Off folds the finger weights into the hands."}
+    }
+  },
+  "licence_notes": [
+    {"severity": "warn", "text": "Training data is Adobe Mixamo characters and animations (95 characters in the HF dataset jasongzy/Mixamo, plus RaBit 3DBiCar samples rigged with Mixamo). The weights are tagged Apache-2.0, but the Mixamo terms behind them were not reviewed. The output skeleton uses Mixamo bone names with the mixamorig: prefix.", "source": "https://huggingface.co/jasongzy/Make-It-Animatable (card); MIA README acknowledgements and 'Differences to Paper'"},
+    {"severity": "warn", "text": "The code cannot even be imported without data/Mixamo/bones.fbx, the template skeleton from the gated Hugging Face dataset jasongzy/Mixamo (gated 'auto', no licence field). The installer cannot fetch gated files: accept the dataset terms with your own Hugging Face account, then save bones.fbx as bones.fbx inside this model's weights folder. Until then the adapter reports itself unavailable.", "source": "util/dataset_mixamo.py lines 410-411; https://huggingface.co/api/datasets/jasongzy/Mixamo"},
+    {"severity": "warn", "text": "The upstream repository has a submodule util/auto_rig_pro (a copy of the GPL-3.0 Auto-Rig Pro add-on) used only for its animation export. This install does not fetch submodules, and the adapter never calls it.", "source": "Make-It-Animatable/.gitmodules; jasongzy/auto_rig_pro LICENSE.txt"},
+    {"severity": "warn", "text": "pytorch3d comes from a third-party wheel index (miropsota.github.io/torch_packages_builder), as the upstream requirements.txt does. Installs bpy (Blender as a Python module, about 300 MB). The input must be a humanoid in a T-pose, facing roughly +Z.", "source": "Make-It-Animatable/requirements.txt, app.py"},
+    {"severity": "info", "text": "The code falls back to the CPU when there is no CUDA device, but speed and correctness there are unverified, so the manifest marks CPU off. Set FORMRIG_ALLOW_CPU=1 in the environment to let the adapter try it anyway. VRAM use is not stated upstream; 8 GB is a conservative guess.", "source": "Make-It-Animatable/app.py init_models, README.md"}
+  ],
+  "cites": [
+    "Guo et al., Make-It-Animatable: An Efficient Framework for Authoring Animation-Ready 3D Characters, CVPR 2025, https://arxiv.org/abs/2411.18197",
+    "https://github.com/jasongzy/Make-It-Animatable"
+  ]
+}

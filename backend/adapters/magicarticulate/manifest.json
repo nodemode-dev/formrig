@@ -1,0 +1,89 @@
+{
+  "id": "magicarticulate",
+  "name": "MagicArticulate",
+  "kind": "local",
+  "task": "skeleton",
+  "categories": ["any"],
+  "description": "Autoregressive skeleton generation for any mesh (CVPR 2025, ByteDance Seed). Predicts joints and a hierarchy only; FormRig then binds weights with its own voxel bind.",
+  "code": {
+    "repo": "https://github.com/Seed3D/MagicArticulate",
+    "commit": "de2172d8bc688ff838506a35e29a9d0b30edc10b",
+    "licence_spdx": "Apache-2.0",
+    "licence_url": "https://github.com/Seed3D/MagicArticulate/blob/de2172d8bc688ff838506a35e29a9d0b30edc10b/LICENSE"
+  },
+  "weights": [
+    {
+      "name": "magicarticulate_hier.pth",
+      "url": "https://huggingface.co/Seed3D/MagicArticulate/resolve/6168654de575f68be1047318ba90ce2e4e64419d/skeleton_ckpt/checkpoint_trainonv2_hier.pth",
+      "sha256": "87d8fc018d8d7e87e85b078738231ec01cc87685c7a7b7a4700fcdb6d09d9382",
+      "size_mb": 4196.7,
+      "licence_spdx": "Apache-2.0",
+      "licence_url": "https://huggingface.co/Seed3D/MagicArticulate"
+    },
+    {
+      "name": "michelangelo_shapevae_256.ckpt",
+      "url": "https://huggingface.co/Maikou/Michelangelo/resolve/8a69a699a63f6876b2948b2d771f136bb7d5c066/checkpoints/aligned_shape_latents/shapevae-256.ckpt",
+      "sha256": "0391b81c36240e8f766fedf4265df599884193a5ef65354525074b9a00887454",
+      "size_mb": 3751.9,
+      "licence_spdx": "LGPL-3.0-only",
+      "licence_url": "https://huggingface.co/Maikou/Michelangelo"
+    },
+    {
+      "name": "michelangelo_code_c88949f2.tar.gz",
+      "url": "https://codeload.github.com/ChaoyueSong/Michelangelo/tar.gz/c88949f294fffccf40b191357ce669cae8694fd9",
+      "sha256": null,
+      "size_mb": 3.0,
+      "licence_spdx": "GPL-3.0-only",
+      "licence_url": "https://github.com/ChaoyueSong/Michelangelo/blob/c88949f294fffccf40b191357ce669cae8694fd9/LICENSE"
+    },
+    {
+      "name": "opt350m_config.json",
+      "url": "https://huggingface.co/facebook/opt-350m/resolve/08ab08cc4b72ff5593870b5d527cf4230323703c/config.json",
+      "sha256": "3ec75df0e166476e342cf95226ba775d8155449a7b1e430728b3ca26b425e4ab",
+      "size_mb": 0.001,
+      "licence_spdx": "LicenseRef-OPT-other",
+      "licence_url": "https://huggingface.co/facebook/opt-350m"
+    }
+  ],
+  "python": "3.10",
+  "requirements": [
+    "--extra-index-url https://download.pytorch.org/whl/cu118",
+    "torch==2.1.1+cu118",
+    "torchvision==0.16.1+cu118",
+    "numpy==1.26.4",
+    "scipy==1.11.4",
+    "scikit-image==0.22.0",
+    "trimesh==4.2.3",
+    "accelerate==0.28.0",
+    "--no-binary mesh2sdf",
+    "mesh2sdf==1.1.0",
+    "transformers==4.39.3",
+    "pyrender==0.1.45",
+    "tqdm==4.66.2",
+    "opencv-python==4.9.0.80",
+    "omegaconf==2.3.0",
+    "einops==0.7.0",
+    "flash_attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.6.3/flash_attn-2.6.3+cu118torch2.1cxx11abiFALSE-cp310-cp310-linux_x86_64.whl ; sys_platform == \"linux\""
+  ],
+  "device": {"cuda_min_vram_gb": 4.6, "mps": false, "cpu": false},
+  "options": {
+    "type": "object",
+    "properties": {
+      "seed": {"type": "integer", "default": 0, "title": "Seed"},
+      "points": {"type": "integer", "default": 8192, "minimum": 2048, "maximum": 16384, "title": "Input points"},
+      "marching_cubes": {"type": "boolean", "default": true, "title": "Rebuild the surface first (slower, more robust)"}
+    }
+  },
+  "licence_notes": [
+    {"severity": "conflict", "text": "Needs Michelangelo, whose code licence (GPL-3.0, repository LICENSE) and checkpoint card (LGPL-3.0) disagree. The GPL-3.0 Michelangelo code is downloaded and imported at run time (skeleton_models/skeletongen.py imports third_partys.Michelangelo.encode), and the 3.9 GB Michelangelo checkpoint is downloaded as well. FormRig runs it only as a separate process and never redistributes it. Accept only if your use is compatible with the GPL-3.0 and LGPL-3.0.", "source": "MagicArticulate/.gitmodules, download.py; NeuralCarver/Michelangelo LICENSE; https://huggingface.co/api/models/Maikou/Michelangelo (see backend/adapters/LICENCES.md)"},
+    {"severity": "warn", "text": "Training data is Articulation-XL2.0 (cc-by-4.0 label), filtered from Objaverse-XL, whose objects carry individual licences that no card resolves.", "source": "https://huggingface.co/api/datasets/Seed3D/Articulation-XL2.0; Objaverse-XL README"},
+    {"severity": "warn", "text": "Only the config.json of facebook/opt-350m (licence 'other', the OPT licence) is fetched; no OPT weights are used.", "source": "https://huggingface.co/facebook/opt-350m"},
+    {"severity": "warn", "text": "mesh2sdf has no wheel for Python 3.10 on Linux, so it is built from source and needs a C++ compiler. flash-attn is a prebuilt Linux x86-64 wheel from the flash-attention GitHub releases (not verifiable from the build machine); on Windows install flash-attn yourself.", "source": "https://pypi.org/pypi/mesh2sdf/1.1.0/json"},
+    {"severity": "info", "text": "Only the hierarchical-order checkpoint is installed (the one used by the upstream demo.sh). The spatial-order checkpoint scores slightly better in the paper table and can be added by hand.", "source": "MagicArticulate/README.md, demo.sh"},
+    {"severity": "info", "text": "Inference needs about 4.6 GB of VRAM and 1-2 s per mesh according to the upstream README.", "source": "MagicArticulate/README.md"}
+  ],
+  "cites": [
+    "Song et al., MagicArticulate: Make Your 3D Models Articulation-Ready, CVPR 2025, https://github.com/Seed3D/MagicArticulate",
+    "Zhao et al., Michelangelo: Conditional 3D Shape Generation based on Shape-Image-Text Aligned Latent Representation, https://arxiv.org/abs/2306.17115"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "tripo",
+  "name": "Tripo auto rigging (cloud)",
+  "kind": "cloud",
+  "task": "skeleton+skin",
+  "categories": ["humanoid", "quadruped", "any"],
+  "code": {"repo": null, "commit": null, "licence_spdx": "LicenseRef-Tripo-terms", "licence_url": null},
+  "weights": [],
+  "python": "3.9+",
+  "requirements": [],
+  "device": {"cuda_min_vram_gb": null, "mps": false, "cpu": false},
+  "licence_notes": [
+    {"severity": "warn", "text": "The mesh is uploaded to Tripo's servers and a rigged copy comes back. Nothing runs on this computer. Requires a Tripo API key and credits (Auto Rigging is documented at 25 credits, Rig Check at 0).", "source": "https://developers.tripo3d.com/en/models/rig"},
+    {"severity": "info", "text": "Terms for the rigged output belong to Tripo's service terms and your plan. They were not reviewed here, and no terms address was confirmed.", "source": "https://developers.tripo3d.com/en/docs/quick-start"},
+    {"severity": "info", "text": "Blocked while the Local only preference is on (the default).", "source": "formrig"}
+  ],
+  "cites": [
+    "POST /v3/files (multipart field file, response data.file_token): https://developers.tripo3d.com/en/docs/files.md",
+    "POST /v3/files/presign (format; presigned_url, file_token) then HTTP PUT, used above 60 MB: https://developers.tripo3d.com/en/docs/files-presign.md",
+    "POST /v3/animations/rig-check (input; output.riggable, output.rig_type): https://developers.tripo3d.com/en/docs/animations-rig-check",
+    "POST /v3/animations/rig (input, model, rig_type, spec, out_format): https://developers.tripo3d.com/en/docs/animations-rig.md",
+    "GET /v3/tasks/{task_id} (status queued|running|success|failed|cancelled|banned|expired, progress, output.model_url, error_code, error_message, credits_consumed): https://developers.tripo3d.com/en/docs/task-query.md and https://developers.tripo3d.com/en/docs/task-lifecycle.md",
+    "GET /v3/account/balance (data.balance, data.frozen), used by the key test: https://developers.tripo3d.com/en/docs/account.md",
+    "Errors {code, status, message, suggestion, request_id}; success has code 0: https://developers.tripo3d.com/en/docs/error-handling.md",
+    "Unverified against live service: reuse of one file_token by rig-check and rig, and the Authorization header on /v3/files (documented for curl only)"
+  ]
+}

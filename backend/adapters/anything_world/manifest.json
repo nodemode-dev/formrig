@@ -1,0 +1,26 @@
+{
+  "id": "anything_world",
+  "name": "Anything World rigging (cloud)",
+  "kind": "cloud",
+  "task": "skeleton+skin",
+  "categories": ["humanoid", "quadruped", "any"],
+  "code": {"repo": null, "commit": null, "licence_spdx": "LicenseRef-Anything-World-terms", "licence_url": null},
+  "weights": [],
+  "python": "3.9+",
+  "requirements": [],
+  "device": {"cuda_min_vram_gb": null, "mps": false, "cpu": false},
+  "licence_notes": [
+    {"severity": "warn", "text": "The mesh is uploaded to Anything World and a rigged copy comes back. The adapter always sends can_use_for_internal_improvements=false. The API key travels as a form field on POST and a query parameter on GET, as the vendor documents; no header auth exists.", "source": "https://anything-world.gitbook.io/anything-world/api/rest-api-references"},
+    {"severity": "warn", "text": "The vendor's examples of the processed-model response are empty in the documentation; the model.rig.<FORMAT> field names come from its prose. The adapter reads model.rig.GLB case-insensitively and fails honestly if only FBX is returned. Unverified against the live service.", "source": "https://anything-world.gitbook.io/anything-world/api/rest-api-references"},
+    {"severity": "info", "text": "Terms for the rigged output belong to Anything World's service terms and your plan. They were not reviewed here, and no terms address was confirmed.", "source": "https://anything-world.gitbook.io/anything-world/api/rest-api-references"},
+    {"severity": "info", "text": "Blocked while the Local only preference is on (the default).", "source": "formrig"}
+  ],
+  "cites": [
+    "POST /rig (multipart key, model_name, model_type or auto_classify, symmetry, auto_rotate, can_use_for_internal_improvements, files; response {model_id}): https://anything-world.gitbook.io/anything-world/api/rest-api-references.md",
+    "GET /user-processed-model?key&id (403 code Still processing while running; 200 model entry with model.rig.<FORMAT>): https://anything-world.gitbook.io/anything-world/api/rest-api-references.md",
+    "GET /user-processed-models?key, used by the key test: https://anything-world.gitbook.io/anything-world/api/rest-api-references.md",
+    "Errors 400 403 404 413 429 500 with {status, code, error}: https://anything-world.gitbook.io/anything-world/api/rest-api-references.md",
+    "Not used: /animate (rig plus animations, about 10 minutes), /animate-processed; /rig is about 3 minutes",
+    "Anything World documents no cancel call; cancel stops polling and the vendor task may still finish and bill"
+  ]
+}
