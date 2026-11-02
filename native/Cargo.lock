@@ -138,6 +138,7 @@ dependencies = [
 name = "frg-io"
 version = "0.2.0"
 dependencies = [
+ "frg-anim",
  "frg-core",
  "glam",
  "gltf",
@@ -153,6 +154,7 @@ dependencies = [
  "frg-commands",
  "frg-core",
  "frg-io",
+ "frg-weights",
  "pyo3",
  "serde_json",
 ]
@@ -178,6 +180,7 @@ dependencies = [
 name = "frg-skin"
 version = "0.2.0"
 dependencies = [
+ "frg-analyze",
  "frg-core",
  "glam",
 ]
