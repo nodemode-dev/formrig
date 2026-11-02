@@ -1,5 +1,213 @@
-use crate::Command;
+use frg_export::{Profile, Resolved};
+use serde_json::{json, Value};
+
+use crate::{args, no_args, Command, CommandError, Group, Session, READ, WRITE};
+
+fn profile_ids() -> Vec<Value> {
+    frg_export::list().iter().map(|p| json!(p.id)).collect()
+}
+
+fn options_schema() -> Value {
+    json!({
+        "type": "object",
+        "description": "format (glb or fbx for blender), influences (one of the profile's allowed caps), axis (y_up or z_up) and unit (m or cm) where the profile leaves them free, forward, embed_anim, force (write even when error findings remain).",
+        "properties": {
+            "format": {"type": "string"},
+            "influences": {"type": "integer"},
+            "axis": {"type": "string", "enum": ["y_up", "z_up"]},
+            "unit": {"type": "string", "enum": ["m", "cm"]},
+            "forward": {"type": "string"},
+            "embed_anim": {"type": "boolean"},
+            "force": {"type": "boolean"}
+        },
+        "additionalProperties": false
+    })
+}
+
+fn check_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "profile": {"type": "string", "enum": profile_ids(), "description": "Profile id from export.profiles."},
+            "options": options_schema()
+        },
+        "required": ["profile"],
+        "additionalProperties": false
+    })
+}
+
+fn run_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "profile": {"type": "string", "enum": profile_ids(), "description": "Profile id from export.profiles."},
+            "path": {"type": "string", "description": "Absolute path to write; the extension must match the profile's format (fbx, glb or vrm). Ignored for usd, which answers with its backend route."},
+            "options": options_schema()
+        },
+        "required": ["profile", "path"],
+        "additionalProperties": false
+    })
+}
+
+fn lookup(a: &Value) -> Result<&'static Profile, CommandError> {
+    let id = args::string(a, "profile")?;
+    frg_export::find(id).ok_or_else(|| CommandError::new("unknown_profile", format!("no export profile named {id}; see export.profiles")))
+}
+
+fn resolve(p: &Profile, a: &Value) -> Result<Resolved, CommandError> {
+    let options = a.get("options").cloned().unwrap_or_else(|| json!({}));
+    Resolved::from_options(p, &options).map_err(|m| CommandError::new("bad_args", m))
+}
+
+fn pending(p: &Profile, o: &Resolved) -> Option<String> {
+    let known = ["glb", "fbx", "vrm", "usd"].contains(&o.format.as_str());
+    let vrm_ok = o.format != "vrm" || matches!(p.vrm_version.as_deref(), Some("0" | "1"));
+    let rename_ok = p.rename.as_deref().is_none_or(|t| ["ue5", "mixamo", "unity", "vrm"].contains(&t));
+    if !known || !vrm_ok || !rename_ok {
+        return Some(format!("no writer for {} with rename {}", o.format, p.rename.as_deref().unwrap_or("none")));
+    }
+    None
+}
+
+fn profiles(_: &mut Session, _: &Value) -> Result<Value, CommandError> {
+    let list: Vec<Value> = frg_export::list()
+        .iter()
+        .map(|p| {
+            let mut v = serde_json::to_value(p).unwrap_or(Value::Null);
+            let o = Resolved::from_options(p, &json!({})).ok();
+            let reason = o.as_ref().and_then(|o| pending(p, o));
+            v["available"] = json!(reason.is_none());
+            if let Some(r) = reason {
+                v["not_available"] = json!(r);
+            }
+            v
+        })
+        .collect();
+    Ok(json!({"profiles": list, "humanoid_core": frg_export::humanoid_core(), "visemes": frg_export::visemes().slots}))
+}
+
+fn report(findings: &[frg_export::Finding]) -> Value {
+    json!({"ok": !frg_export::has_errors(findings), "summary": frg_export::summary(findings), "findings": findings})
+}
+
+fn check(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let p = lookup(a)?;
+    let o = resolve(p, a)?;
+    if s.doc.is_empty() {
+        return Err(CommandError::new("empty", "there is nothing to check"));
+    }
+    let findings = frg_export::check(&s.doc, p, &o);
+    let mut out = report(&findings);
+    out["profile"] = json!(p.id);
+    out["format"] = json!(o.format);
+    out["influences"] = json!(o.influences);
+    if let Some(reason) = pending(p, &o) {
+        out["not_available"] = json!(reason);
+    }
+    Ok(out)
+}
+
+fn run(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let p = lookup(a)?;
+    let o = resolve(p, a)?;
+    if s.doc.is_empty() {
+        return Err(CommandError::new("empty", "there is nothing to export"));
+    }
+    if let Some(route) = &p.route {
+        let findings = frg_export::check(&s.doc, p, &o);
+        let mut out = report(&findings);
+        out["profile"] = json!(p.id);
+        out["route"] = json!(route);
+        return Ok(out);
+    }
+    if let Some(reason) = pending(p, &o) {
+        return Err(CommandError::new("not_available", format!("profile {} cannot export yet: {reason}", p.id)));
+    }
+    let path = args::file_path(a, "path", Some(&o.format))?;
+    let mut work = s.doc.clone();
+    let mut renamed = Value::Null;
+    if let Some(target) = &p.rename {
+        renamed = frg_convert::rename(&mut work, target).map_err(|e| CommandError::new("rename_failed", e))?;
+    }
+    let mut prepared = frg_export::prepare(&work, p, &o);
+    if let Some(n) = renamed.get("renamed").and_then(Value::as_u64).filter(|n| *n > 0) {
+        prepared.fixed.insert(0, format!("renamed {n} joints to the {} convention", p.rename.as_deref().unwrap_or("")));
+    }
+    let findings = frg_export::check(&prepared.doc, p, &o);
+    let mut out = report(&findings);
+    out["profile"] = json!(p.id);
+    out["format"] = json!(o.format);
+    out["fixed"] = json!(prepared.fixed);
+    if !renamed.is_null() {
+        out["rename"] = renamed;
+    }
+    if frg_export::has_errors(&findings) && !o.force {
+        out["written"] = json!(false);
+        out["message"] = json!("error findings remain, nothing was written; fix them or pass options.force");
+        return Ok(out);
+    }
+    let fail = |e: String| CommandError::new("export_failed", e);
+    let mut doc = prepared.doc;
+    let bytes = match o.format.as_str() {
+        "glb" => frg_io::to_glb(&doc).map_err(fail)?,
+        "fbx" => {
+            let opts = frg_io::FbxOptions {
+                axis: if o.axis == "z_up" { frg_io::FbxAxis::ZUp } else { frg_io::FbxAxis::YUp },
+                unit: if o.unit == "cm" { frg_io::FbxUnit::Centimetre } else { frg_io::FbxUnit::Metre },
+                forward: o.forward.clone(),
+                embed_anim: o.embed_anim,
+            };
+            let (fbx, fbx_report) = frg_io::to_fbx(&doc, &opts).map_err(fail)?;
+            out["fbx"] = fbx_report;
+            fbx
+        }
+        _ => {
+            let (vrm, vrm_report) = if p.vrm_version.as_deref() == Some("0") { frg_io::to_vrm0(&doc) } else { frg_io::to_vrm(&mut doc) }.map_err(fail)?;
+            out["vrm"] = vrm_report;
+            vrm
+        }
+    };
+    args::write_atomic(&path, &bytes)?;
+    out["written"] = json!(true);
+    out["path"] = json!(path);
+    out["bytes"] = json!(bytes.len());
+    Ok(out)
+}
 
 pub(crate) fn commands() -> Vec<Command> {
-    Vec::new()
+    vec![
+        Command {
+            id: "export.profiles",
+            mcp: "export_profiles",
+            group: Group::Export,
+            label: "Export Profiles",
+            description: "Read only. The export profiles (Unity Humanoid, Unreal Mannequin, Godot, Mixamo-compatible, VRChat, VRM 1.0, VRM 0.x, Blender, Maya, USD) with format, axis, unit, influence cap, naming rule, required humanoid bones, the documents each follows, what could not be verified, and whether the writer is available yet.",
+            keys: &[],
+            hints: READ,
+            schema: no_args,
+            run: profiles,
+        },
+        Command {
+            id: "export.check",
+            mcp: "export_check",
+            group: Group::Export,
+            label: "Check Export",
+            description: "Read only. Validates the document for a profile without writing: single skin root, joint indices in range, weights summing to 1 within 1e-6, influence cap, no NaN, unit quaternions, positive bone scale, required humanoid bones, joint and morph name rules, T pose and facing, size, and material notes. Each finding has a severity (error, warning, info), a message, a fix hint and whether export.run repairs it.",
+            keys: &[],
+            hints: READ,
+            schema: check_schema,
+            run: check,
+        },
+        Command {
+            id: "export.run",
+            mcp: "export_run",
+            group: Group::Export,
+            label: "Export With Profile",
+            description: "Apply a profile to a copy of the document (influence cap and weight renormalisation, unit quaternions, root joint, viseme names) and write it with the profile's writer; the open document is never changed. Re-checks the result and returns the findings; error findings stop the write unless options.force. USD returns its backend route. A profile whose writer is missing answers not_available.",
+            keys: &[],
+            hints: WRITE,
+            schema: run_schema,
+            run,
+        },
+    ]
 }

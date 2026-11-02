@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "humanoid_core": ["hips", "spine", "head", "leftUpperLeg", "leftLowerLeg", "leftFoot", "rightUpperLeg", "rightLowerLeg", "rightFoot", "leftUpperArm", "leftLowerArm", "leftHand", "rightUpperArm", "rightLowerArm", "rightHand"],
+  "visemes": {
+    "slots": ["sil", "pp", "ff", "th", "dd", "kk", "ch", "ss", "nn", "rr", "aa", "e", "i", "o", "u"],
+    "source_prefix": "viseme_"
+  },
+  "profiles": [
+    {
+      "id": "unity",
+      "label": "Unity Humanoid",
+      "description": "FBX for a Unity Humanoid avatar: Y up, metres, 4 skin influences, the required humanoid bones present, T pose.",
+      "formats": ["fbx"],
+      "format": "fbx",
+      "axis": "y_up",
+      "unit": "m",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "required",
+      "pose": "t",
+      "single_root": true,
+      "extension": "fbx",
+      "cites": [
+        {"claim": "A Humanoid model has at least 15 bones; required bones are shown as solid circles in the Avatar Mapping tab, optional ones as dotted circles.", "url": "https://docs.unity.com/en-us/engine/6000.6/manual/assets-and-media/asset-types/models/importing/configuringthe-avatar", "also": "https://docs.unity3d.com/6000.1/Documentation/Manual/class-Avatar.html", "verified": true},
+        {"claim": "The T-pose is the default pose required by Unity animation and the recommended pose to model; the Pose menu has Enforce T-Pose.", "url": "https://docs.unity.com/en-us/engine/6000.6/manual/assets-and-media/asset-types/models/importing/configuringthe-avatar", "verified": true},
+        {"claim": "HumanBodyBones names (Hips, Spine, Chest, UpperChest, Neck, Head, Jaw, LeftEye, RightEye, Left/RightShoulder, UpperArm, LowerArm, Hand, UpperLeg, LowerLeg, Foot, Toes, and Thumb/Index/Middle/Ring/Little Proximal/Intermediate/Distal).", "url": "https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/humanbodybones", "verified": true},
+        {"claim": "Unity physics expects 1 m in the game world to be 1 unit in the imported file; the FBX importer has Convert Units and Bake Axis Conversion.", "url": "https://docs.unity.com/en-us/engine/6000.6/manual/assets-and-media/asset-types/models/importing/fbximporter-model", "verified": true},
+        {"claim": "QualitySettings.skinWeights can be One Bone, Two Bones, Four Bones or Unlimited; 4 is the default export cap here.", "url": "https://docs.unity3d.com/2019.1/Documentation/ScriptReference/QualitySettings-skinWeights.html", "verified": true}
+      ],
+      "unverified": [
+        "Which 15 bones Unity marks required is taken as hips, spine, head and the three leg and three arm bones per side (the fetched pages give the count 15 and the HumanBodyBones names but do not list the 15).",
+        "Unity is not documented as Y up on the fetched pages; Y up is the profile setting from the contract."
+      ]
+    },
+    {
+      "id": "unreal",
+      "label": "Unreal Mannequin",
+      "description": "FBX for Unreal Engine 5: Z up, centimetres, UE5 Mannequin joint names, a root joint at the origin, up to 8 skin influences.",
+      "formats": ["fbx"],
+      "format": "fbx",
+      "axis": "z_up",
+      "unit": "cm",
+      "influences": 8,
+      "influences_allowed": [4, 8, 12],
+      "humanoid": "required",
+      "pose": null,
+      "single_root": true,
+      "root_joint": "root",
+      "rename": "ue5",
+      "extension": "fbx",
+      "cites": [
+        {"claim": "Unreal uses a left-handed, Z-up coordinate system with +X forward and +Y right.", "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/coordinate-system-and-spaces-in-unreal-engine", "verified": true},
+        {"claim": "Unreal defaults to centimetres.", "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/units-of-measurement-in-unreal-engine", "verified": true},
+        {"claim": "Skeletal meshes are skinned by 4 or 8 influences on the fixed path; 9 to 12 use the Unlimited Bone Influences path; the maximum is 12.", "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/skeletal-mesh-rendering-paths-in-unreal-engine", "verified": true},
+        {"claim": "The retarget root is typically the pelvis; both characters need matching reference poses (T or A).", "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/retargeting-bipeds-with-ik-rig-in-unreal-engine", "verified": true}
+      ],
+      "unverified": [
+        "Epic's documentation pages fetched do not enumerate the Mannequin bone names; the UE5 name table is owned by frg-convert (assets/profiles.json there) and carries its own citations.",
+        "The joint called root above pelvis is the Mannequin convention named in the v0.6.0 contract; no fetched Epic page lists it."
+      ]
+    },
+    {
+      "id": "godot",
+      "label": "Godot",
+      "description": "GLB for Godot 4: glTF 2.0 binary, Y up, metres, facing +Z, 4 influences, T pose for the humanoid BoneMap and Rest Fixer.",
+      "formats": ["glb"],
+      "format": "glb",
+      "axis": "y_up",
+      "unit": "m",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "recommended",
+      "pose": "t",
+      "facing": "+z",
+      "single_root": false,
+      "extension": "glb",
+      "cites": [
+        {"claim": "glTF 2.0 is the recommended 3D format; Godot supports text (.gltf) and binary (.glb).", "url": "https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_3d_scenes/available_formats.html", "also": "https://raw.githubusercontent.com/godotengine/godot-docs/master/tutorials/assets_pipeline/importing_3d_scenes/available_formats.rst", "verified": true},
+        {"claim": "Rest Fixer rules: the humanoid is in a T-pose, faces +Z in the right-handed Y-up coordinate system, has no Transform as Node, +Y runs from parent joint to child joint.", "url": "https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/retargeting_3d_skeletons.html", "also": "https://raw.githubusercontent.com/godotengine/godot-docs/master/tutorials/assets_pipeline/retargeting_3d_skeletons.rst", "verified": true},
+        {"claim": "The BoneMap auto-mapping uses pattern matching on common English bone names; normalised position tracks use the Hips height as motion scale.", "url": "https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/retargeting_3d_skeletons.html", "verified": true},
+        {"claim": "glTF skins: JOINTS_n and WEIGHTS_n are VEC4; clients may support only one set (4 influences), so 4 is the default cap.", "url": "https://raw.githubusercontent.com/KhronosGroup/glTF/main/specification/2.0/Specification.adoc", "verified": true}
+      ],
+      "unverified": [
+        "Godot's own influence limit per vertex is not stated on the fetched pages; 4 follows the glTF specification, 8 is allowed by option.",
+        "Godot's unit scale is not stated on the fetched pages; glTF is metres by specification."
+      ]
+    },
+    {
+      "id": "mixamo",
+      "label": "Mixamo-compatible",
+      "description": "FBX with mixamorig: joint names, Y up, centimetres, the layout Mixamo characters use.",
+      "formats": ["fbx"],
+      "format": "fbx",
+      "axis": "y_up",
+      "unit": "cm",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "required",
+      "pose": "t",
+      "single_root": true,
+      "rename": "mixamo",
+      "name_prefix": "mixamorig:",
+      "extension": "fbx",
+      "cites": [
+        {"claim": "Joint names are the mixamorig: names harvested from real Mixamo character exports (X Bot, Y Bot, Lola B Styperek, Peasant Man, Zlorp).", "url": "file:/home/claude/sidecar/data/mixamo_joints_harvested.json", "verified": true},
+        {"claim": "Mixamo's X_Bot.fbx export carries UnitScaleFactor 1.0 (centimetres); the file reads UpAxis 1 (Y).", "url": "file:/mnt/user-data/uploads/mixamo_cns/dnlds/mixamo_char_dir/_organized/Female/Reference-Utility/X_Bot.fbx", "verified": true}
+      ],
+      "unverified": [
+        "Mixamo's influence cap is not documented in a source we can cite; 4 is the default."
+      ]
+    },
+    {
+      "id": "vrchat",
+      "label": "VRChat",
+      "description": "FBX for a VRChat avatar: Unity humanoid names, Y up, metres, visemes named sil pp ff th dd kk ch ss nn rr aa e i o u, eye and jaw bones checked.",
+      "formats": ["fbx"],
+      "format": "fbx",
+      "axis": "y_up",
+      "unit": "m",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "required",
+      "pose": "t",
+      "single_root": true,
+      "rename": "unity",
+      "viseme": "vrchat",
+      "check_eyes": true,
+      "check_jaw": true,
+      "height_m": [0.5, 5.0],
+      "extension": "fbx",
+      "cites": [
+        {"claim": "The 15 viseme shapekey codes are sil, pp, ff, th, dd, kk, ch, ss, nn, rr, aa, e, i, o, u; each shapekey should be named exactly like the codes (case-sensitive in Unity).", "url": "https://wiki.vrchat.com/wiki/Visemes", "verified": true},
+        {"claim": "Unity removes empty shape keys on import; the sil shape should move a single vertex by a tiny amount so it survives.", "url": "https://creators.vrchat.com/avatars/creating-your-first-avatar/", "verified": true},
+        {"claim": "Animation Type must be Humanoid; the jaw bone should be configured in the Humanoid rig; Jaw Flap Bone and Jaw Flap Blend Shape exist; avatars function best between about 0.5 and 5 m tall; one scene per avatar at (0, 0, 0).", "url": "https://creators.vrchat.com/avatars/creating-your-first-avatar/", "verified": true},
+        {"claim": "Face Tracking matches blendshapes by exact name.", "url": "https://creators.vrchat.com/avatars/face-tracking/", "verified": true},
+        {"claim": "Eye Look routes eye direction and eyelid movement through the Avatar Descriptor.", "url": "https://creators.vrchat.com/avatars/creating-your-first-avatar/", "verified": true},
+        {"claim": "Bone names follow Unity HumanBodyBones.", "url": "https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/humanbodybones", "verified": true}
+      ],
+      "unverified": [
+        "The vrc.v_sil style names that the VRChat SDK also recognises are not documented on any fetched official page, so they are not written; the wiki codes are used.",
+        "The fetched creators.vrchat.com pages name no eye bones; the Unity LeftEye and RightEye humanoid slots are checked."
+      ]
+    },
+    {
+      "id": "vrm1",
+      "label": "VRM 1.0",
+      "description": "VRM 1.0 (glTF with VRMC_vrm): humanoid, expressions, look-at and spring bones; faces +Z, T pose.",
+      "formats": ["vrm"],
+      "format": "vrm",
+      "vrm_version": "1",
+      "axis": "y_up",
+      "unit": "m",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "required",
+      "pose": "t",
+      "facing": "+z",
+      "single_root": false,
+      "extension": "vrm",
+      "cites": [
+        {"claim": "Humanoid: hips, spine, head and three leg and three arm bones per side are required; bone scale must be positive.", "url": "https://raw.githubusercontent.com/vrm-c/vrm-specification/master/specification/VRMC_vrm-1.0/humanoid.md", "verified": true},
+        {"claim": "VRM 1.0 uses glTF coordinates in metres; the facing direction changed from Z- (0.x) to Z+ (1.0).", "url": "https://raw.githubusercontent.com/vrm-c/vrm-specification/master/specification/VRMC_vrm-1.0/README.md", "also": "https://github.com/pixiv/three-vrm/blob/dev/guides/migration-guide-1.0.md", "verified": true}
+      ],
+      "unverified": []
+    },
+    {
+      "id": "vrm0",
+      "label": "VRM 0.x",
+      "description": "VRM 0.x (glTF with the VRM extension): T pose with no local rotation or bone scale; the writer turns a +Z character half a turn because 0.x models face -Z.",
+      "formats": ["vrm"],
+      "format": "vrm",
+      "vrm_version": "0",
+      "axis": "y_up",
+      "unit": "m",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "required",
+      "pose": "t",
+      "single_root": false,
+      "extension": "vrm",
+      "cites": [
+        {"claim": "VRM 0.0: extension key VRM, right-handed, Y up, metres, the model faces -Z; T-pose with no local rotation and no scale on bones; blendShapeMaster and secondaryAnimation.", "url": "https://raw.githubusercontent.com/vrm-c/vrm-specification/master/specification/0.0/README.md", "verified": true}
+      ],
+      "unverified": []
+    },
+    {
+      "id": "blender",
+      "label": "Blender",
+      "description": "GLB (default) or FBX for Blender: the glTF importer reads Y up and converts to Blender's Z up; bone influences 4 or 8.",
+      "formats": ["glb", "fbx"],
+      "format": "glb",
+      "axis": "y_up",
+      "unit": "m",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "none",
+      "pose": null,
+      "single_root": false,
+      "extension": "glb",
+      "fbx": {"axis": "z_up", "unit": "m"},
+      "free": ["axis", "unit"],
+      "cites": [
+        {"claim": "The glTF add-on's Y Up option exports using the glTF convention, +Y up; Bone influences of a value other than 4 or 8 may display incorrectly in many viewers; shape keys export as morph targets; animation should be sampled.", "url": "https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html", "verified": true},
+        {"claim": "Blender uses Y Forward, Z Up (the front view looks along +Y). The FBX exporter's Scale default is 10.", "url": "https://docs.blender.org/manual/en/2.81/addons/import_export/io_scene_fbx.html", "verified": true}
+      ],
+      "unverified": [
+        "Blender's default unit scale could not be read from the fetched manual pages; metres is the glTF unit."
+      ]
+    },
+    {
+      "id": "maya",
+      "label": "Maya",
+      "description": "FBX for Maya: Y up, centimetres, Maya's defaults.",
+      "formats": ["fbx"],
+      "format": "fbx",
+      "axis": "y_up",
+      "unit": "cm",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "none",
+      "pose": null,
+      "single_root": true,
+      "extension": "fbx",
+      "cites": [
+        {"claim": "Maya settings: the up axis default is Y and the default linear working unit is centimetres.", "url": "https://help.autodesk.com/cloudhelp/2024/ENU/Maya-Basics/files/GUID-4D653DC9-57AA-4D8B-987A-5B7A9735CAF0.htm", "verified": true}
+      ],
+      "unverified": [
+        "Maya's skinCluster influence default is not cited here; 4 is the default cap."
+      ]
+    },
+    {
+      "id": "usd",
+      "label": "USD",
+      "description": "UsdSkel through the backend route: Skeleton, SkelRoot, skinned meshes, BlendShapes and the first clip as SkelAnimation.",
+      "formats": ["usd"],
+      "format": "usd",
+      "route": "/api/export/usd",
+      "axis": "y_up",
+      "unit": "m",
+      "influences": 4,
+      "influences_allowed": [4, 8],
+      "humanoid": "none",
+      "pose": null,
+      "single_root": false,
+      "extension": "usd",
+      "cites": [
+        {"claim": "UsdGeom is right-handed with up +Y, right +X and forward -Z.", "url": "https://openusd.org/release/api/usd_geom_page_front.html", "verified": true},
+        {"claim": "UsdSkel: Skeleton joints, bindTransforms, restTransforms, SkelBindingAPI jointIndices and jointWeights, SkelAnimation.", "url": "https://openusd.org/release/api/_usd_skel__schema_overview.html", "verified": true}
+      ],
+      "unverified": [
+        "The metersPerUnit default is not stated on the fetched OpenUSD page; the converter writes it explicitly."
+      ]
+    }
+  ]
+}
