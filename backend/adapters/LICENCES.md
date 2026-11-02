@@ -4,6 +4,12 @@ Review date: 2026-11-02. Method: shallow `git clone` of each upstream repository
 
 Hardware and unit facts come from each repository README at the pinned commit. Every adapter here is our own thin wrapper: no upstream code, weights or GPL text is stored in the FormRig repo. The code and weights are fetched only after the user's consent into `<data dir>/models/<id>/`, each in its own venv.
 
+## Built in and recipes (v0.8.0)
+
+- Built in: stub, Make-It-Animatable and the cloud adapters (Tripo, Meshy, Anything World). Only these folders sit directly in `backend/adapters/` and are discovered as built-ins.
+- Recipes: UniRig, SkinTokens, MagicArticulate and Puppeteer are not built in. Their adapter and manifest are kept as documented recipes in `backend/adapters/byo/recipes/<id>/` and are never discovered from there. The user installs one into `<data dir>/models/byo/<id>/` with `python backend/adapters/byo/loader.py install <id> --accept-license --accept-conflicts`. The command prints every licence note first, refuses to copy anything without `--accept-license`, and refuses without `--accept-conflicts` when the recipe carries a `conflict` note (all four do). The acknowledgement is stored in `recipe.json` beside the installed adapter. The code and weights are then fetched by the Models panel, which asks for the same consent again before downloading anything.
+- The licence findings below are unchanged and apply to the recipes exactly as they applied to the old built-in adapters.
+
 ## Summary
 
 | Model | Code licence | Weights licence | Michelangelo | Other conflicts | Verdict |

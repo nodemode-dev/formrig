@@ -48,6 +48,11 @@ pyinstaller --noconfirm --clean "$mode" --name formrig-engine \
   --add-data "$src/backend/app/usd${sep}app/usd" \
   --add-data "$src/backend/adapters${sep}adapters" \
   --collect-submodules app --collect-submodules uvicorn --collect-all frg_engine \
+  --collect-submodules keyring --copy-metadata keyring \
+  --hidden-import keyring.backends.macOS --hidden-import keyring.backends.Windows \
+  --hidden-import keyring.backends.SecretService --hidden-import keyring.backends.libsecret \
+  --hidden-import keyring.backends.kwallet --hidden-import keyring.backends.chainer \
+  --hidden-import secretstorage --hidden-import jeepney --hidden-import jeepney.io.blocking \
   "${extra[@]}" \
   "$src/backend/formrig_engine.py"
 if [ "$mode" = --onedir ]; then

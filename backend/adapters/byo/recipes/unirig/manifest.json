@@ -1,7 +1,7 @@
 {
   "id": "unirig",
   "name": "UniRig",
-  "kind": "local",
+  "kind": "byo",
   "task": "skeleton+skin",
   "categories": ["any"],
   "description": "One model to rig them all (SIGGRAPH 2025, Tsinghua University and Tripo). An autoregressive transformer predicts the skeleton, then a bone-point attention model predicts skinning weights. Humans, animals and objects.",

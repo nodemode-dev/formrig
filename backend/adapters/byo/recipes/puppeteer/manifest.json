@@ -1,7 +1,7 @@
 {
   "id": "puppeteer",
   "name": "Puppeteer",
-  "kind": "local",
+  "kind": "byo",
   "task": "skeleton+skin",
   "categories": ["any"],
   "description": "Skeleton generation and skinning-weight prediction for any mesh (NeurIPS 2025 Spotlight, Nanyang Technological University and ByteDance Seed). Only the rigging stages are used, not the video-guided animation.",

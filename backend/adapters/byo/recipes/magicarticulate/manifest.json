@@ -1,7 +1,7 @@
 {
   "id": "magicarticulate",
   "name": "MagicArticulate",
-  "kind": "local",
+  "kind": "byo",
   "task": "skeleton",
   "categories": ["any"],
   "description": "Autoregressive skeleton generation for any mesh (CVPR 2025, ByteDance Seed). Predicts joints and a hierarchy only; FormRig then binds weights with its own voxel bind.",

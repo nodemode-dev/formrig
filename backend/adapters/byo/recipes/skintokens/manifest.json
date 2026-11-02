@@ -1,7 +1,7 @@
 {
   "id": "skintokens",
   "name": "SkinTokens (TokenRig)",
-  "kind": "local",
+  "kind": "byo",
   "task": "skeleton+skin",
   "categories": ["any"],
   "description": "Unified autoregressive rigging (VAST-AI-Research, successor to UniRig). One Qwen3-based transformer writes the skeleton and learned discrete skin tokens as a single sequence. Humans, animals and objects.",

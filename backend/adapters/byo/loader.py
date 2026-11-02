@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -16,6 +17,9 @@ CATEGORIES = ("humanoid", "quadruped", "any")
 SEVERITIES = ("info", "warn", "conflict")
 OUTPUTS = ("glb", "json")
 ROUND_TRIP_SECONDS = 60
+RECIPES = HERE / "recipes"
+COMMON = HERE.parent / "_common"
+RECIPE_MARK = "recipe.json"
 
 
 def data_dir() -> Path:
@@ -26,7 +30,7 @@ def byo_root(base: Path | None = None) -> Path:
     return (base or data_dir()) / "models" / "byo"
 
 
-def validate(manifest: object, folder_name: str) -> list[str]:
+def validate(manifest: object, folder_name: str, recipe: bool = False) -> list[str]:
     if not isinstance(manifest, dict):
         return ["manifest.json must hold an object"]
     errors = []
@@ -41,7 +45,7 @@ def validate(manifest: object, folder_name: str) -> list[str]:
     if not isinstance(categories, list) or not any(c in CATEGORIES for c in categories):
         errors.append("categories must list humanoid, quadruped or any")
     command = manifest.get("command")
-    if not isinstance(command, list) or not command or not all(isinstance(a, str) for a in command):
+    if not recipe and (not isinstance(command, list) or not command or not all(isinstance(a, str) for a in command)):
         errors.append("command must be a non-empty list of strings")
     if manifest.get("output", "glb") not in OUTPUTS:
         errors.append("output must be glb or json")
@@ -50,7 +54,7 @@ def validate(manifest: object, folder_name: str) -> list[str]:
             errors.append("each licence note needs a severity (info, warn, conflict) and a text")
             break
     code = manifest.get("code") if isinstance(manifest.get("code"), dict) else {}
-    if code.get("repo") or manifest.get("weights") or manifest.get("requirements"):
+    if not recipe and (code.get("repo") or manifest.get("weights") or manifest.get("requirements")):
         errors.append("a byo adapter must not ask FormRig to download code, weights or packages; install the tool yourself")
     return errors
 
@@ -114,9 +118,10 @@ def check(folder: Path) -> dict:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return {"folder": str(folder), "ok": False, "problems": [f"manifest.json cannot be read: {e}"]}
-    problems = validate(manifest, folder.name)
+    recipe = (folder / RECIPE_MARK).is_file()
+    problems = validate(manifest, folder.name, recipe)
     probe = None
-    if not problems:
+    if not problems and not recipe:
         trip = round_trip(folder)
         problems.extend(trip["problems"])
         probe = trip["probe"]
@@ -153,6 +158,46 @@ def listing(base: Path | None = None) -> list[dict]:
     return [check(folder) for folder in sorted(root.iterdir()) if folder.is_dir() and not folder.name.startswith((".", "_"))]
 
 
+def recipes() -> list[dict]:
+    out = []
+    if not RECIPES.is_dir():
+        return out
+    for folder in sorted(RECIPES.iterdir()):
+        path = folder / "manifest.json"
+        if not folder.is_dir() or not path.is_file() or not (folder / "adapter.py").is_file():
+            continue
+        try:
+            m = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        notes = m.get("licence_notes") or []
+        out.append({"id": folder.name, "name": m.get("name"), "task": m.get("task"), "conflicts": [n["text"] for n in notes if n.get("severity") == "conflict"], "notes": notes})
+    return out
+
+
+def install_recipe(recipe_id: str, accept_license: bool, accept_conflicts: bool, force: bool = False, base: Path | None = None) -> Path:
+    found = next((r for r in recipes() if r["id"] == recipe_id), None)
+    if found is None:
+        raise ValueError(f"no recipe named {recipe_id}; known: {', '.join(r['id'] for r in recipes())}")
+    if not accept_license:
+        raise PermissionError("read the licence notes above, then repeat with --accept-license")
+    if found["conflicts"] and not accept_conflicts:
+        raise PermissionError("this recipe has licence conflicts; repeat with --accept-conflicts once you have read them")
+    target = byo_root(base) / recipe_id
+    if target.exists() and not force:
+        raise ValueError(f"{target} already exists; add --force to replace the recipe files (downloaded code and weights are kept)")
+    source = RECIPES / recipe_id
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source / "adapter.py", target / "adapter.py")
+    shutil.copyfile(source / "manifest.json", target / "manifest.json")
+    common = byo_root(base) / "_common"
+    common.mkdir(exist_ok=True)
+    shutil.copyfile(COMMON / "rigio.py", common / "rigio.py")
+    mark = {"id": recipe_id, "accepted_license": True, "accepted_conflicts": found["conflicts"] if accept_conflicts else [], "installed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+    (target / RECIPE_MARK).write_text(json.dumps(mark, indent=2) + "\n", encoding="utf-8")
+    return target
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Create and check bring-your-own rigging adapters.")
     parser.add_argument("--data-dir", help="FormRig data folder (default: FORMRIG_DATA_DIR or ~/Formrig)")
@@ -164,6 +209,12 @@ def main(argv: list[str] | None = None) -> int:
     make.add_argument("--output", default="glb", choices=OUTPUTS)
     make.add_argument("--name")
     make.add_argument("--command", nargs=argparse.REMAINDER, default=[], help="the tool and its arguments; use {mesh} and {out_dir}")
+    sub.add_parser("recipes", help="list the documented recipes (Michelangelo-based models) with their licence notes")
+    put = sub.add_parser("install", help="install a recipe into <data dir>/models/byo/<id>")
+    put.add_argument("id")
+    put.add_argument("--accept-license", action="store_true", help="you have read the licences of the code and weights")
+    put.add_argument("--accept-conflicts", action="store_true", help="you have read every licence conflict and accept it")
+    put.add_argument("--force", action="store_true", help="replace the recipe files of an earlier install")
     verify = sub.add_parser("check", help="validate one adapter folder and run a describe and probe round trip")
     verify.add_argument("target", help="an adapter id or a folder path")
     args = parser.parse_args(argv)
@@ -172,6 +223,24 @@ def main(argv: list[str] | None = None) -> int:
         results = listing(base)
         print(json.dumps(results, indent=2))
         return 0 if all(r["ok"] for r in results) else 1
+    if args.verb == "recipes":
+        print(json.dumps(recipes(), indent=2))
+        return 0
+    if args.verb == "install":
+        found = next((r for r in recipes() if r["id"] == args.id), None)
+        for note in found["notes"] if found else []:
+            print(f"[{note.get('severity')}] {note.get('text')} ({note.get('source', '')})")
+        try:
+            target = install_recipe(args.id, args.accept_license, args.accept_conflicts, args.force, base)
+        except PermissionError as e:
+            print(f"not installed: {e}", file=sys.stderr)
+            return 3
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        print(f"installed {target}")
+        print("Open the Models panel and press Install on this model to fetch its code and weights, or POST /api/models/<id>/install.")
+        return 0
     if args.verb == "init":
         try:
             target = init(args.id, args.command, args.task, args.output, args.name, base)
