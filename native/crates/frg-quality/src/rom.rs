@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use crate::data::{lbs, Comp, MeshData, Rig};
+use crate::data::{lbs_w, Comp, MeshData, Rig};
 use crate::pose::Pose;
 use crate::roles::{Kind, Limb};
 use crate::Worst;
@@ -25,8 +25,8 @@ pub fn run(rig: &Rig, data: &[MeshData], comps: &[Comp], rest: &[Vec<Vec3>], h: 
     let mut rows = Vec::new();
     let min_len = 2e-4 * h;
     for pose in poses {
-        let skin = rig.pose(&pose.rots);
-        let posed: Vec<Vec<Vec3>> = data.iter().map(|md| lbs(md, &skin)).collect();
+        let (skin, morph) = rig.pose_morph(&pose.rots);
+        let posed: Vec<Vec<Vec3>> = data.iter().map(|md| lbs_w(md, &skin, morph.get(md.index).map_or(&[][..], |w| w.as_slice()))).collect();
         let mut ratios: Vec<f32> = Vec::new();
         let mut top = (1.0f32, 0usize, 0usize);
         for (mi, md) in data.iter().enumerate() {
@@ -73,6 +73,12 @@ fn volume(rig: &Rig, data: &[MeshData], rest: &[Vec<Vec3>], posed: &[Vec<Vec3>],
     let mut inside = vec![false; rig.len()];
     for j in &pose.patch {
         inside[*j] = true;
+    }
+    for (j, name) in rig.names.iter().enumerate() {
+        let helper = name.ends_with("_vol") || name.contains("_twist_");
+        if helper && rig.parent[j].is_some_and(|p| pose.patch.contains(&p)) {
+            inside[j] = true;
+        }
     }
     let p0 = rig.pos(pose.pivot);
     let p1 = rig.posed_pos(skin, pose.pivot);

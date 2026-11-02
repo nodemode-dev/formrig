@@ -120,7 +120,7 @@ fn kind_of(c: &str) -> (Kind, u8) {
         "shoulder" | "clavicle" | "collar" => Kind::Shoulder,
         "arm" | "upperarm" => Kind::UpperArm,
         "forearm" | "lowerarm" => Kind::LowerArm,
-        "hand" => Kind::Hand,
+        "hand" | "wrist" => Kind::Hand,
         "upleg" | "upperleg" | "thigh" => Kind::UpperLeg,
         "leg" | "lowerleg" | "calf" | "shin" => Kind::LowerLeg,
         "foot" => Kind::Foot,

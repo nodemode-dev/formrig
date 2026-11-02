@@ -16,6 +16,7 @@ pub struct Rig {
     pub limbs: Vec<Limb>,
     pub mirror: Vec<Option<usize>>,
     lookup: HashMap<(Kind, i8), usize>,
+    drive: Option<Document>,
 }
 
 impl Rig {
@@ -45,7 +46,18 @@ impl Rig {
         let mut order: Vec<usize> = (0..n).collect();
         order.sort_by_key(|j| depth[*j]);
         let names: Vec<String> = sk.joints.iter().map(|j| j.name.clone()).collect();
-        let roles: Vec<Role> = names.iter().map(|n| role(n)).collect();
+        let mut roles: Vec<Role> = names.iter().map(|n| role(n)).collect();
+        for j in 0..n {
+            let (base, tag) = if let Some(b) = names[j].strip_suffix("_vol") {
+                (b, "vol".to_string())
+            } else if let Some(at) = names[j].rfind("_twist_") {
+                (&names[j][..at], format!("tw{}", &names[j][at + 7..]))
+            } else {
+                continue;
+            };
+            let up = role(base);
+            roles[j] = Role { kind: up.kind, side: up.side, finger: up.finger, key: format!("{}{}", up.key, tag) };
+        }
         let limbs = roles.iter().map(|r| r.limb()).collect();
         let mirror = mirror_map(&roles);
         let mut lookup = HashMap::new();
@@ -54,7 +66,10 @@ impl Rig {
                 lookup.entry((r.kind, r.side)).or_insert(i);
             }
         }
-        Some(Rig { names, parent, bind, ibm, local, order, roles, limbs, mirror, lookup })
+        let driven = doc.ext.get("drive").and_then(|d| d.get("drivers")).and_then(|d| d.as_array()).is_some_and(|d| !d.is_empty());
+        let stubs = doc.meshes.iter().map(|m| frg_core::Mesh { morphs: m.morphs.iter().map(|x| frg_core::Morph { name: x.name.clone(), ..Default::default() }).collect(), morph_weights: m.morph_weights.clone(), ..Default::default() }).collect();
+        let drive = driven.then(|| Document { nodes: doc.nodes.clone(), skeleton: doc.skeleton.clone(), ext: doc.ext.clone(), meshes: stubs, ..Document::default() });
+        Some(Rig { names, parent, bind, ibm, local, order, roles, limbs, mirror, lookup, drive })
     }
 
     pub fn len(&self) -> usize {
@@ -105,7 +120,12 @@ impl Rig {
     }
 
     pub fn pose(&self, rots: &[(usize, Quat)]) -> Vec<Mat4> {
+        self.pose_morph(rots).0
+    }
+
+    pub fn pose_morph(&self, rots: &[(usize, Quat)]) -> (Vec<Mat4>, Vec<Vec<f32>>) {
         let n = self.len();
+        let mut weights: Vec<Vec<f32>> = Vec::new();
         let mut delta: Vec<Option<Quat>> = vec![None; n];
         for (j, q) in rots {
             if *j < n {
@@ -113,17 +133,26 @@ impl Rig {
             }
         }
         let mut world = vec![Mat4::IDENTITY; n];
+        let mut posed = self.local.clone();
         for &j in &self.order {
             let base = self.parent[j].map_or(self.local[j], |p| world[p] * self.local[j]);
             world[j] = match delta[j] {
                 Some(rw) => {
                     let rot = base.to_scale_rotation_translation().1;
-                    base * Mat4::from_quat(rot.inverse() * rw * rot)
+                    let turn = Mat4::from_quat(rot.inverse() * rw * rot);
+                    posed[j] = self.local[j] * turn;
+                    base * turn
                 }
                 None => base,
             };
         }
-        (0..n).map(|j| world[j] * self.ibm[j]).collect()
+        if let Some(doc) = &self.drive {
+            weights = frg_drive::apply(doc, &mut posed);
+            for &j in &self.order {
+                world[j] = self.parent[j].map_or(posed[j], |p| world[p] * posed[j]);
+            }
+        }
+        ((0..n).map(|j| world[j] * self.ibm[j]).collect(), weights)
     }
 
     pub fn posed_pos(&self, skin: &[Mat4], j: usize) -> Vec3 {
@@ -134,6 +163,7 @@ impl Rig {
 pub struct MeshData<'a> {
     pub index: usize,
     pub pos: &'a [[f32; 3]],
+    pub morphs: &'a [frg_core::Morph],
     pub tris: &'a [u32],
     pub j: Vec<[u16; 8]>,
     pub w: Vec<[f32; 8]>,
@@ -216,7 +246,7 @@ pub fn gather<'a>(doc: &'a Document, joints: usize) -> (Vec<MeshData<'a>>, Vec<C
             comps.push(Comp { mesh: out.len(), vertices: s });
         }
         let comp = comp.into_iter().map(|c| c + base).collect();
-        out.push(MeshData { index: mi, pos: &mesh.positions, tris: &mesh.indices, j, w, dom, total, peak, edges, comp });
+        out.push(MeshData { index: mi, pos: &mesh.positions, morphs: &mesh.morphs, tris: &mesh.indices, j, w, dom, total, peak, edges, comp });
     }
     (out, comps, statics)
 }
@@ -271,10 +301,20 @@ fn components(pos: &[[f32; 3]], indices: &[u32]) -> (Vec<u32>, usize) {
 }
 
 pub fn lbs(md: &MeshData, skin: &[Mat4]) -> Vec<Vec3> {
+    lbs_w(md, skin, &[])
+}
+
+pub fn lbs_w(md: &MeshData, skin: &[Mat4], weights: &[f32]) -> Vec<Vec3> {
     let n = md.pos.len();
     let mut out = Vec::with_capacity(n);
     for v in 0..n {
-        let p = Vec3::from(md.pos[v]);
+        let mut p = Vec3::from(md.pos[v]);
+        for (k, m) in md.morphs.iter().enumerate() {
+            let x = weights.get(k).copied().unwrap_or(0.0);
+            if x != 0.0 {
+                p += Vec3::from(m.positions[v]) * x;
+            }
+        }
         let mut acc = Vec3::ZERO;
         let mut used = 0.0;
         for a in 0..8 {
