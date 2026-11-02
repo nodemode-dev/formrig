@@ -13,7 +13,7 @@ Character rigging app of the Form family, by NodeMode: Rust engine workspace (`n
 | `setup/` | one script per task, `lib.sh` shared helpers; `./formrig` dispatches to them |
 | `.claude/`, `.agents/`, `.mcp.json`, `.codex/`, `.cursor/` | the `formrig-harness` and `formrig-rigging` skills and the MCP client configuration |
 | `.docs/wiki/` | the wiki, published by `wiki.yml` |
-| `integrations/`, `assets/` | Unity and Unreal GoF receivers; icon artwork and bundled motion clips |
+| `integrations/`, `assets/` | Unity and Unreal GoF receivers; icon artwork and bundled motion clips. `assets/formrig_icon.png` is the source of the app icon set; `assets/formrig_folder_icon.png` is the README logo only, repo-level art never wired into the build |
 
 ## Commands
 
