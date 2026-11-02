@@ -1,0 +1,322 @@
+use frg_core::Document;
+use glam::Vec3;
+use serde_json::{json, Value};
+
+use crate::geom::mesh_world;
+use crate::parts::{classify, scan, zone};
+use crate::state::{head_region, set_landmarks, state, store, Landmark, LANDMARKS};
+
+struct Profile {
+    y0: f32,
+    h: f32,
+    z: Vec<f32>,
+}
+
+impl Profile {
+    fn new(slab: &[Vec3], h: f32) -> Option<Profile> {
+        let y0 = slab.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
+        let y1 = slab.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+        if !y0.is_finite() || y1 <= y0 || h <= 0.0 {
+            return None;
+        }
+        let n = ((y1 - y0) / h) as usize + 1;
+        let mut z = vec![f32::NAN; n];
+        for p in slab {
+            let b = ((p.y - y0) / h) as usize;
+            if z[b].is_nan() || p.z > z[b] {
+                z[b] = p.z;
+            }
+        }
+        for i in 0..n {
+            if z[i].is_nan() {
+                let lo = (0..i).rev().find(|k| !z[*k].is_nan());
+                let hi = (i + 1..n).find(|k| !z[*k].is_nan());
+                z[i] = match (lo, hi) {
+                    (Some(a), Some(b)) => z[a] + (z[b] - z[a]) * (i - a) as f32 / (b - a) as f32,
+                    (Some(a), None) => z[a],
+                    (None, Some(b)) => z[b],
+                    _ => 0.0,
+                };
+            }
+        }
+        let sm: Vec<f32> = (0..n).map(|i| (z[i.saturating_sub(1)] + 2.0 * z[i] + z[(i + 1).min(n - 1)]) / 4.0).collect();
+        Some(Profile { y0, h, z: sm })
+    }
+
+    fn y_of(&self, i: usize) -> f32 {
+        self.y0 + (i as f32 + 0.5) * self.h
+    }
+
+    fn range(&self, lo: f32, hi: f32) -> std::ops::Range<usize> {
+        let a = (((lo.min(hi) - self.y0) / self.h).floor().max(0.0)) as usize;
+        let b = ((((lo.max(hi) - self.y0) / self.h).ceil()).max(0.0) as usize).min(self.z.len());
+        a.min(b)..b
+    }
+
+    fn arg(&self, lo: f32, hi: f32, max: bool) -> Option<(f32, f32)> {
+        let r = self.range(lo, hi);
+        let mut best: Option<(usize, f32)> = None;
+        for i in r {
+            let z = self.z[i];
+            if best.is_none_or(|(_, b)| if max { z > b } else { z < b }) {
+                best = Some((i, z));
+            }
+        }
+        best.map(|(i, z)| (self.y_of(i), z))
+    }
+
+    fn at(&self, y: f32) -> f32 {
+        let i = (((y - self.y0) / self.h) as isize).clamp(0, self.z.len() as isize - 1) as usize;
+        self.z[i]
+    }
+}
+
+fn front(pts: &[Vec3], x: f32, y: f32, rad: f32) -> Option<f32> {
+    for k in 1..=5 {
+        let r2 = (rad * k as f32).powi(2);
+        let z = pts.iter().filter(|p| (p.x - x).powi(2) + (p.y - y).powi(2) <= r2).map(|p| p.z).fold(f32::NEG_INFINITY, f32::max);
+        if z.is_finite() {
+            return Some(z);
+        }
+    }
+    None
+}
+
+fn extreme(pts: &[Vec3], left: bool, mut keep: impl FnMut(&Vec3) -> bool) -> Option<Vec3> {
+    let mut best: Option<Vec3> = None;
+    for p in pts.iter().filter(|p| (p.x >= 0.0) == left && keep(p)) {
+        if best.is_none_or(|b| p.x.abs() > b.x.abs()) {
+            best = Some(*p);
+        }
+    }
+    best
+}
+
+pub type Found = Vec<(String, [f32; 3], f32)>;
+
+pub fn geometric(doc: &Document) -> Result<(Found, Value), String> {
+    let region = head_region(doc).ok_or("no face skin part is set: run face.parts first")?;
+    let hy = zone(doc).map_or(f32::INFINITY, |z| z.hy);
+    let mut skin: Vec<Vec3> = Vec::new();
+    for part in state(doc).parts.iter().filter(|p| p.role == "skin") {
+        let Some(k) = region.meshes.iter().position(|m| *m == part.mesh) else { continue };
+        let ids = crate::state::components(&doc.meshes[part.mesh]);
+        let w = mesh_world(doc, part.mesh);
+        for (v, p) in w.iter().enumerate() {
+            if part.component.is_some_and(|c| ids[v] as usize != c) || ids[v] == u32::MAX {
+                continue;
+            }
+            if region.masks[k][v] || p.y >= hy {
+                skin.push(*p);
+            }
+        }
+    }
+    if skin.len() < 200 {
+        return Err("the face skin has too few vertices".into());
+    }
+    let s = state(doc);
+    let z = zone(doc).ok_or("the model has no geometry")?;
+    let mut cover: Vec<Vec3> = Vec::new();
+    let mut bare: Vec<Vec3> = Vec::new();
+    for part in s.parts.iter().filter(|p| p.role == "skin" || p.role == "hair") {
+        let ids = crate::state::components(&doc.meshes[part.mesh]);
+        let w = mesh_world(doc, part.mesh);
+        let found = w.iter().enumerate().filter(|(v, _)| part.component.is_none_or(|c| ids[*v] as usize == c)).map(|(_, p)| *p);
+        if part.role == "skin" {
+            let kept: Vec<Vec3> = found.collect();
+            bare.extend(kept.iter().copied());
+            cover.extend(kept);
+        } else {
+            cover.extend(found);
+        }
+    }
+    let comps = classify(doc, &z, scan(doc, &z));
+    let mut eye_l: Option<(Vec3, f32)> = None;
+    let mut eye_r: Option<(Vec3, f32)> = None;
+    for p in s.parts.iter() {
+        if let Some(c) = comps.iter().find(|c| c.mesh == p.mesh && Some(c.comp) == p.component) {
+            if p.role == "eyeball_l" {
+                eye_l = Some((c.centre, c.radius));
+            } else if p.role == "eyeball_r" {
+                eye_r = Some((c.centre, c.radius));
+            }
+        }
+    }
+    let head_pts: Vec<Vec3> = skin.iter().copied().filter(|p| p.y >= z.hy - 0.1 * z.s).collect();
+    let use_pts = if head_pts.len() > 100 { &head_pts } else { &skin };
+    let (mut minx, mut maxx, mut minz, mut maxz) = (f32::INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::NEG_INFINITY);
+    for p in use_pts {
+        minx = minx.min(p.x);
+        maxx = maxx.max(p.x);
+        minz = minz.min(p.z);
+        maxz = maxz.max(p.z);
+    }
+    let width = maxx - minx;
+    let top_skin = use_pts.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+    let top_cover = cover.iter().map(|p| p.y).fold(top_skin, f32::max);
+    let mut x0 = (minx + maxx) * 0.5;
+    let have_eyes = eye_l.is_some() && eye_r.is_some();
+    if let (Some((a, _)), Some((b, _))) = (eye_l, eye_r) {
+        x0 = (a.x + b.x) * 0.5;
+    }
+    let ipd = match (eye_l, eye_r) {
+        (Some((a, _)), Some((b, _))) => (a.x - b.x).abs(),
+        _ => 0.40 * width,
+    };
+    let slab_of = |ipd: f32| -> Vec<Vec3> { use_pts.iter().copied().filter(|p| (p.x - x0).abs() <= 0.12 * ipd).collect() };
+    let mut slab = slab_of(ipd);
+    if slab.len() < 20 {
+        let w = slab_of(ipd * 2.0);
+        slab = w;
+    }
+    let prof = Profile::new(&slab, ipd / 40.0).ok_or("the face has no midline profile")?;
+    let hh = 1.55 * width;
+    let (eye_y, rad) = match (eye_l, eye_r) {
+        (Some((a, ra)), Some((b, rb))) => ((a.y + b.y) * 0.5, (ra + rb) * 0.5),
+        _ => {
+            let (tip_y, _) = prof.arg(top_skin - 0.78 * hh, top_skin - 0.40 * hh, true).ok_or("no nose found")?;
+            (tip_y + 0.62 * ipd, 0.19 * ipd)
+        }
+    };
+    let (tip_y, tip_z) = prof.arg(eye_y - 1.0 * ipd, eye_y - 0.2 * ipd, true).ok_or("no nose tip found")?;
+    let (base_y, base_z) = prof.arg(tip_y - 0.32 * ipd, tip_y - 0.08 * ipd, false).unwrap_or((tip_y - 0.3 * ipd, tip_z));
+    if !have_eyes && !(0.1 * ipd..=0.6 * ipd).contains(&(tip_z - base_z)) {
+        return Err(format!("this head has no face to find: no eyeball parts and the nose profile stands out {:.1} mm from its base (a face needs 10 to 60 percent of the eye distance, {:.1} to {:.1} mm)", (tip_z - base_z) * 1000.0, ipd * 100.0, ipd * 600.0));
+    }
+    let (up_y, up_z) = prof.arg(base_y - 0.32 * ipd, base_y - 0.04 * ipd, true).unwrap_or((base_y - 0.25 * ipd, base_z));
+    let (lo_y, lo_z) = prof.arg(up_y - 0.4 * ipd, up_y - 0.1 * ipd, true).unwrap_or((up_y - 0.3 * ipd, up_z));
+    let seam_pair = prof.arg(lo_y + 0.0, up_y, false);
+    let (seam_y, seam_z) = seam_pair.unwrap_or(((up_y + lo_y) * 0.5, (up_z + lo_z) * 0.5));
+    let low_slab: Vec<Vec3> = bare.iter().copied().filter(|p| (p.x - x0).abs() <= 0.12 * ipd && p.y >= eye_y - 2.8 * ipd && p.y <= eye_y + 0.5 * ipd).collect();
+    let low = Profile::new(&low_slab, ipd / 40.0).unwrap_or_else(|| Profile::new(&slab, ipd / 40.0).expect("profile"));
+    let (sul_y, sul_z) = low.arg(lo_y - 0.5 * ipd, lo_y - 0.05 * ipd, false).unwrap_or((lo_y - 0.25 * ipd, lo_z));
+    let (cf_y, cf_z) = low.arg(sul_y - 0.8 * ipd, sul_y - 0.05 * ipd, true).unwrap_or((sul_y - 0.4 * ipd, sul_z));
+    let mut at = low.range(cf_y - 1.5 * ipd, cf_y).end.saturating_sub(1);
+    while at > 0 && low.y_of(at) > cf_y {
+        at -= 1;
+    }
+    let floor_z = (cf_z - 0.25 * ipd).max(lo_z - 0.3 * ipd).max(tip_z - 0.55 * ipd);
+    while at > 0 && low.z[at] >= floor_z && low.z[at - 1] >= low.z[at] - low.h {
+        at -= 1;
+    }
+    let chin_y = low.y_of(at);
+    let chin_p = Vec3::new(x0, chin_y, low.z[at]);
+    let surf = |x: f32, y: f32, r: f32| front(use_pts, x, y, r).unwrap_or(maxz);
+    let nasion_y = eye_y + 0.05 * ipd;
+    let nose_bridge_z = surf(x0, nasion_y, 0.08 * ipd);
+    let mut out: Vec<(String, [f32; 3], f32)> = Vec::new();
+    let mut put = |n: &str, p: Vec3, c: f32| out.push((n.to_string(), p.to_array(), c));
+    let c_eye = if have_eyes { 0.9 } else { 0.45 };
+    let c_prof = 0.7;
+    let c_prop = 0.45;
+    for (side, sgn, eye) in [("l", 1.0f32, eye_l), ("r", -1.0, eye_r)] {
+        let (c, r) = match eye {
+            Some((c, r)) => (c, r),
+            None => {
+                let ex = x0 + sgn * 0.5 * ipd;
+                let sz = surf(ex, eye_y, 0.5 * rad);
+                (Vec3::new(ex, eye_y, sz - 1.15 * rad), rad)
+            }
+        };
+        let sz = |x: f32, y: f32| surf(x, y, 0.6 * r);
+        let inner_x = c.x - sgn * 1.05 * r;
+        let outer_x = c.x + sgn * 1.45 * r;
+        put(&format!("eye_{side}_center"), c, c_eye);
+        put(&format!("eye_{side}_inner"), Vec3::new(inner_x, c.y, sz(inner_x, c.y)), c_eye * 0.8);
+        put(&format!("eye_{side}_outer"), Vec3::new(outer_x, c.y, sz(outer_x, c.y)), c_eye * 0.8);
+        put(&format!("eye_{side}_upper"), Vec3::new(c.x, c.y + 0.55 * r, sz(c.x, c.y + 0.55 * r)), c_eye * 0.8);
+        put(&format!("eye_{side}_lower"), Vec3::new(c.x, c.y - 0.5 * r, sz(c.x, c.y - 0.5 * r)), c_eye * 0.8);
+        let by = c.y + 0.9 * r;
+        for (name, x) in [("inner", inner_x + sgn * 0.1 * r), ("mid", c.x), ("outer", outer_x + sgn * 0.2 * r)] {
+            put(&format!("brow_{side}_{name}"), Vec3::new(x, by, sz(x, by)), c_prop);
+        }
+        let ch = Vec3::new(x0 + sgn * 0.62 * ipd, eye_y - 0.4 * ipd, 0.0);
+        put(&format!("cheek_{side}"), Vec3::new(ch.x, ch.y, surf(ch.x, ch.y, 0.15 * ipd)), c_prop);
+        let nx = x0 + sgn * 0.24 * ipd;
+        let ny = base_y + 0.3 * (tip_y - base_y);
+        put(&format!("nostril_{side}"), Vec3::new(nx, ny, surf(nx, ny, 0.08 * ipd)), c_prop);
+        let half = 0.40 * ipd;
+        put(&format!("mouth_{side}"), Vec3::new(x0 + sgn * half, seam_y, surf(x0 + sgn * half, seam_y, 0.08 * ipd)), c_prop);
+        let lx = x0 + sgn * 0.5 * half;
+        let uy = seam_y + 0.35 * (up_y - seam_y);
+        let ly = seam_y - 0.35 * (seam_y - lo_y);
+        put(&format!("lip_upper_{side}"), Vec3::new(lx, uy, surf(lx, uy, 0.06 * ipd)), c_prop);
+        put(&format!("lip_lower_{side}"), Vec3::new(lx, ly, surf(lx, ly, 0.06 * ipd)), c_prop);
+        let ear = extreme(use_pts, sgn > 0.0, |p| p.y >= base_y - 0.1 * ipd && p.y <= eye_y + 0.1 * ipd && p.z <= maxz - 0.45 * (maxz - minz) && p.z >= maxz - 0.8 * (maxz - minz));
+        if let Some(e) = ear {
+            put(&format!("ear_{side}"), e, c_prop);
+            put(&format!("jaw_pivot_{side}"), Vec3::new(e.x - sgn * 0.25 * ipd, e.y + 0.05 * ipd, e.z + 0.3 * ipd), c_prop);
+        }
+        let piv_z = ear.map_or(maxz - 0.7 * (maxz - minz), |e| e.z + 0.3 * ipd);
+        let dz = (tip_z - piv_z).max(1e-4);
+        let jaw = extreme(&skin, sgn > 0.0, |p| p.y >= seam_y - 0.2 * ipd && p.y <= seam_y && p.z >= piv_z + 0.45 * dz && p.z <= piv_z + 0.8 * dz);
+        if let Some(j) = jaw {
+            put(&format!("jaw_{side}"), j, c_prop);
+        }
+    }
+    put("nose_tip", Vec3::new(x0, tip_y, tip_z), c_prof);
+    put("nose_base", Vec3::new(x0, base_y, base_z), c_prof);
+    put("nose_bridge", Vec3::new(x0, nasion_y, nose_bridge_z), c_prof);
+    put("mouth_center", Vec3::new(x0, seam_y, seam_z), c_prof);
+    let uy = seam_y + 0.35 * (up_y - seam_y);
+    let ly = seam_y - 0.35 * (seam_y - lo_y);
+    put("lip_upper_mid", Vec3::new(x0, uy, prof.at(uy)), c_prof);
+    put("lip_lower_mid", Vec3::new(x0, ly, prof.at(ly)), c_prof);
+    put("chin", chin_p, c_prof);
+    let fy = eye_y + 0.25 * ((top_skin - eye_y).max(0.0));
+    put("forehead", Vec3::new(x0, fy, prof.at(fy)), c_prof);
+    let top_p = cover.iter().copied().filter(|p| (p.x - x0).abs() <= 0.2 * ipd).max_by(|a, b| a.y.total_cmp(&b.y)).unwrap_or(Vec3::new(x0, top_cover, minz + 0.5 * (maxz - minz)));
+    put("head_top", top_p, c_prof);
+    let have: Vec<String> = out.iter().map(|o| o.0.clone()).collect();
+    let missing: Vec<&str> = LANDMARKS.iter().copied().filter(|n| !have.iter().any(|h| h == n)).collect();
+    let report = json!({"eyes": if have_eyes { "eyeball parts" } else { "proportions" }, "ipd": ipd, "midline_x": x0, "missing": missing, "nose_relief_mm": (tip_z - base_z) * 1000.0, "lip_groove_mm": (up_z.min(lo_z) - seam_z) * 1000.0, "chin_sulcus_mm": (cf_z - sul_z) * 1000.0});
+    Ok((out, report))
+}
+
+pub fn apply_geometric(doc: &mut Document) -> Result<Value, String> {
+    let (pts, mut report) = geometric(doc)?;
+    let refs: Vec<(String, [f32; 3], f32, &str)> = pts.iter().map(|(n, p, c)| (n.clone(), *p, *c, "geometric")).collect();
+    set_landmarks(doc, &refs);
+    doc.dirty = true;
+    let s = state(doc);
+    report["landmarks"] = json!(s.landmarks.iter().map(|(k, v)| (k.clone(), json!({"p": v.p, "confidence": v.confidence, "source": v.source}))).collect::<serde_json::Map<String, Value>>());
+    Ok(report)
+}
+
+pub fn set_one(doc: &mut Document, name: &str, p: [f32; 3], mirror: bool) -> Result<Value, String> {
+    if !LANDMARKS.contains(&name) {
+        return Err(format!("{name} is not a landmark name"));
+    }
+    if !p.iter().all(|x| x.is_finite()) {
+        return Err("p must be three finite numbers".into());
+    }
+    let mut s = state(doc);
+    s.landmarks.insert(name.to_string(), Landmark { p, confidence: 1.0, source: "user".into() });
+    let mut moved = vec![name.to_string()];
+    if mirror {
+        if let Some(other) = mirror_name(name) {
+            let x0 = midline(&s);
+            s.landmarks.insert(other.clone(), Landmark { p: [2.0 * x0 - p[0], p[1], p[2]], confidence: 1.0, source: "user".into() });
+            moved.push(other);
+        }
+    }
+    store(doc, &s);
+    doc.dirty = true;
+    Ok(json!({"moved": moved}))
+}
+
+pub fn mirror_name(name: &str) -> Option<String> {
+    let parts: Vec<&str> = name.split('_').collect();
+    let at = parts.iter().position(|t| *t == "l" || *t == "r")?;
+    let mut out: Vec<&str> = parts.clone();
+    out[at] = if parts[at] == "l" { "r" } else { "l" };
+    Some(out.join("_"))
+}
+
+pub fn midline(s: &crate::FaceState) -> f32 {
+    let get = |n: &str| s.landmarks.get(n).map(|l| l.p[0]);
+    match (get("eye_l_center"), get("eye_r_center")) {
+        (Some(a), Some(b)) => (a + b) * 0.5,
+        _ => ["nose_tip", "mouth_center", "chin"].iter().filter_map(|n| get(n)).next().unwrap_or(0.0),
+    }
+}
