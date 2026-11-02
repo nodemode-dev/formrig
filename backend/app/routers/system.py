@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.core import config
 from app.core.window_guard import require_window_read
+from app.routers import agent
 from app.services import engine, recent
 
 router = APIRouter()
@@ -15,7 +16,7 @@ def health() -> dict:
         "app": config.APP_NAME,
         "version": config.VERSION,
         "data": str(config.data_dir()),
-        "editor_linked": False,
+        "editor_linked": agent.link_on(),
         "engine": {"native": status["native"], "version": status["version"]},
     }
 
