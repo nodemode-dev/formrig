@@ -12,11 +12,11 @@ pub struct Fail {
     pub message: String,
 }
 
-fn fail(code: &'static str, message: impl Into<String>) -> Fail {
+pub(crate) fn fail(code: &'static str, message: impl Into<String>) -> Fail {
     Fail { code, message: message.into() }
 }
 
-fn bad(message: impl Into<String>) -> Fail {
+pub(crate) fn bad(message: impl Into<String>) -> Fail {
     fail("bad_args", message)
 }
 
@@ -74,14 +74,18 @@ pub struct Stats {
     pub symmetry_before: Option<f32>,
     pub symmetry_after: Option<f32>,
     pub pairs: usize,
+    pub skipped: usize,
+    pub blocked: usize,
+    pub deviation: Option<f32>,
 }
 
-struct Ctx {
-    joints: usize,
-    locked: Vec<bool>,
+pub(crate) struct Ctx {
+    pub(crate) joints: usize,
+    pub(crate) locked: Vec<bool>,
+    pub(crate) parents: Vec<Option<usize>>,
 }
 
-fn prepare(doc: &Document) -> Result<Ctx, Fail> {
+pub(crate) fn prepare(doc: &Document) -> Result<Ctx, Fail> {
     let joints = doc.skeleton.as_ref().map_or(0, |s| s.joints.len());
     if joints == 0 || !doc.meshes.iter().any(|m| m.skinned()) {
         return Err(fail("no_skin", "build a skeleton with skin weights first"));
@@ -92,14 +96,15 @@ fn prepare(doc: &Document) -> Result<Ctx, Fail> {
             locked[*j] = true;
         }
     }
-    Ok(Ctx { joints, locked })
+    let parents = doc.skeleton.as_ref().map_or(Vec::new(), |s| s.joints.iter().map(|j| j.parent).collect());
+    Ok(Ctx { joints, locked, parents })
 }
 
-fn skinned(doc: &Document) -> Vec<usize> {
+pub(crate) fn skinned(doc: &Document) -> Vec<usize> {
     doc.meshes.iter().enumerate().filter(|(_, m)| m.skinned()).map(|(i, _)| i).collect()
 }
 
-fn store(doc: &mut Document, mi: usize, v: usize, old: &Infl, new: &Infl) -> bool {
+pub(crate) fn store(doc: &mut Document, mi: usize, v: usize, old: &Infl, new: &Infl) -> bool {
     if old == new {
         return false;
     }
@@ -107,7 +112,7 @@ fn store(doc: &mut Document, mi: usize, v: usize, old: &Infl, new: &Infl) -> boo
     true
 }
 
-fn close(doc: &mut Document, stats: &Stats) {
+pub(crate) fn close(doc: &mut Document, stats: &Stats) {
     for m in doc.meshes.iter_mut() {
         infl::trim(m);
     }
@@ -150,7 +155,7 @@ fn paint(doc: &mut Document, ctx: &Ctx, mode: Mode, value: f32, all: HashMap<(us
     stats
 }
 
-fn check_joint(ctx: &Ctx, joint: usize) -> Result<(), Fail> {
+pub(crate) fn check_joint(ctx: &Ctx, joint: usize) -> Result<(), Fail> {
     if joint >= ctx.joints {
         return Err(bad(format!("joint {joint} does not exist")));
     }

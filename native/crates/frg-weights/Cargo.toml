@@ -9,4 +9,5 @@ publish.workspace = true
 
 [dependencies]
 frg-core.workspace = true
+frg-skin.workspace = true
 glam.workspace = true

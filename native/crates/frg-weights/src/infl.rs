@@ -122,8 +122,15 @@ pub fn finalize(old: &Infl, new: Infl, locked: &[bool], fill: Fill) -> Infl {
         free.iter_mut().for_each(|e| e.1 *= k);
     }
     let mut out = kept;
+    let at = out.len();
     out.extend(free);
-    exact(&mut out);
+    if at == 0 {
+        exact(&mut out);
+    } else {
+        let rest: f64 = out.iter().enumerate().filter(|(i, _)| *i != at).map(|(_, e)| e.1 as f64).sum();
+        out[at].1 = (1.0 - rest) as f32;
+        sort_desc(&mut out);
+    }
     out
 }
 
