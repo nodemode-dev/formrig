@@ -12,7 +12,7 @@ The Export tab writes the document for a target. A profile sets names, axes, uni
 | BVH | one clip, chosen unit, order and rate |
 | USD | through the OpenUSD add-on (about 224 MB, TOST-1.0); UsdSkel with joints, weights, blendshapes and animation |
 
-Materials export base colour only. Textures are not stored.
+Textures are kept. Base colour, normal, emissive, occlusion and metallic-roughness images are read from GLB, glTF, VRM and FBX files, stored in the project, and written back by GLB, glTF and VRM. FBX writes base colour, normal and emissive images; occlusion and metallic-roughness have no portable FBX slot and are listed as left out. The Textures choice for FBX is Beside the file (default: copies in a `NAME.textures` folder with relative paths), In the file (embedded, binary FBX only) or Leave out.
 
 ## Profiles
 
@@ -34,19 +34,21 @@ Influences is a choice inside the profile's allowed list; weights are merged, ca
 
 Check runs when you change the target or an option and lists findings with a severity, a fix hint and a count. A finding marked "Fixed on export" is repaired automatically and does not block. Errors that remain disable Export (the engine refuses without `force`, and the window offers no force switch).
 
-Errors include: no skeleton on a humanoid profile, joint indices outside the skeleton, negative or non-finite weights, unweighted vertices, sums off by more than 1e-6, duplicate joints on a vertex, NaN anywhere, empty or duplicate joint names, duplicate morph names, and missing required humanoid bones. Warnings include influences above the cap, skinned mesh nodes with a local transform, off-unit clip rotations, arms more than 20 degrees from horizontal (T pose), facing, size outside the profile range, missing VRChat visemes, and missing eye or jaw bones. Info lists morph count, base-colour-only materials and meshes without UVs.
+Errors include: no skeleton on a humanoid profile, joint indices outside the skeleton, negative or non-finite weights, unweighted vertices, sums off by more than 1e-6, duplicate joints on a vertex, NaN anywhere, empty or duplicate joint names, duplicate morph names, and missing required humanoid bones. Warnings include influences above the cap, skinned mesh nodes with a local transform, off-unit clip rotations, arms more than 20 degrees from horizontal (T pose), facing, size outside the profile range, missing VRChat visemes, and missing eye or jaw bones. Info lists morph count, how many materials carry images and which maps FBX leaves out, and meshes without UVs.
 
 ## Export
 
 Press Export and choose a path. The prepared copy is checked again before writing.
 
-The T pose profiles (Unity, Godot, Mixamo, VRChat, VRM 1.0 and VRM 0.x) bake a T pose into the exported copy when an arm is more than 20.5 degrees off horizontal: the arm joints are turned level, the skin is posed and becomes the new rest, and inverse bind matrices are rewritten. Weights and shapes are kept, and the open character is not changed. Turn the T pose option off (`t_pose: false` on `export.run`) to keep the current rest pose. The armpit can pinch on large turns, as with any linear blend skin. Send to other apps from the same tab: see [GoF](GoF).
+The T pose profiles (Unity, Godot, Mixamo, VRChat, VRM 1.0 and VRM 0.x) bake a T pose into the exported copy when an arm is more than 20.5 degrees off horizontal: the arm joints are turned level, the skin is posed and becomes the new rest, and inverse bind matrices are rewritten. Weights and shapes are kept, and the open character is not changed. Turn the T pose option off (`t_pose: false` on `export.run`) to keep the current rest pose.
+
+The Pose choice in the Export pane is Automatic (what the profile asks for), T pose, A pose or As it is (no bake). A pose lowers each upper arm to Arm angle below horizontal (10 to 80 degrees, default 45); every humanoid profile is marked as taking an A pose. Posing skin is Volume keeping (default: dual quaternion blend, which reduces the armpit collapse) or Linear (the older blend). After a write the status shows the arm angles before and after, the number of vertices moved, the Armpit volume (the shortest edge compared with its rest length near the armpit) and a warning when it falls below 0.6: the armpit may pinch, so try Volume keeping or a smaller arm angle. The shoulder joint itself stays at rest. Send to other apps from the same tab: see [GoF](GoF).
 
 ## Facts and gaps
 
 The Unity, Unreal, Godot, VRChat, Blender, Maya and USD facts were read from the vendors' public pages and are cited in the profile data. Not verifiable from those pages: which 15 bones Unity marks as required (FormRig uses hips, spine, head and three leg and three arm bones), the Unreal Mannequin bone names, the `vrc.v_` aliases, Godot's influence limit, Maya's default influence count and the USD metres-per-unit default. Loading each export in its real target remains the final check.
 
-Not done: T pose baking for shoulders and quadruped legs, A pose output, BVH as a profile, vertex and bone budgets per target, texture checks.
+Not done: T pose baking for shoulders and quadruped legs, smoothing of a pinched armpit, BVH as a profile, vertex and bone budgets per target.
 
 ## VRM licence fields
 

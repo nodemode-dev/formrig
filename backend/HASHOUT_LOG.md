@@ -2,6 +2,15 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## v0.10.0 · STABILITY (formrig_engine.py, app/mcp_stdio.py, setup/freeze_backend, routers/system.py)
+
+- `formrig-engine mcp` runs `app.mcp_stdio.main()` before any uvicorn or `app.main` import, binds no port and starts no parent watch (the client owns the lifetime by closing stdin). A first argument that is not an option and not `mcp` exits 2 with a message on stderr. `--selfcheck` and the server start are unchanged.
+- The stdout rebinding moved from import time into `mcp_stdio.main()`: `_out` is taken from `sys.stdout` there and `sys.stdout` points at stderr for the rest of the run. Before this, importing `mcp_stdio` (as `--selfcheck` does) sent the selfcheck JSON to stderr, so `--selfcheck` printed nothing on stdout. With no stdin or stdout (a windowed build) `main` says so on stderr and returns 2.
+- `setup/freeze_backend` passes `--console` explicitly and builds a one-folder engine on any OS when `FRG_ENGINE_FOLDER=1` (macOS always did); the default stays one file on Linux and Windows because Tauri `externalBin` and the deb and msi layouts expect a single binary and `packaged::engine_folder` only looks in `../Resources/engine` and `engine` beside the executable. `freeze_backend.bat` also passes `--console`.
+- Measured on the Linux one-folder build (PyInstaller 6.22.3 from `requirements_desktop.txt`, installed into `backend/venv`): `initialize` answered in 0.25 s and 0.24 s, `tools/list` 145 tools, stdout held only JSON lines (no carriage return, 0 extra bytes after the answers), stdin closed gave exit 0 in 0.06 s; 20 spawn, initialize, kill cycles left 0 `_MEI` folders in the temp directory.
+- `GET /api/capabilities` reports `agents: {mcp: true}`; the formcompiler draft in the planning sidecar sets `agents.mcp` true.
+- Not verified here: Windows (console subsystem sidecar showing no window under Tauri) and macOS signing of the engine folder when an outside client starts it.
+
 ## v0.8.0 · MCP (app/mcp_stdio.py, .mcp.json, .codex/config.toml, .cursor/mcp.json, skills)
 
 - Spec followed: Model Context Protocol 2025-11-25 (modelcontextprotocol.io: basic/lifecycle, basic/transports, basic/utilities/progress, server/tools, server/resources). The server answers the client's version when it is 2025-11-25, 2025-06-18, 2025-03-26 or 2024-11-05, else the latest. stdio framing is one JSON message per line; stdout is the real stream only (sys.stdout is pointed at stderr after the stream is saved, so a stray print cannot corrupt it); logs go to stderr.

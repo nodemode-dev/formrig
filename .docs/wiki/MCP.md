@@ -10,6 +10,26 @@ FormRig has an MCP server over stdio. An agent such as Claude Code, Codex or Cur
 
 This runs `python -m app.mcp_stdio` in the backend venv and speaks JSON-RPC, one message per line, on stdin and stdout. Logs go to stderr. Install first (`./formrig install`) so the venv and the engine exist.
 
+### In the installed app
+
+The installed desktop app carries the same server in its engine program. Run it with the `mcp` argument and no port is opened:
+
+```
+formrig-engine mcp
+```
+
+It answers on stdin and stdout exactly as `./formrig mcp` does and needs no Python or venv. The client owns the lifetime: closing stdin ends the server. Any other first argument that is not an option exits with code 2 and a message on stderr. The program is the `formrig-engine` file beside the app's executable (Linux and Windows) or inside the app bundle's `Contents/Resources/engine` folder (macOS). `/api/capabilities` reports `agents.mcp` as true. Windows and macOS signing for an outside client starting it have not been checked yet.
+
+Use the full path of that file as the command, with `mcp` as the only argument:
+
+| Client | Form |
+| --- | --- |
+| Claude Code (`.mcp.json`) | `"formrig": {"type": "stdio", "command": "/path/to/formrig-engine", "args": ["mcp"]}` under `mcpServers` |
+| Codex (`.codex/config.toml`) | `[mcp_servers.formrig]` with `command = "/path/to/formrig-engine"`, `args = ["mcp"]`, `tool_timeout_sec = 600` |
+| Cursor (`.cursor/mcp.json`) | `"formrig": {"command": "/path/to/formrig-engine", "args": ["mcp"]}` under `mcpServers` |
+
+### In the repository
+
 The repository carries ready configuration:
 
 | Client | File |
@@ -28,7 +48,7 @@ One tool per engine command, named in snake case from the command id (`file.impo
 
 A result is in `structuredContent` as `{ok, tool, elapsedMs, result}`. A failure is `{ok:false, error:{code, message, hint}}` where the hint says what to call next (for example `no_skeleton`: build the skeleton first with `rig_template`, `rig_guess`, `rig_build`). A failed call changes nothing.
 
-Long operations (mesh check and fix, skin bind, face fit, AI apply) are marked `formrig/long` in the tool's `_meta`. Send `_meta.progressToken` and the server answers with progress notifications at the start and the end. A result larger than 60000 characters is saved under `<data>/mcp/` and the result names the file. Requests run one at a time in arrival order. Joint matrices are left out of document summaries; `anim_pose` gives world joint positions.
+Long operations (mesh check and fix, skin bind, face fit, AI apply) are marked `formrig/long` in the tool's `_meta`. Send `_meta.progressToken` and the server answers with progress notifications: at the start, every 2 seconds while the command runs, and at the end. A result larger than 60000 characters is saved under `<data>/mcp/` and the result names the file. Requests run one at a time in arrival order. Joint matrices are left out of document summaries; `anim_pose` gives world joint positions.
 
 ## Resources
 
@@ -54,7 +74,7 @@ The `formrig-rigging` skill has the details, the arguments that matter and what 
 
 ## Limits
 
-- Progress is sent at the start and the end of a long call only, not periodically, and the server does not answer `ping` while a command runs: the engine holds the Python interpreter for the whole command.
+- Commands run one at a time in arrival order; `ping` and resource lists are still answered while one runs.
 - `notifications/cancelled` drops a request that is still queued. A command that is already running finishes.
 - The configuration files start the Unix script `./formrig`. On Windows point the client at `formrig.bat mcp`.
 - There are no prompts, no logging capability and no resource subscriptions.

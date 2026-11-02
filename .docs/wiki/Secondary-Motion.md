@@ -19,6 +19,20 @@ Stiffness, drag, gravity power, gravity direction and hit radius are set per cha
 
 Colliders are spheres or capsules on a joint, grouped into collider groups that a chain collides with. Auto colliders places capsules on the head, neck, spine joints and upper arms, sized from the skin vertices (low percentiles, so a capsule stays inside the skin). Hair, lash, brow, beard and fur meshes are ignored. Colliders can be shown as wires in the viewport.
 
+## Cloth grids
+
+A skirt or cape needs neighbouring chains to stay together. A grid links the tails of equal level across neighbouring chains with a distance constraint taken from the rest pose, solved level by level. In the Cloth grids block set Columns (3 to 48, default 12) and Rows (2 to 24, default 5), choose a mesh part and press Add from part: FormRig builds that many chains around the vertical axis, binds the part to them, and adds one spring per column and the grid (Loop around, on by default, links the last column to the first). Each grid shows its chain and link counts. Check a grid runs a standard sway, turn and hop and fits stiffness and drag of each column as an independent chain; the list shows the error of each column as a share of the chain length, and marks a column above 10 percent. Apply writes the fitted values to the column springs. Chains outside a grid behave exactly as before.
+
+VRM has no sideways links. Each column is exported as its own chain, and the pane says so: Sideways links are not kept in VRM files. Each column becomes its own chain. The Check error shows how much that costs.
+
+## Jiggle bones
+
+A jiggle bone is a one-bone spring that may also stretch and squash within limits, for breasts, a belly or cheeks. Pick a Joint and a Preset (Chest, Belly, Cheek or Custom) and press Add; a tail joint is added when the joint has no child. Remove deletes it. Stretch shows as scale on the joint in the live preview.
+
+## VRChat limits
+
+Check reports the PhysBones budget: at most 128 transforms per component and 4 global colliders. It says Within the limits, or Over the limits with the chains that go over.
+
 ## Preview
 
 Live preview steps the simulation while you pose or play. It runs for 2.5 seconds after the last pose change, uses the wall clock for the time step (capped at 1/15 s), and keeps the chain state when you move a slider, so the motion does not reset. Reset forgets the state. The simulation state is not saved in the project.
@@ -32,5 +46,5 @@ The PhysBones parameter map is a heuristic table for VRChat (pull, spring, momen
 ## Limits
 
 - Bone lines in the viewport do not follow spring joints in pose mode, only while a clip is active.
-- Cloth and jiggle chains with more than a line of joints are not built.
+- Making a grid from chains you choose is available to agents (`spring.grid.add`) but not in the window.
 - Per-chain collider group assignment in the window is not built.

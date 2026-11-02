@@ -20,7 +20,7 @@ A corrective is a shape that fades in as a joint bends. Choose a joint, an axis 
 | Method | Reference result |
 | --- | --- |
 | Dual quaternion (DQS) | skinning with dual quaternions, which keeps volume at twists |
-| Delta mush | smooths the posed mesh and replays the rest-pose detail |
+| Delta mush | evaluated directly: smoothing matrices worked out once from the rest mesh are blended with the joints, so the posed mesh is never relaxed (see Patents and Deformers) |
 | Volume | restores each vertex's distance to the bone |
 
 FormRig poses the joint, computes the plain linear blend result and the reference result, and stores the difference as a morph target with a driver that fades it in from 0 to the angle. The preview slider changes the weight without a round trip. A shape made for 90 degrees does not cover 140; add another for larger bends. A corrective that changes nothing is refused.

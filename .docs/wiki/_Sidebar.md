@@ -10,6 +10,7 @@
 - [Weight tools](Weight-Tools)
 - [Deform](Deform)
 - [Live deform preview](Live-Deform-Preview)
+- [Patents and deformers](Patents-and-Deformers)
 - [Creatures](Creatures)
 - [Face](Face)
 - [Shapes](Shapes)

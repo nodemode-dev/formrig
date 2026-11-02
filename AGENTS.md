@@ -15,6 +15,7 @@ Character rigging app of the Form family (Rust engine, TypeScript and Vite front
 - Clean-room: never copy from Auto-Rig Pro, Rigify, Blender, Mixamo or AccuRIG.
 - Commands are declared only in `native/crates/frg-commands`.
 - Never rename a stored key or `.frig` manifest field.
+- Deformer patent guardrails: delta mush is evaluated directly from smoothing matrices precomputed from the rest mesh, never by relaxing the posed mesh; dual quaternion keeps no per-joint scale-compensation classification, no support joint, no sequential non-rigid then rigid phases (LBS and DQS are mixed in parallel) and no centre of rotation from weight similarity. Any change near these needs the owner and counsel first (law 13 in `CLAUDE.md`).
 
 ## Commits
 

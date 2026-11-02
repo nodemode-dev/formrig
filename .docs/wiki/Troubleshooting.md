@@ -40,7 +40,12 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | The face landmarks are refused | the model has no eyeballs and the nose relief is outside 10 to 60 percent of the eye distance. Assign the roles of the parts by hand, or use a head model |
 | MediaPipe AI landmarks say the add-on is missing | install it from the Face tab after accepting its licence, with Local only off |
 | Lips or lids are off on a stylised head | drag the lip and lid landmarks, then rebuild |
-| Lip sync does nothing | the face has no `jawOpen` and viseme shapes yet. Generate shapes first |
+| Lip sync does nothing | the face has no `jawOpen` and viseme shapes yet. Generate shapes first. A Hybrid face has no full `jawOpen`; generate with the Shapes profile for lip sync |
+| The mouth was not found | a stylised head with no clear mouth. Turn on Edit points and place both mouth corners and the lower lip, see [Face](Face) |
+| A Hybrid jaw stayed a full shape | the card gives the reason: the jaw explained too little of the motion (under 60 percent), or the lip arc was too far off, or there is no jaw. Raise the Jaw angle limit or use Shapes |
+| `tongueOut` is missing | the head has no tongue part, so it is left out. Set Tongue to Empty shape if a tool needs all 52 names |
+| A cloth grid column is marked in the Check list | that column strays more than 10 percent of its chain length when the sideways links are removed, as a VRM would. The VRM will move differently from the grid; accept it or use fewer, stiffer columns |
+| VRChat limits says Over the limits | a component has more than 128 transforms or there are more than 4 global colliders; the chains over are listed |
 
 ## Export
 
@@ -51,6 +56,10 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | A GLTFExporter in three says "Morph target name not found" after loading an FBX | export FBX with numbered blend shape names (the `morph_names` option) |
 | formcraft cannot convert a FormRig FBX | turn off the embedded animation option for that export |
 | USD says the add-on is needed | install OpenUSD from the Export tab, with Local only off |
+| The armpit pinches after a T pose or A pose export | the status shows Armpit volume below 0.6. Set Posing skin to Volume keeping, or lower the Arm angle |
+| An FBX shows no textures in the target | the images are in the `NAME.textures` folder beside the file (keep it with the FBX), or set Textures to In the file. Occlusion and metallic-roughness maps cannot be written to FBX |
+| Helpers add says something was left out | adding that helper would have lowered the range of motion, so it was skipped. Turn off protect_rom in `helpers.add` to force it |
+| A retargeted foot is still sliding | set Foot contact to Steady; for an in place clip pass `ground_speed` (agents) so stances are found |
 
 ## Network, models and keys
 
@@ -68,6 +77,7 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | --- | --- |
 | The MCP client cannot start the server | run `./formrig install` first; `./formrig mcp` needs `backend/venv` |
 | Tool calls fail with `no_skeleton` or `no_skin` | the error's hint names the tool to call first, see [MCP](MCP) |
+| An outside client cannot start `formrig-engine mcp` | give the full path of the engine program with `mcp` as the only argument; a first argument that is neither `mcp` nor an option exits with code 2 |
 
 ## Reporting a problem
 

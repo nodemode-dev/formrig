@@ -19,6 +19,10 @@ The MediaPipe add-on is optional: about 400 MB, Apache-2.0, installed into `<dat
 
 Drag a landmark in the viewport; with Mirror on, its counterpart follows. Landmarks you move are never overwritten by a later automatic run. Eye centres and jaw pivots are interior points and move on a camera-facing plane. Stylised heads with a small mouth often need the lip landmarks nudged.
 
+### Mouth line and Stylized
+
+For a cartoon, robot or flat face the Stylized choice (Auto, Off, On) decides how the mouth is placed. Auto switches to it when the nose relief is under 10 percent of the eye distance or no nose is found; On always uses it; Off is the older behaviour, which refuses a head with no face. The stylized mouth places three points (both corners and the middle of the lower lip) from a mouth part or material when the mesh has one, otherwise from head proportions. The Mouth line shows where the mouth came from (From the mesh, From materials, From proportions, From the profile or Set by hand) and its confidence. Below a confidence of 0.3 the mouth is not placed on its own: the pane asks you to turn on Edit points and place both corners and the lower lip by hand. When there are no lips, the lip and mouth roll shapes are skipped. With On and no nose, the eye line falls back to 55 percent of the skin height.
+
 ## Face rig
 
 Build face adds joints under the head in three tiers:
@@ -37,8 +41,10 @@ Face joints are built with an identity world orientation, so a local X rotation 
 
 A ring and cross target floats in front of the eyes (default 1.5 head heights away). Drag it and both eyes aim at it within limits (35 degrees yaw, 25 up, 30 down).
 
+Look type chooses what the target drives: Eye joints (default when both eye joints exist) turn the eyes, Look shapes returns the four weights `lookUp`, `lookDown`, `lookLeft` and `lookRight` for a head whose eyes are shapes (see Eye look in [Shapes](Shapes)). The type is stored and written as the VRM look-at type.
+
 ## Limits
 
-- The hybrid profile (joints plus shapes) writes the shapes with a warning.
-- Landmarks on very stylised mouths need manual correction.
+- The hybrid profile (jaw bone plus a residual shape) is built, see [Shapes](Shapes); the other shapes are not turned by the jaw in it.
+- A stylised mouth below the confidence limit needs placing by hand.
 - The MediaPipe install downloads about 400 MB and was not run on every platform.
