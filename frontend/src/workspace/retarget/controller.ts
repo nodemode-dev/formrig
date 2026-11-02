@@ -1,0 +1,277 @@
+import type { ShellDeps } from '../../shell/deps';
+import { nativeDialogs } from '../../shell/file-dialog';
+import { promptName } from '../../ui/dialogs';
+import { t } from '../../ui/i18n';
+import type { ClipStrip } from '../pose/clipstrip';
+import { load as loadLibrary, type LibraryClip } from '../pose/library';
+import type { DocSummary } from '../types';
+import { DEFAULTS, readBatch, readChains, readClips, readOptions, readOutcome, type ChainRow, type ClipRow, type RetargetOptions, type SourceKind } from './types';
+
+const STORE = 'formrig.retarget.options';
+const FILTERS = [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc', 'glb', 'gltf'] }];
+
+const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+const baseName = (p: string): string => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
+
+async function pickPaths(multiple: boolean): Promise<string[]> {
+  const core = await import('@tauri-apps/api/core');
+  const chosen = await core.invoke<string | string[] | null>('plugin:dialog|open', { options: { multiple, directory: false, filters: FILTERS } });
+  return Array.isArray(chosen) ? chosen : typeof chosen === 'string' ? [chosen] : [];
+}
+
+function stored(): RetargetOptions {
+  try { return readOptions(JSON.parse(localStorage.getItem(STORE) ?? 'null')); } catch { return { ...DEFAULTS }; }
+}
+
+export class RetargetController {
+  options: RetargetOptions = stored();
+  kind: SourceKind = 'library';
+  library: LibraryClip[] = [];
+  libraryState: 'idle' | 'loading' | 'done' = 'idle';
+  libIndex = 0;
+  clips: ClipRow[] = [];
+  clipIndex = -1;
+  filePath: string | null = null;
+  name = '';
+  chains: ChainRow[] = [];
+  chainsNote = '';
+  joints: string[] = [];
+  parents: Array<number | null> = [];
+  busy = false;
+  status = '';
+  failed = false;
+  ghostSource: Record<string, unknown> | null = null;
+  ghostScale = 1;
+  ghostOn = false;
+  commands: Set<string> | null = null;
+  private readonly cbs: Array<() => void> = [];
+  private chainTicket = 0;
+
+  constructor(private readonly deps: ShellDeps, private readonly strip: ClipStrip, private readonly redraw: () => void) {
+    void deps.engine.catalogue().then((c) => { this.commands = new Set(c.commands.map((x) => x.id)); this.emit(); }, () => undefined);
+  }
+
+  onChange(cb: () => void): void { this.cbs.push(cb); }
+
+  emit(): void { for (const cb of this.cbs) cb(); }
+
+  has(id: string): boolean { return this.commands !== null && this.commands.has(id); }
+
+  get hasDoc(): boolean { return this.joints.length > 0; }
+
+  get sourceReady(): boolean {
+    if (this.kind === 'library') return this.library[this.libIndex] !== undefined;
+    if (this.kind === 'clip') return this.clips[this.clipIndex] !== undefined;
+    return this.filePath !== null;
+  }
+
+  hint(): string {
+    if (!this.hasDoc) return t('Import a character first');
+    if (!this.has('anim.retarget')) return t('Retarget is not available in this engine');
+    if (!this.sourceReady) return t('Choose a source first');
+    return '';
+  }
+
+  setSummary(s: DocSummary | null): void {
+    const list = s?.skeleton?.joints ?? [];
+    const names = list.map((j) => j.name);
+    const changed = names.join('\n') !== this.joints.join('\n');
+    this.joints = names;
+    this.parents = list.map((j) => j.parent);
+    if (changed) { this.chains = []; this.ghostSource = null; this.ghostOn = false; }
+    this.emit();
+  }
+
+  setKind(kind: SourceKind): void {
+    if (this.kind === kind) return;
+    this.kind = kind;
+    this.emit();
+  }
+
+  setOption<K extends keyof RetargetOptions>(key: K, value: RetargetOptions[K]): void {
+    if (this.options[key] === value) return;
+    this.options = { ...this.options, [key]: value };
+    try { localStorage.setItem(STORE, JSON.stringify(this.options)); } catch { return; }
+    this.emit();
+  }
+
+  setName(name: string): void { this.name = name; }
+
+  setGhost(on: boolean): void {
+    this.ghostOn = on && this.ghostSource !== null;
+    this.emit();
+  }
+
+  async open(): Promise<void> {
+    await Promise.all([this.refreshClips(), this.refreshLibrary(), this.refreshChains()]);
+  }
+
+  async refreshLibrary(): Promise<void> {
+    if (this.libraryState !== 'idle') return;
+    this.libraryState = 'loading';
+    this.emit();
+    try { this.library = await loadLibrary(); } catch { this.library = []; }
+    this.libraryState = 'done';
+    this.libIndex = Math.min(this.libIndex, Math.max(0, this.library.length - 1));
+    this.emit();
+  }
+
+  async refreshClips(): Promise<void> {
+    try {
+      this.clips = readClips(await this.deps.engine.call('anim.list'));
+    } catch { this.clips = []; }
+    if (this.clips[this.clipIndex] === undefined) this.clipIndex = this.clips.length ? 0 : -1;
+    this.emit();
+  }
+
+  async refreshChains(): Promise<void> {
+    const mine = ++this.chainTicket;
+    if (!this.hasDoc || !this.has('anim.retarget.chains')) {
+      this.chains = [];
+      this.chainsNote = this.hasDoc ? t('Chain map is not available in this engine') : t('Import a character first');
+      this.emit();
+      return;
+    }
+    try {
+      const rows = readChains(await this.deps.engine.call('anim.retarget.chains'));
+      if (mine !== this.chainTicket) return;
+      this.chains = rows;
+      this.chainsNote = rows.length ? '' : t('No chains found for this skeleton');
+    } catch (err) {
+      if (mine !== this.chainTicket) return;
+      this.chains = [];
+      this.chainsNote = message(err);
+    }
+    this.emit();
+  }
+
+  setLibrary(index: number): void { this.libIndex = index; this.emit(); }
+
+  setClip(index: number): void { this.clipIndex = index; this.emit(); }
+
+  async chooseFile(): Promise<void> {
+    try {
+      const paths = await this.askPaths(false);
+      const first = paths[0];
+      if (first) { this.filePath = first; this.emit(); }
+    } catch (err) { this.fail(message(err)); }
+  }
+
+  private async askPaths(multiple: boolean): Promise<string[]> {
+    if (nativeDialogs()) return pickPaths(multiple);
+    const text = await promptName(multiple ? t('Paths of the animation files, separated by semicolons') : t('Path of the animation file'), '', t('Use'));
+    return (text ?? '').split(/[;\n]/).map((p) => p.trim()).filter(Boolean);
+  }
+
+  fileLabel(): string { return this.filePath ? baseName(this.filePath) : t('No file selected'); }
+
+  private path(start: string, end: string): string[] | null {
+    const from = this.joints.indexOf(start);
+    let at = this.joints.indexOf(end);
+    if (from < 0 || at < 0) return null;
+    const out: string[] = [];
+    for (let guard = 0; at >= 0 && guard < this.joints.length; guard++) {
+      out.unshift(this.joints[at] ?? '');
+      if (at === from) return out;
+      at = this.parents[at] ?? -1;
+    }
+    return null;
+  }
+
+  async setChain(row: ChainRow, patch: { start?: string; end?: string; enabled?: boolean; reset?: boolean }): Promise<void> {
+    if (!this.has('anim.retarget.chain.set')) return;
+    const args: Record<string, unknown> = { chain: row.name };
+    if (patch.reset) args.joints = null;
+    else if (patch.start !== undefined || patch.end !== undefined) {
+      const start = patch.start ?? row.target[0] ?? '';
+      const end = patch.end ?? row.target[row.target.length - 1] ?? '';
+      const joints = this.path(start, end);
+      if (!joints) { this.fail(t('The end joint must be below the start joint')); await this.refreshChains(); return; }
+      args.joints = joints;
+    }
+    if (patch.enabled !== undefined) args.enabled = patch.enabled;
+    try {
+      await this.deps.engine.call('anim.retarget.chain.set', args);
+    } catch (err) {
+      this.fail(message(err));
+    }
+    await this.refreshChains();
+  }
+
+  private fail(text: string): void {
+    this.status = text;
+    this.failed = true;
+    this.emit();
+  }
+
+  private args(): Record<string, unknown> {
+    const o = this.options;
+    return { feet: o.feet, root_motion: o.root_motion, scale: o.scale, pose: o.pose };
+  }
+
+  private sourceArg(): Record<string, unknown> | null {
+    if (this.kind === 'library') { const c = this.library[this.libIndex]; return c ? { path: c.path } : null; }
+    if (this.kind === 'clip') { const c = this.clips[this.clipIndex]; return c ? { clip: c.index } : null; }
+    return this.filePath ? { path: this.filePath } : null;
+  }
+
+  private async guard(label: string, run: () => Promise<void>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.status = t(label);
+    this.failed = false;
+    this.emit();
+    const end = this.deps.status.working(label);
+    try { await run(); } catch (err) { this.fail(message(err)); this.deps.toast(message(err), 'error'); } finally {
+      end();
+      this.busy = false;
+      this.emit();
+    }
+  }
+
+  private async land(before: Set<string>, wanted: string | null): Promise<string | null> {
+    await this.refreshClips();
+    const fresh = this.clips.filter((c) => !before.has(c.name));
+    const pick = this.clips.find((c) => c.name === wanted) ?? fresh[fresh.length - 1];
+    if (!pick) return null;
+    this.strip.player.request(pick.name);
+    this.redraw();
+    return pick.name;
+  }
+
+  async run(): Promise<void> {
+    const source = this.sourceArg();
+    if (!source || !this.has('anim.retarget')) return;
+    await this.guard('Retargeting', async () => {
+      await this.refreshClips();
+      const before = new Set(this.clips.map((c) => c.name));
+      const args: Record<string, unknown> = { source, options: this.args() };
+      if (this.name.trim()) args.name = this.name.trim();
+      const out = readOutcome(await this.deps.engine.call('anim.retarget', args));
+      const added = await this.land(before, out.name);
+      this.ghostSource = source;
+      this.ghostScale = out.scale;
+      const text = `${t('Retargeted')}${added ? `: ${added}` : ''}`;
+      const s = out.slide;
+      this.status = s ? `${text} · ${t('Foot slide')} ${s.source.toFixed(1)} ${t('source')}, ${s.before.toFixed(1)} ${t('before')}, ${s.after.toFixed(1)} ${t('after')} mm` : text;
+      this.deps.toast(text);
+    });
+  }
+
+  async batch(): Promise<void> {
+    if (!this.has('anim.retarget.batch')) return;
+    let paths: string[] = [];
+    try { paths = await this.askPaths(true); } catch (err) { this.fail(message(err)); return; }
+    if (paths.length === 0) return;
+    await this.guard('Retargeting', async () => {
+      await this.refreshClips();
+      const before = new Set(this.clips.map((c) => c.name));
+      const out = readBatch(await this.deps.engine.call('anim.retarget.batch', { paths, options: this.args() }));
+      const added = await this.land(before, out.selected);
+      const text = `${out.added.length} ${t('clips retargeted')}${out.failed ? ` · ${out.failed} ${t('failed')}` : ''}`;
+      this.status = `${text}${added ? `: ${added}` : ''}`;
+      this.failed = out.added.length === 0;
+      this.deps.toast(text, out.added.length === 0 ? 'error' : 'info');
+    });
+  }
+}

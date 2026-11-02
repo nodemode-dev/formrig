@@ -17,6 +17,8 @@ import { DriveController } from './drive/controller';
 import { DeformPane } from './drive/deform-pane';
 import { DriveLive } from './drive/live';
 import { mountLipsync } from './lipsync';
+import { mountRetarget } from './retarget';
+import { mountConvert } from './convert';
 import { FaceController } from './face/controller';
 import { FaceOverlay } from './face/overlay';
 import { FacePane } from './face/pane';
@@ -123,6 +125,8 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   viewport.onFrame = () => { const animating = prevFrame?.() ?? false; return controls.onFrame() || animating; };
   driveLive = new DriveLive(deps, drive, clipStrip.player, viewport);
   const lipsync = mountLipsync(q(host, '.frg-ws-main'), inspector.pane('Face'), deps, clipStrip, () => viewport.redraw());
+  const retarget = mountRetarget(q(host, '.frg-ws-main'), deps, clipStrip, viewport);
+  const convert = mountConvert(inspector.pane('Check'), inspector.pane('Skeleton'), deps, (i) => setSelection(i, false));
   const face = new FaceController(deps, rig);
   const faceOverlay = new FaceOverlay(viewport.poseHost(), face, viewport.paintHost().frameSphere);
   face.frameHook = () => faceOverlay.frameHead();
@@ -227,6 +231,8 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       drive.setSummary(hasDoc ? summary : null);
       controls.setSummary(hasDoc ? summary : null);
       lipsync.setSummary(hasDoc ? summary : null);
+      retarget.setSummary(hasDoc ? summary : null);
+      convert.setSummary(hasDoc ? summary : null);
       motion.setSummary(hasDoc ? summary : null);
       exportPane.setSummaryName(hasDoc ? summary.name : null);
       face.setSummary(hasDoc ? summary : null);

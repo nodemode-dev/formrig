@@ -1,7 +1,8 @@
 import { Dialog } from '../../ui/dialogs';
 import { el, q, setText } from '../../ui/dom';
 import { t } from '../../ui/i18n';
-import type { AddonInfo } from './types';
+
+export interface AddonPrompt { name: string; license: string; licenseUrl: string; sizeMb: number | null }
 
 class AddonLicense extends Dialog {
   private readonly note = el<HTMLElement>('<p class="cv-note"></p>');
@@ -21,7 +22,7 @@ class AddonLicense extends Dialog {
     this.onClose = () => this.finish(false);
   }
 
-  ask(info: AddonInfo): Promise<boolean> {
+  ask(info: AddonPrompt): Promise<boolean> {
     setText(this.note, t('This feature needs an add-on that is downloaded once and kept on this computer. Nothing is downloaded until you accept.'));
     setText(q(this.name, 'span'), t('Name'));
     setText(q(this.name, 'strong'), info.name);
@@ -47,7 +48,7 @@ class AddonLicense extends Dialog {
 
 let dialog: AddonLicense | null = null;
 
-export function askAddonLicense(info: AddonInfo): Promise<boolean> {
+export function askAddonLicense(info: AddonPrompt): Promise<boolean> {
   if (!document.getElementById('overlay-root')) return Promise.resolve(window.confirm(`${info.name} (${info.license})`));
   dialog ??= new AddonLicense();
   return dialog.ask(info);

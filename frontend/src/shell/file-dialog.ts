@@ -1,6 +1,6 @@
 import { serviceUrl } from '../engine/service';
 
-export type PathKind = 'project' | 'model' | 'glb' | 'gltf' | 'vrm';
+export type PathKind = 'project' | 'model' | 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd';
 
 const FILTERS: Record<PathKind, Array<{ name: string; extensions: string[] }>> = {
   project: [{ name: 'FormRig project', extensions: ['frig'] }],
@@ -8,9 +8,11 @@ const FILTERS: Record<PathKind, Array<{ name: string; extensions: string[] }>> =
   glb: [{ name: 'GLB', extensions: ['glb'] }],
   gltf: [{ name: 'glTF', extensions: ['gltf'] }],
   vrm: [{ name: 'VRM', extensions: ['vrm'] }],
+  fbx: [{ name: 'FBX', extensions: ['fbx'] }],
+  usd: [{ name: 'OpenUSD', extensions: ['usd', 'usdc', 'usda'] }],
 };
 
-const SUFFIX: Partial<Record<PathKind, string>> = { project: '.frig', glb: '.glb', gltf: '.gltf', vrm: '.vrm' };
+const SUFFIX: Partial<Record<PathKind, string>> = { project: '.frig', glb: '.glb', gltf: '.gltf', vrm: '.vrm', fbx: '.fbx' };
 
 export const MODEL_EXT = /\.(glb|gltf|fbx|obj|vrm|ply|stl)$/i;
 export const PROJECT_EXT = /\.frig$/i;
@@ -26,7 +28,7 @@ export async function pickOpen(kind: 'project' | 'model'): Promise<string | null
   return typeof chosen === 'string' ? chosen : null;
 }
 
-export async function pickSave(kind: 'project' | 'glb' | 'gltf' | 'vrm', current: string | null, fallback: string): Promise<string | null> {
+export async function pickSave(kind: Exclude<PathKind, 'model'>, current: string | null, fallback: string): Promise<string | null> {
   const chosen = await invoke<string | null>('plugin:dialog|save', { options: { filters: FILTERS[kind], defaultPath: current ?? fallback } });
   if (typeof chosen !== 'string' || !chosen) return null;
   const suffix = SUFFIX[kind] ?? '';

@@ -55,7 +55,7 @@ export class Inspector {
     root.insertAdjacentHTML('beforeend',
       '<div class="frg-ws-tabs" role="tablist"></div>' +
       '<div class="frg-ws-panes">' +
-      '<section class="frg-ws-pane" data-pane="Check"></section>' +
+      '<section class="frg-ws-pane" data-pane="Check"><div data-host="convert-card"></div></section>' +
       '<section class="frg-ws-pane" data-pane="Skeleton" hidden>' +
       '<div class="frg-ws-sub frg-ws-sub-markers" hidden></div>' +
       '<div class="frg-ws-sub frg-ws-sub-joints">' +
@@ -66,6 +66,7 @@ export class Inspector {
       `<div class="frg-ws-actions frg-ws-tools">${['add', 'rename', 'remove', 'mirror-left', 'mirror-right', 'roll'].map(toolBtn).join('')}</div>` +
       `<div class="frg-ws-seg frg-ws-rolls">${ROLLS.map((r) => `<button type="button" class="frg-ws-segbtn" data-roll="${r.id}"></button>`).join('')}</div>` +
       '<div class="frg-ws-block frg-ws-info"></div>' +
+      '<div data-host="convert-map"></div>' +
       '</div></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Skin" hidden></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Controls" hidden></section>' +

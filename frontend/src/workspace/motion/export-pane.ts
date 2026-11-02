@@ -1,17 +1,23 @@
 import './motion.css';
+import '../export/export.css';
 import type { ShellDeps } from '../../shell/deps';
-import { el, patchList, q, setClass, setDisabled, setHidden, setText, setValue } from '../../ui/dom';
+import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setValue } from '../../ui/dom';
 import { onLanguage, t } from '../../ui/i18n';
 import { applyLabels, opt, row } from '../skin/labels';
 import type { RigController } from '../rig';
+import type { AddonInfo } from '../lipsync/types';
+import { ExportData } from '../export/controller';
+import { FMT_LABEL, FMT_ORDER, PLAIN, readRun, type Finding, type Fmt, type Profile } from '../export/types';
+import { AddonMissing, installUsd, postUsd, removeUsd, usdAddon } from '../export/usd';
 
-type Format = 'glb' | 'gltf' | 'vrm';
+const SEL_KEY = 'formrig.export.target';
+const OPT_KEY = 'formrig.export.options';
+const SEV_ORDER: Record<Finding['severity'], number> = { error: 0, warning: 1, info: 2 };
+const AXIS: Array<[string, string]> = [['y_up', 'Y up'], ['z_up', 'Z up']];
+const UNIT: Array<[string, string]> = [['m', 'Metres'], ['cm', 'Centimetres']];
+const INFL: Array<[string, string]> = [['keep', 'Keep'], ['4', '4 per vertex'], ['8', '8 per vertex'], ['12', '12 per vertex']];
 
-const FORMATS: Array<{ id: Format; label: string; note: string }> = [
-  { id: 'glb', label: 'GLB', note: 'One binary file with the mesh, skeleton, skin, morphs and clips. Best for games and viewers.' },
-  { id: 'gltf', label: 'glTF', note: 'A text glTF with the buffers inside. Easy to inspect and diff.' },
-  { id: 'vrm', label: 'VRM', note: 'VRM 1.0 avatar with humanoid bones, expressions, spring bones and the meta below.' },
-];
+interface Chosen { axis: string; unit: string; influences: string }
 
 const META_KEY = 'formrig.motion.vrmmeta';
 const FLAGS: Array<{ id: string; label: string }> = [
@@ -54,15 +60,48 @@ function loadMeta(): Meta {
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+function loadChosen(): Chosen {
+  const d: Chosen = { axis: '', unit: '', influences: 'keep' };
+  try {
+    const raw = localStorage.getItem(OPT_KEY);
+    return raw ? { ...d, ...(JSON.parse(raw) as Partial<Chosen>) } : d;
+  } catch { return d; }
+}
+
+function loadSel(): string {
+  try { return localStorage.getItem(SEL_KEY) ?? 'plain:glb'; } catch { return 'plain:glb'; }
+}
+
+const isPlain = (p: Profile): boolean => p.id.startsWith('plain:');
+
 export class ExportPane {
-  private fmt: Format = 'glb';
+  private sel = loadSel();
+  private fmt: Fmt = 'glb';
+  private chosen: Chosen = loadChosen();
   private meta: Meta = loadMeta();
-  private hasVrm = false;
+  private readonly data: ExportData;
+  private entries: Profile[] = PLAIN;
+  private findings: Finding[] = [];
+  private checked = false;
+  private checking = false;
+  private usd: AddonInfo | null = null;
+  private usdBusy = '';
+  private usdText = '';
+  private fraction = 0;
   private busy = false;
   private status = '';
-  private readonly formats = new Map<Format, HTMLButtonElement>();
+  private timer = 0;
+  private readonly targets: HTMLElement;
   private readonly note: HTMLElement;
   private readonly metaBox: HTMLElement;
+  private readonly optsBox: HTMLElement;
+  private readonly picks = new Map<string, HTMLSelectElement>();
+  private readonly usdBox: HTMLElement;
+  private readonly usdLabel: HTMLElement;
+  private readonly usdBar: HTMLElement;
+  private readonly usdBtn: HTMLButtonElement;
+  private readonly checkBtn: HTMLButtonElement;
+  private readonly sum: HTMLElement;
   private readonly texts = new Map<string, HTMLInputElement>();
   private readonly choices = new Map<string, HTMLSelectElement>();
   private readonly flags = new Map<string, HTMLButtonElement>();
@@ -70,29 +109,47 @@ export class ExportPane {
   private readonly out: HTMLElement;
   private readonly issueList: HTMLElement;
   private readonly issueNote: HTMLElement;
-  private issues: Array<{ error: boolean; text: string }> = [];
   private ticket = 0;
   private saved = false;
 
   constructor(host: HTMLElement, private readonly deps: ShellDeps, private readonly rig: RigController) {
+    this.data = new ExportData(deps);
     host.insertAdjacentHTML('beforeend',
       '<div class="frg-ws-exp">' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Export"></span></div>' +
-      `<div class="frg-ws-exp-fmt" role="group">${FORMATS.map((f) => `<button type="button" class="frg-ws-segbtn" data-fmt="${f.id}" aria-pressed="false">${f.label}</button>`).join('')}</div>` +
+      '<div class="frg-ws-list frg-ws-exp-targets" role="listbox"></div>' +
       '<div class="frg-ws-exp-note"></div>' +
+      '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Options"></span></div>' +
+      '<div class="frg-ws-block frg-ws-exp-opts">' +
+      row('Format', `<select class="cv-input frg-ws-dsel" data-native data-pick="format" aria-label="Format">${FMT_ORDER.map((f) => `<option value="${f}">${FMT_LABEL[f]}</option>`).join('')}</select>`) +
+      row('Axis', `<select class="cv-input frg-ws-dsel" data-native data-pick="axis" aria-label="Axis">${AXIS.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Unit', `<select class="cv-input frg-ws-dsel" data-native data-pick="unit" aria-label="Unit">${UNIT.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Influences', `<select class="cv-input frg-ws-dsel" data-native data-pick="influences" aria-label="Influences">${INFL.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      '</div>' +
+      '<div class="frg-ws-exp-usd" data-off="1"><div class="frg-ws-exp-usd-main"><div class="frg-ws-exp-usd-text"></div><div class="frg-ws-exp-bar"><i></i></div></div>' +
+      '<button type="button" class="frg-ws-act" data-act="usd" data-off="1"><span></span></button></div>' +
+      '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Check"></span><button type="button" class="frg-ws-act frg-ws-exp-checkbtn" data-act="check"><span data-t="Check"></span></button></div>' +
+      '<div class="frg-ws-exp-issues"><div class="frg-ws-list frg-ws-exp-issuelist"></div><div class="frg-ws-note frg-ws-exp-issuenote"></div></div>' +
+      '<div class="frg-ws-exp-sum"></div>' +
+      '<div class="frg-ws-exp-run"><button type="button" class="frg-ws-act is-primary frg-ws-wide" data-act="export"><span data-t="Export"></span></button></div>' +
+      '<div class="frg-ws-exp-status"></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="VRM meta"></span></div>' +
       '<div class="frg-ws-block frg-ws-exp-meta">' +
       TEXTS.map((x) => row(x.label, `<input type="text" class="cv-input frg-ws-text" data-text="${x.id}" spellcheck="false" autocomplete="off" aria-label="${x.label}">`)).join('') +
       CHOICES.map((c) => row(c.label, `<select class="cv-input frg-ws-dsel" data-native data-choice="${c.id}" aria-label="${c.label}">${c.items.map(([v, l]) => opt(v, l)).join('')}</select>`)).join('') +
       `<div class="frg-ws-vols">${FLAGS.map((f) => `<button type="button" class="frg-ws-toggle" data-flag="${f.id}" aria-pressed="false" data-t="${f.label}"></button>`).join('')}</div>` +
       '</div>' +
-      '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="VRM check"></span></div>' +
-      '<div class="frg-ws-exp-issues"><div class="frg-ws-list frg-ws-exp-issuelist"></div><div class="frg-ws-note frg-ws-exp-issuenote"></div></div>' +
-      '<div class="frg-ws-exp-run"><button type="button" class="frg-ws-act is-primary frg-ws-wide" data-act="export"><span data-t="Export"></span></button></div>' +
-      '<div class="frg-ws-exp-status"></div>' +
       '</div>');
     const root = q(host, '.frg-ws-exp');
-    host.querySelectorAll<HTMLButtonElement>('[data-fmt]').forEach((b) => this.formats.set(b.dataset.fmt as Format, b));
+    this.targets = q(root, '.frg-ws-exp-targets');
+    this.optsBox = q(root, '.frg-ws-exp-opts');
+    root.querySelectorAll<HTMLSelectElement>('[data-pick]').forEach((n) => this.picks.set(n.dataset.pick ?? '', n));
+    this.usdBox = q(root, '.frg-ws-exp-usd');
+    this.usdLabel = q(root, '.frg-ws-exp-usd-text');
+    this.usdBar = q(root, '.frg-ws-exp-bar');
+    this.usdBtn = q(root, '[data-act="usd"]');
+    this.checkBtn = q(root, '[data-act="check"]');
+    this.sum = q(root, '.frg-ws-exp-sum');
     this.note = q(root, '.frg-ws-exp-note');
     this.metaBox = q(root, '.frg-ws-exp-meta');
     root.querySelectorAll<HTMLInputElement>('[data-text]').forEach((n) => this.texts.set(n.dataset.text ?? '', n));
@@ -106,7 +163,18 @@ export class ExportPane {
     this.issueNote = q(root, '.frg-ws-exp-issuenote');
     try { this.saved = localStorage.getItem(META_KEY) !== null; } catch { this.saved = false; }
 
-    for (const [id, b] of this.formats) b.addEventListener('click', () => { if (!b.disabled) { this.fmt = id; this.paint(); } });
+    this.targets.addEventListener('click', (e) => {
+      const node = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-key]');
+      if (node && !node.disabled) this.select(node.dataset.key ?? '');
+    });
+    for (const [id, n] of this.picks) {
+      n.addEventListener('change', () => {
+        if (id === 'format') { this.fmt = n.value as Fmt; this.schedule(); } else { this.chosen = { ...this.chosen, [id]: n.value }; this.store(OPT_KEY, JSON.stringify(this.chosen)); this.schedule(); }
+        this.paint();
+      });
+    }
+    this.checkBtn.addEventListener('click', () => { void this.check(); });
+    this.usdBtn.addEventListener('click', () => { void this.usdAction(); });
     for (const [id, n] of this.texts) n.addEventListener('input', () => { this.meta[id] = n.value; this.keep(); });
     for (const [id, n] of this.choices) n.addEventListener('change', () => { this.meta[id] = n.value; this.keep(); });
     for (const [id, b] of this.flags) b.addEventListener('click', () => { this.meta[id] = this.meta[id] !== true; this.keep(); this.paint(); });
@@ -115,8 +183,49 @@ export class ExportPane {
     rig.onChange(() => this.paint());
     onLanguage(() => { applyLabels(host); this.paint(); });
     applyLabels(host);
-    void deps.engine.catalogue().then((c) => { this.hasVrm = c.commands.some((x) => x.id === 'vrm.meta.set'); this.paint(); void this.check(); }).catch(() => undefined);
+    void this.load();
     this.paint();
+  }
+
+  private async load(): Promise<void> {
+    try { await this.data.load(); } catch { return; }
+    this.entries = [...PLAIN, ...this.data.profiles];
+    if (!this.entries.some((e) => e.id === this.sel)) this.sel = 'plain:glb';
+    this.syncFmt();
+    this.paint();
+    void this.refreshUsd();
+    this.schedule();
+  }
+
+  private current(): Profile {
+    return this.entries.find((e) => e.id === this.sel) ?? PLAIN[0];
+  }
+
+  private syncFmt(): void {
+    const p = this.current();
+    if (!p.formats.includes(this.fmt)) this.fmt = p.formats[0];
+  }
+
+  private select(id: string): void {
+    if (id === this.sel) return;
+    this.sel = id;
+    this.store(SEL_KEY, id);
+    this.syncFmt();
+    this.findings = [];
+    this.checked = false;
+    this.status = '';
+    this.paint();
+    void this.refreshUsd();
+    this.schedule();
+  }
+
+  private schedule(): void {
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => { void this.check(); }, 350);
+  }
+
+  private store(key: string, value: string): void {
+    try { localStorage.setItem(key, value); } catch { return; }
   }
 
   private keep(): void {
@@ -128,35 +237,134 @@ export class ExportPane {
       this.meta.name = name.replace(/\.[^.]+$/, '');
       this.paint();
     }
-    void this.check();
+    this.schedule();
+  }
+
+  private checkable(): boolean {
+    return isPlain(this.current()) ? this.fmt === 'vrm' && this.data.caps.vrm : this.data.caps.check;
   }
 
   private async check(): Promise<void> {
-    if (!this.hasVrm || !this.rig.hasMesh) {
-      this.issues = [];
+    window.clearTimeout(this.timer);
+    const p = this.current();
+    const mine = ++this.ticket;
+    if (!this.rig.hasMesh || !this.checkable()) {
+      this.findings = [];
+      this.checked = false;
+      this.checking = false;
       this.paint();
       return;
     }
-    const mine = ++this.ticket;
-    try {
-      const s = await this.deps.engine.call<{ errors?: unknown[]; warnings?: unknown[]; meta?: Record<string, unknown> }>('vrm.state');
-      if (mine !== this.ticket) return;
-      const text = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v));
-      this.issues = [...(s.errors ?? []).map((x) => ({ error: true, text: text(x) })), ...(s.warnings ?? []).map((x) => ({ error: false, text: text(x) }))];
-      const m = s.meta;
-      if (m && !this.saved) {
-        this.saved = true;
-        for (const k of Object.keys(DEFAULTS)) {
-          const v = m[k];
-          if (k === 'authors' && Array.isArray(v)) { const a = v.map(String).filter((x) => x !== 'Unknown'); this.meta.authors = a.join(', '); }
-          else if (typeof v === 'string' || typeof v === 'boolean') { if (k !== 'name' || !this.meta.name) this.meta[k] = v; }
-        }
-      }
-    } catch {
-      if (mine !== this.ticket) return;
-      this.issues = [];
-    }
+    this.checking = true;
     this.paint();
+    try {
+      if (isPlain(p)) {
+        const r = await this.data.vrm();
+        if (mine !== this.ticket) return;
+        this.findings = r.findings;
+        const m = r.meta;
+        if (m && !this.saved) {
+          this.saved = true;
+          for (const k of Object.keys(DEFAULTS)) {
+            const v = m[k];
+            if (k === 'authors' && Array.isArray(v)) { const a = v.map(String).filter((x) => x !== 'Unknown'); this.meta.authors = a.join(', '); }
+            else if (typeof v === 'string' || typeof v === 'boolean') { if (k !== 'name' || !this.meta.name) this.meta[k] = v; }
+          }
+        }
+      } else {
+        const found = await this.data.check(p.id, this.options(p));
+        if (mine !== this.ticket) return;
+        this.findings = [...found].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
+      }
+      this.checked = true;
+      this.status = '';
+    } catch (err) {
+      if (mine !== this.ticket) return;
+      this.findings = [];
+      this.checked = false;
+      this.status = message(err);
+    }
+    this.checking = false;
+    this.paint();
+  }
+
+  private options(p: Profile): Record<string, unknown> {
+    const o: Record<string, unknown> = {};
+    if (isPlain(p)) return o;
+    if (p.free.includes('axis') && this.chosen.axis) o.axis = this.chosen.axis;
+    if (p.free.includes('unit') && this.chosen.unit) o.unit = this.chosen.unit;
+    if (p.allowed.includes(Number(this.chosen.influences))) o.influences = Number(this.chosen.influences);
+    if (p.formats.length > 1) o.format = this.fmt;
+    return o;
+  }
+
+  private shown(p: Profile): Array<[string, string, boolean]> {
+    if (isPlain(p)) return [['axis', p.axis, true], ['unit', p.unit, true], ['influences', 'keep', true]];
+    const base = this.fmt === 'fbx' && p.fbx ? p.fbx : p;
+    const infl = p.allowed.includes(Number(this.chosen.influences)) ? this.chosen.influences : String(p.influences ?? p.allowed[0] ?? 'keep');
+    return [
+      ['axis', p.free.includes('axis') && this.chosen.axis ? this.chosen.axis : base.axis, !p.free.includes('axis')],
+      ['unit', p.free.includes('unit') && this.chosen.unit ? this.chosen.unit : base.unit, !p.free.includes('unit')],
+      ['influences', infl, p.allowed.length < 2],
+    ];
+  }
+
+  private async refreshUsd(): Promise<void> {
+    if (this.fmt !== 'usd' && !this.entries.some((e) => e.formats.includes('usd'))) return;
+    this.usd = await usdAddon();
+    this.paint();
+  }
+
+  private async install(): Promise<boolean> {
+    const info = this.usd;
+    if (!info) return false;
+    if (!info.available) throw new Error(info.note || t('This add-on is not available on this platform'));
+    this.usdBusy = 'install';
+    this.fraction = 0;
+    this.paint();
+    try {
+      const ok = await installUsd(info, (f, text) => { this.fraction = f; this.usdText = text; this.paint(); });
+      this.usd = await usdAddon();
+      return ok && this.usd?.installed === true;
+    } finally {
+      this.usdBusy = '';
+      this.fraction = 0;
+      this.paint();
+    }
+  }
+
+  private async usdAction(): Promise<void> {
+    const info = this.usd;
+    if (!info || this.usdBusy) return;
+    try {
+      if (info.installed) {
+        this.usdBusy = 'remove';
+        this.usdText = t('Removing');
+        this.paint();
+        await removeUsd(info);
+        this.usd = await usdAddon();
+      } else await this.install();
+    } catch (err) {
+      this.status = message(err);
+      this.deps.toast(message(err), 'error');
+    } finally {
+      this.usdBusy = '';
+      this.paint();
+    }
+  }
+
+  private async ensureUsd(): Promise<boolean> {
+    this.usd = await usdAddon();
+    if (!this.usd || this.usd.installed) return true;
+    if (await this.install()) return true;
+    this.status = t('Install cancelled');
+    return false;
+  }
+
+  private async sendUsd(route: string, path: string): Promise<void> {
+    try { await postUsd(route, path); return; } catch (err) { if (!(err instanceof AddonMissing)) throw err; }
+    if (!(await this.ensureUsd())) throw new Error(t('Install cancelled'));
+    await postUsd(route, path);
   }
 
   private payload(): Record<string, unknown> {
@@ -173,12 +381,22 @@ export class ExportPane {
     this.busy = true;
     this.paint();
     try {
+      const p = this.current();
       if (this.fmt === 'vrm') {
         await this.deps.engine.call('vrm.meta.set', this.payload());
         await this.check();
       }
       this.status = '';
-      await this.deps.commands.call(`file.export_${this.fmt}`);
+      if (isPlain(p)) await this.deps.commands.call(`file.export_${this.fmt}`);
+      else if (this.fmt !== 'usd' || (await this.ensureUsd())) {
+        const done = await this.deps.commands.call('file.export_profile', { profile: p.id, format: this.fmt, options: this.options(p), route: (route: string, path: string) => this.sendUsd(route, path) });
+        const reply = done.ran && done.result ? readRun(done.result) : null;
+        if (reply?.findings.length) {
+          this.findings = [...reply.findings].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
+          this.checked = true;
+        }
+        if (reply) this.status = reply.written ? reply.fixed.join(' · ') : reply.message;
+      }
     } catch (err) {
       this.status = message(err);
       this.deps.toast(message(err), 'error');
@@ -190,13 +408,48 @@ export class ExportPane {
 
   private paint(): void {
     const vrm = this.fmt === 'vrm';
-    for (const [id, b] of this.formats) {
-      setClass(b, 'is-on', id === this.fmt);
-      b.setAttribute('aria-pressed', id === this.fmt ? 'true' : 'false');
-      setDisabled(b, id === 'vrm' && !this.hasVrm);
-      b.title = id === 'vrm' && !this.hasVrm ? t('Not available in this engine') : '';
+    const p = this.current();
+    const plain = isPlain(p);
+    const first = this.entries[PLAIN.length]?.id;
+    patchList(this.targets, this.entries, {
+      key: (e) => e.id,
+      create: () => el('<button type="button" class="frg-ws-item frg-ws-exp-target" role="option"><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span></button>'),
+      update: (node, e) => {
+        setText(q(node, '.frg-ws-item-main'), e.label);
+        setText(q(node, '.frg-ws-item-meta'), e.formats.map((f) => FMT_LABEL[f]).join(' / '));
+        setClass(node, 'is-on', e.id === this.sel);
+        setClass(node, 'is-first', e.id === first);
+        node.setAttribute('aria-selected', e.id === this.sel ? 'true' : 'false');
+        setDisabled(node as HTMLButtonElement, !e.available);
+        node.title = e.available ? '' : e.reason || t('Not available in this engine');
+      },
+    });
+    setText(this.note, t(p.note));
+    this.optsBox.dataset.off = plain ? '1' : '0';
+    const fmtPick = this.picks.get('format');
+    if (fmtPick) {
+      setValue(fmtPick, this.fmt);
+      setDisabled(fmtPick, p.formats.length < 2);
+      Array.from(fmtPick.options).forEach((o) => { const off = !p.formats.includes(o.value as Fmt); if (o.disabled !== off) o.disabled = off; });
     }
-    setText(this.note, t(FORMATS.find((f) => f.id === this.fmt)?.note ?? ''));
+    for (const [id, value, locked] of this.shown(p)) {
+      const pick = this.picks.get(id);
+      if (!pick) continue;
+      setValue(pick, value);
+      setDisabled(pick, locked);
+    }
+    const inflPick = this.picks.get('influences');
+    if (inflPick) Array.from(inflPick.options).forEach((o) => { const off = plain ? o.value !== 'keep' : !p.allowed.includes(Number(o.value)); if (o.disabled !== off) o.disabled = off; });
+    const usd = this.fmt === 'usd';
+    this.usdBox.dataset.off = usd ? '0' : '1';
+    const info = this.usd;
+    const usable = !!info && (info.installed || info.available);
+    setText(this.usdLabel, this.usdBusy ? this.usdText : !info ? t('Add-on status unavailable') : info.installed ? `${info.name} · ${t('Installed')}` : info.available ? `${info.name} · ${t('Not installed')}${info.sizeMb > 0 ? ` · ${Math.round(info.sizeMb)} MB` : ''}` : info.note || t('This add-on is not available on this platform'));
+    setText(q(this.usdBtn, 'span'), info?.installed ? t('Remove') : t('Install'));
+    this.usdBtn.dataset.off = usable ? '0' : '1';
+    setDisabled(this.usdBtn, !!this.usdBusy || !usable);
+    setClass(this.usdBar, 'is-on', this.usdBusy === 'install');
+    setStyleVar(this.usdBar, '--p', this.fraction.toFixed(3));
     this.metaBox.dataset.off = vrm ? '0' : '1';
     for (const [id, n] of this.texts) { setValue(n, String(this.meta[id] ?? '')); setDisabled(n, !vrm); }
     for (const [id, n] of this.choices) { setValue(n, String(this.meta[id] ?? '')); setDisabled(n, !vrm); }
@@ -206,15 +459,29 @@ export class ExportPane {
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       setDisabled(b, !vrm);
     }
-    patchList(this.issueList, this.issues, {
-      key: (i) => `${i.error ? 'e' : 'w'}:${i.text}`,
-      create: () => el('<div class="frg-ws-item is-issue"><span class="frg-ws-item-main"></span></div>'),
-      update: (node, i) => { setText(q(node, '.frg-ws-item-main'), i.text); setClass(node, 'is-error', i.error); },
+    patchList(this.issueList, this.findings, {
+      key: (f) => `${f.severity}:${f.text}`,
+      create: () => el('<div class="frg-ws-item is-issue frg-ws-exp-find"><span class="frg-ws-dot"></span><span class="frg-ws-exp-find-main"><span class="frg-ws-exp-find-text"></span><span class="frg-ws-exp-find-fix"></span></span></div>'),
+      update: (node, f) => {
+        node.dataset.sev = f.severity;
+        setClass(node, 'is-error', f.severity === 'error');
+        setText(q(node, '.frg-ws-exp-find-text'), f.text);
+        const fix = q(node, '.frg-ws-exp-find-fix');
+        const hint = f.auto ? [f.fix, t('Fixed on export')].filter(Boolean).join(' · ') : f.fix;
+        setText(fix, hint);
+        setHidden(fix, !hint);
+      },
     });
-    setHidden(this.issueNote, this.issues.length > 0);
-    setText(this.issueNote, this.hasVrm ? t('No problems found for VRM') : t('Not available in this engine'));
-    const blocked = vrm && this.issues.some((i) => i.error);
-    setDisabled(this.run, !this.rig.hasMesh || this.busy || (vrm && !this.hasVrm) || blocked);
+    const count = (s: Finding['severity']): number => this.findings.filter((f) => f.severity === s).length;
+    const errors = this.findings.filter((f) => f.severity === 'error' && !f.auto).length;
+    const checkable = this.checkable();
+    setHidden(this.issueNote, this.findings.length > 0);
+    setText(this.issueNote, !checkable ? (plain ? t('Pick a target to run checks') : t('Not available in this engine')) : this.checking ? t('Checking') : this.checked ? t('No problems found') : '');
+    const parts = [[count('error'), 'errors'], [count('warning'), 'warnings'], [count('info'), 'notes']].filter(([n]) => (n as number) > 0).map(([n, w]) => `${n} ${t(w as string)}`);
+    setText(this.sum, parts.join(' · '));
+    setDisabled(this.checkBtn, !this.rig.hasMesh || !checkable || this.checking);
+    const missing = plain ? (vrm && !this.data.caps.vrm) : !this.data.caps.run;
+    setDisabled(this.run, !this.rig.hasMesh || this.busy || !!this.usdBusy || missing || errors > 0);
     setText(this.out, this.status);
   }
 }

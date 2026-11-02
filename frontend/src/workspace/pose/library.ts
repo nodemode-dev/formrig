@@ -4,7 +4,7 @@ import { t } from '../../ui/i18n';
 
 export interface LibraryClip { name: string; path: string; licence: string; credit: string }
 
-async function load(): Promise<LibraryClip[]> {
+export async function load(): Promise<LibraryClip[]> {
   const response = await fetch(serviceUrl('/api/library/clips'), { cache: 'no-store' });
   if (!response.ok) throw new Error(response.statusText);
   const body = (await response.json()) as LibraryClip[] | { clips?: LibraryClip[] };

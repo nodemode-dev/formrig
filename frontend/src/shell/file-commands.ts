@@ -28,6 +28,13 @@ export interface FileCtx {
   onSummary: (s: DocSummary | null) => void;
 }
 
+export interface ProfileExport {
+  profile: string;
+  format: 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd';
+  options?: Record<string, unknown>;
+  route?: (route: string, path: string) => Promise<void>;
+}
+
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 export class Files {
@@ -122,7 +129,7 @@ export class Files {
     }
   }
 
-  private async target(kind: 'project' | 'glb' | 'gltf' | 'vrm', current: string | null, fallback: string): Promise<string | null> {
+  private async target(kind: 'project' | 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd', current: string | null, fallback: string): Promise<string | null> {
     if (nativeDialogs()) return this.dialog(() => pickSave(kind, current, fallback));
     const folder = await exportFolder();
     return promptName('Save As', current ?? `${folder}${fallback}`, 'Save');
@@ -167,6 +174,26 @@ export class Files {
     });
   }
 
+  async exportProfile(req: ProfileExport): Promise<unknown> {
+    const s = this.c.session;
+    if (!s.active) return undefined;
+    const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
+    const path = await this.target(req.format, null, `${base}.${req.format}`);
+    if (!path) return undefined;
+    return this.guard('Exporting', async () => {
+      const reply = await this.c.engine.call<{ route?: string; written?: boolean; message?: string }>('export.run', { profile: req.profile, path, options: req.options ?? {} });
+      if (reply?.written === false) {
+        this.c.toast(reply.message ?? t('Nothing was written'), 'error');
+        return { ...reply, path };
+      }
+      if (typeof reply?.route === 'string' && reply.route && req.route) await req.route(reply.route, path);
+      this.c.session.addOutput(path);
+      this.c.toast(`${t('Exported')}: ${path}`);
+      this.c.status.setHint(`${t('Exported')} · ${path}`);
+      return { ...reply, path };
+    });
+  }
+
   async history(which: 'undo' | 'redo'): Promise<void> {
     if (!this.c.session.active) return;
     await this.guard(which === 'undo' ? 'Undo' : 'Redo', async () => {
@@ -187,6 +214,7 @@ export function fileCommands(files: Files, session: Session): Command[] {
     { id: 'file.export_glb', label: 'Export GLB...', icon: 'export', enabled: has, run: () => files.exportAs('glb') },
     { id: 'file.export_gltf', label: 'Export glTF...', icon: 'export', enabled: has, run: () => files.exportAs('gltf') },
     { id: 'file.export_vrm', label: 'Export VRM...', icon: 'export', enabled: has, run: () => files.exportAs('vrm') },
+    { id: 'file.export_profile', label: 'Export for a Target...', icon: 'export', enabled: has, run: (p) => (p && typeof p.profile === 'string' ? files.exportProfile(p as unknown as ProfileExport) : undefined) },
     { id: 'history.undo', label: 'Undo', keys: ['Mod+Z'], icon: 'undo', enabled: has, run: () => files.history('undo') },
     { id: 'history.redo', label: 'Redo', keys: ['Mod+Shift+Z', 'Mod+Y'], icon: 'redo', enabled: has, run: () => files.history('redo') },
   ];
