@@ -1,0 +1,98 @@
+export interface SpringJoint { joint: string; hitRadius: number; stiffness: number; gravityPower: number; gravityDir: number[]; dragForce: number }
+
+export interface SpringChain { name: string; center: string | null; colliderGroups: string[]; joints: SpringJoint[] }
+
+export type ColliderShape =
+  | { kind: 'sphere'; offset: number[]; radius: number }
+  | { kind: 'capsule'; offset: number[]; tail: number[]; radius: number };
+
+export interface Collider { name: string; joint: string; shape: ColliderShape }
+
+export interface SpringState { colliders: Collider[]; groups: Array<{ name: string; colliders: string[] }>; springs: SpringChain[] }
+
+export interface StepJoint { index: number; name: string; local: number[] }
+
+export interface PartInfo { mesh: number; meshName: string; component: number; kind: string; vertices: number }
+
+export const PARAMS = ['stiffness', 'dragForce', 'gravityPower', 'hitRadius'] as const;
+export type ParamId = (typeof PARAMS)[number];
+
+export interface ParamSpec { id: ParamId; label: string; min: number; max: number; step: number; digits: number }
+
+export const PARAM_SPECS: ParamSpec[] = [
+  { id: 'stiffness', label: 'Stiffness', min: 0, max: 4, step: 0.05, digits: 2 },
+  { id: 'dragForce', label: 'Drag', min: 0, max: 1, step: 0.01, digits: 2 },
+  { id: 'gravityPower', label: 'Gravity', min: 0, max: 2, step: 0.01, digits: 2 },
+  { id: 'hitRadius', label: 'Hit radius', min: 0, max: 0.15, step: 0.002, digits: 3 },
+];
+
+type Rec = Record<string, unknown>;
+
+const rec = (v: unknown): Rec => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : {});
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const vec = (v: unknown, n = 3): number[] => {
+  const a = arr(v).map((x) => num(x));
+  while (a.length < n) a.push(0);
+  return a.slice(0, n);
+};
+
+function shapeOf(raw: unknown): ColliderShape {
+  const s = rec(raw);
+  const cap = rec(s.capsule);
+  if (Object.keys(cap).length) return { kind: 'capsule', offset: vec(cap.offset), tail: vec(cap.tail), radius: num(cap.radius, 0.05) };
+  const sph = rec(s.sphere);
+  return { kind: 'sphere', offset: vec(sph.offset), radius: num(sph.radius, 0.05) };
+}
+
+export function readState(raw: unknown): SpringState {
+  const top = rec(raw);
+  const r = Object.keys(rec(top.spring)).length ? rec(top.spring) : Object.keys(rec(top.state)).length ? rec(top.state) : top;
+  return {
+    colliders: arr(r.colliders).map((c) => { const o = rec(c); return { name: str(o.name), joint: str(o.joint), shape: shapeOf(o.shape) }; }).filter((c) => c.name),
+    groups: arr(r.colliderGroups).map((g) => { const o = rec(g); return { name: str(o.name), colliders: arr(o.colliders).map(str) }; }),
+    springs: arr(r.springs).map((s) => {
+      const o = rec(s);
+      return {
+        name: str(o.name),
+        center: str(o.center) || null,
+        colliderGroups: arr(o.colliderGroups).map(str),
+        joints: arr(o.joints).map((j) => {
+          const p = rec(j);
+          return { joint: str(p.joint), hitRadius: num(p.hitRadius), stiffness: num(p.stiffness, 1), gravityPower: num(p.gravityPower), gravityDir: vec(p.gravityDir), dragForce: num(p.dragForce, 0.4) };
+        }).filter((j) => j.joint),
+      };
+    }).filter((s) => s.name),
+  };
+}
+
+export function readStep(raw: unknown, names: string[]): StepJoint[] {
+  const top = rec(raw);
+  const list = arr(top.joints ?? top.locals ?? top.spring_joints);
+  const out: StepJoint[] = [];
+  for (const entry of list) {
+    const o = rec(entry);
+    const local = arr(o.local ?? o.matrix ?? o.m).map((x) => num(x));
+    if (local.length < 16) continue;
+    let index = typeof o.index === 'number' ? o.index : -1;
+    const name = str(o.joint ?? o.name);
+    if (index < 0 && name) index = names.indexOf(name);
+    if (index < 0) continue;
+    out.push({ index, name: name || (names[index] ?? ''), local });
+  }
+  return out;
+}
+
+export function chainValue(c: SpringChain, id: ParamId): number {
+  if (!c.joints.length) return 0;
+  return c.joints.reduce((a, j) => a + j[id], 0) / c.joints.length;
+}
+
+export function readParts(raw: unknown): PartInfo[] {
+  const r = rec(raw);
+  return arr(r.parts).map((p) => {
+    const o = rec(p);
+    return { mesh: num(o.mesh_index, 0), meshName: str(o.mesh), component: num(o.component), kind: str(o.kind), vertices: num(o.vertices) };
+  });
+}

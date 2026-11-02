@@ -149,7 +149,7 @@ export class Inspector {
     setHidden(this.subJoints, mode === 'markers');
     if (mode !== this.lastMode) {
       this.lastMode = mode;
-      if (mode !== 'view') this.setTab(mode === 'paint' ? 'Skin' : mode === 'pose' ? 'Controls' : 'Skeleton');
+      if (mode !== 'view') this.setTab(mode === 'paint' ? 'Skin' : mode === 'pose' ? 'Controls' : mode === 'face' ? 'Face' : 'Skeleton');
     }
     this.paintTools();
   }

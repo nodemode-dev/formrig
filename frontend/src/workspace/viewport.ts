@@ -429,7 +429,7 @@ export class Viewport {
   }
 
   private pick(e: PointerEvent): number | null {
-    if (!this.markers || !this.skeletonOn || !this.renderer || this.rigMode === 'markers' || this.rigMode === 'pose') return null;
+    if (!this.markers || !this.skeletonOn || !this.renderer || this.rigMode === 'markers' || this.rigMode === 'pose' || this.rigMode === 'face') return null;
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.camera.updateMatrixWorld();

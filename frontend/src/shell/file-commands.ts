@@ -122,7 +122,7 @@ export class Files {
     }
   }
 
-  private async target(kind: 'project' | 'glb' | 'gltf', current: string | null, fallback: string): Promise<string | null> {
+  private async target(kind: 'project' | 'glb' | 'gltf' | 'vrm', current: string | null, fallback: string): Promise<string | null> {
     if (nativeDialogs()) return this.dialog(() => pickSave(kind, current, fallback));
     const folder = await exportFolder();
     return promptName('Save As', current ?? `${folder}${fallback}`, 'Save');
@@ -153,7 +153,7 @@ export class Files {
     });
   }
 
-  async exportAs(format: 'glb' | 'gltf'): Promise<void> {
+  async exportAs(format: 'glb' | 'gltf' | 'vrm'): Promise<void> {
     const s = this.c.session;
     if (!s.active) return;
     const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
@@ -163,6 +163,7 @@ export class Files {
       await this.c.engine.call('file.export', { path, format });
       this.c.session.addOutput(path);
       this.c.toast(`${t('Exported')}: ${path}`);
+      this.c.status.setHint(`${t('Exported')} · ${path}`);
     });
   }
 
@@ -185,6 +186,7 @@ export function fileCommands(files: Files, session: Session): Command[] {
     { id: 'file.save_as', label: 'Save As...', keys: ['Mod+Shift+S'], enabled: has, run: () => files.saveAs() },
     { id: 'file.export_glb', label: 'Export GLB...', icon: 'export', enabled: has, run: () => files.exportAs('glb') },
     { id: 'file.export_gltf', label: 'Export glTF...', icon: 'export', enabled: has, run: () => files.exportAs('gltf') },
+    { id: 'file.export_vrm', label: 'Export VRM...', icon: 'export', enabled: has, run: () => files.exportAs('vrm') },
     { id: 'history.undo', label: 'Undo', keys: ['Mod+Z'], icon: 'undo', enabled: has, run: () => files.history('undo') },
     { id: 'history.redo', label: 'Redo', keys: ['Mod+Shift+Z', 'Mod+Y'], icon: 'redo', enabled: has, run: () => files.history('redo') },
   ];

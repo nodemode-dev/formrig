@@ -35,7 +35,7 @@ const FONT_BASE = [9, 10, 11, 12, 13, 14, 16, 18];
 const FONT_SCALE = { small: 0.92, normal: 1, large: 1.1 };
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const RIG_WHY = 'Arrives in a later version';
-const RIG_LATER = ['rig.controls', 'rig.face'];
+const RIG_LATER = ['rig.controls'];
 const TILE_KINDS: Record<string, { kind: string; face: boolean }> = {
   Humanoid: { kind: 'humanoid', face: false },
   'Humanoid with face': { kind: 'humanoid', face: true },
@@ -151,7 +151,7 @@ export function startApp(): void {
     { id: 'view.xray', label: 'X-ray', keys: ['3'], icon: 'xray', checked: () => viewMode === 'xray', run: () => setMode('xray') },
     { id: 'view.skeleton', label: 'Skeleton', keys: ['Shift+S'], icon: 'skeleton', checked: () => skeletonOn, run: () => { if (handle) skeletonOn = handle.toggleSkeleton(); } },
     ...(['markers', 'skeleton', 'skin', 'controls', 'face'] as const).map((id) => {
-      const live = id === 'markers' || id === 'skeleton' || id === 'skin';
+      const live = id === 'markers' || id === 'skeleton' || id === 'skin' || id === 'face';
       const target = id === 'skin' ? 'paint' : id;
       return {
         id: `rig.${id}`,
@@ -159,7 +159,7 @@ export function startApp(): void {
         icon: id === 'markers' ? 'joint' : id === 'skeleton' ? 'bone' : id,
         enabled: () => live && !!handle && (summary?.meshes.length ?? 0) > 0 && (id !== 'skin' || handle.canPaint()),
         checked: () => live && handle?.rigMode() === target,
-        run: () => { if (live && handle) handle.setRigMode(handle.rigMode() === target ? 'view' : (target as 'markers' | 'skeleton' | 'paint')); },
+        run: () => { if (live && handle) handle.setRigMode(handle.rigMode() === target ? 'view' : (target as 'markers' | 'skeleton' | 'paint' | 'face')); },
       };
     }),
   );

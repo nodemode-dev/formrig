@@ -16,6 +16,15 @@ import { collectPoseMeshes } from './controls/pose-apply';
 import { DriveController } from './drive/controller';
 import { DeformPane } from './drive/deform-pane';
 import { DriveLive } from './drive/live';
+import { mountLipsync } from './lipsync';
+import { FaceController } from './face/controller';
+import { FaceOverlay } from './face/overlay';
+import { FacePane } from './face/pane';
+import { mountShapes } from './face/shapes';
+import { MotionController } from './motion/controller';
+import { ExportPane } from './motion/export-pane';
+import { SpringLive } from './motion/live';
+import { MotionPane } from './motion/pane';
 import { Viewport } from './viewport';
 import type { DocSummary, RigMode, Tool, ViewMode, WorkspaceHandle } from './types';
 
@@ -80,6 +89,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const rig = new RigController(deps);
   const skin = new SkinController(deps, rig);
   const controls = new ControlsController(deps, rig);
+  const motion = new MotionController(deps, rig);
   let clipStrip: ClipStrip | null = null;
   let driveLive: DriveLive | null = null;
   const drive = new DriveController(deps, skin, () => (clipStrip && clipStrip.player.active ? clipStrip.player.index : -1));
@@ -100,7 +110,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const inspector = new Inspector(q(host, '.frg-ws-inspector'), {
     onSelect: (i) => setSelection(i, false),
     onHover: (i) => viewport.setHoverFromList(i),
-  }, rig, skin, (pane) => { new DeformPane(pane, drive); }, (pane) => { new ControlsPane(pane, controls); });
+  }, rig, skin, (pane) => { new DeformPane(pane, drive); }, (pane) => { new ControlsPane(pane, controls); new MotionPane(pane, motion); });
   new RigStrip(q(host, '.frg-ws-strip'), rig, { onCheck: () => inspector.showTab('Check'), onBind: () => inspector.showTab('Skin'), onControls: () => rig.setMode(rig.mode === 'pose' ? 'view' : 'pose') });
   viewport.modelHook = (root, parser) => { skin.surface.attach(root, parser); collectPoseMeshes(root, parser); };
   skin.attachHost(viewport.paintHost(), (i) => setSelection(i, false));
@@ -112,6 +122,19 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const prevFrame = viewport.onFrame;
   viewport.onFrame = () => { const animating = prevFrame?.() ?? false; return controls.onFrame() || animating; };
   driveLive = new DriveLive(deps, drive, clipStrip.player, viewport);
+  const lipsync = mountLipsync(q(host, '.frg-ws-main'), inspector.pane('Face'), deps, clipStrip, () => viewport.redraw());
+  const face = new FaceController(deps, rig);
+  const faceOverlay = new FaceOverlay(viewport.poseHost(), face, viewport.paintHost().frameSphere);
+  face.frameHook = () => faceOverlay.frameHead();
+  new FacePane(q(inspector.pane('Face'), '[data-host="face-setup"]'), face);
+  mountShapes(q(inspector.pane('Face'), '[data-host="face-shapes"]'), deps, viewport, () => { if (rig.mode !== 'view') rig.setMode('view'); });
+  const faceModel = viewport.onModel;
+  viewport.onModel = (root, clips, joints) => { faceModel?.(root, clips, joints); faceOverlay.onModel(root); };
+  const faceFrame = viewport.onFrame;
+  viewport.onFrame = () => { const animating = faceFrame?.() ?? false; faceOverlay.onFrame(); return animating; };
+
+  new SpringLive(deps, motion, clipStrip.player, viewport, () => rig.mode, view);
+  const exportPane = new ExportPane(inspector.pane('Export'), deps, rig);
 
   let lastMode: RigMode = 'view';
   const syncRig = (): void => {
@@ -203,6 +226,10 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       skin.setSummary(hasDoc ? summary : null);
       drive.setSummary(hasDoc ? summary : null);
       controls.setSummary(hasDoc ? summary : null);
+      lipsync.setSummary(hasDoc ? summary : null);
+      motion.setSummary(hasDoc ? summary : null);
+      exportPane.setSummaryName(hasDoc ? summary.name : null);
+      face.setSummary(hasDoc ? summary : null);
       void rig.runCheck();
       if (selected !== null && !(summary.skeleton?.joints[selected])) setSelection(null, false);
       setHidden(empty, hasDoc);

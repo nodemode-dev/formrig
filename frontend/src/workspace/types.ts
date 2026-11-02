@@ -1,7 +1,7 @@
 export type ViewMode = 'shaded' | 'wire' | 'xray';
 export type Tool = 'select' | 'orbit';
 
-export type RigMode = 'view' | 'markers' | 'skeleton' | 'paint' | 'pose';
+export type RigMode = 'view' | 'markers' | 'skeleton' | 'paint' | 'pose' | 'face';
 export type Vec3 = [number, number, number];
 
 export interface JointInfo {

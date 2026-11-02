@@ -701,3 +701,14 @@
 .frg-ws-canvas[data-rig="pose"][data-ctl-hover="1"] { cursor: pointer; }
 .frg-ws-ctl-attrs .frg-ws-k { flex: 0 0 calc(var(--space-8) * 2.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .frg-ws-ctl-attrs .frg-ws-toggle { margin-inline-start: auto; }
+
+.frg-face { flex: none; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding-bottom: var(--space-3); border-bottom: 1px solid var(--line-1); }
+.frg-face .frg-ws-item { gap: var(--space-2); }
+.frg-face-role { flex: none; width: calc(var(--space-8) * 4.5); }
+.frg-face-grow { flex: 1 1 0; min-width: 0; justify-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frg-face-tiers { width: 100%; }
+.frg-face-tiernote { flex: none; min-height: calc(var(--fs-12) * 2.8); padding: var(--space-1) var(--space-2); }
+.frg-face-status { min-height: calc(var(--ctl-sm) * 2 + var(--space-1)); }
+.frg-ws-prog.is-det { background: linear-gradient(var(--accent-color), var(--accent-color)) 0 0 / calc(var(--p, 0) * 100%) 100% no-repeat; }
+.frg-ws-canvas[data-face="1"] { cursor: crosshair; }
+.frg-ws-canvas[data-face="1"][data-face-hover="1"] { cursor: grab; }

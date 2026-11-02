@@ -18,7 +18,7 @@ interface ImportResult { clips?: Array<{ name?: string }>; mapped?: number; unma
 
 async function pickClipPath(): Promise<string | null> {
   const core = await import('@tauri-apps/api/core');
-  const chosen = await core.invoke<string | null>('plugin:dialog|open', { options: { multiple: false, directory: false, filters: [{ name: 'Animation', extensions: ['fbx', 'bvh', 'glb', 'gltf'] }] } });
+  const chosen = await core.invoke<string | null>('plugin:dialog|open', { options: { multiple: false, directory: false, filters: [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc', 'glb', 'gltf'] }] } });
   return typeof chosen === 'string' ? chosen : null;
 }
 
@@ -26,6 +26,7 @@ const message = (err: unknown): string => (err instanceof Error ? err.message : 
 
 export class ClipStrip {
   readonly player = new Player();
+  onSync: (() => void) | null = null;
   private readonly root: HTMLElement;
   private readonly play: HTMLButtonElement;
   private readonly stop: HTMLButtonElement;
@@ -73,7 +74,7 @@ export class ClipStrip {
     this.speed.value = '1';
     this.clip.add(new Option('', '-1'));
 
-    this.player.bind((pos) => this.viewport.setLive(pos), () => this.paint());
+    this.player.bind((pos) => this.viewport.setLive(pos), () => { this.paint(); this.onSync?.(); });
     this.viewport.onModel = (root, clips, joints) => this.attach(root, clips, joints);
     this.viewport.onFrame = () => this.player.tick();
 
@@ -263,13 +264,16 @@ export class ClipStrip {
     if (!nativeDialogs()) {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.fbx,.bvh';
+      input.accept = '.fbx,.bvh,.asf,.amc';
+      input.multiple = true;
       input.addEventListener('change', () => {
-        const file = input.files?.[0];
-        if (!file) return;
+        const files = Array.from(input.files ?? []).sort((a, b) => Number(!a.name.toLowerCase().endsWith('.asf')) - Number(!b.name.toLowerCase().endsWith('.asf')));
+        if (files.length === 0) return;
         void this.guard('Importing clip', async () => {
           const before = await this.known();
-          const r = await this.deps.engine.upload<ImportResult>(file, 'clip');
+          let r: ImportResult & { waiting_for?: string } = {};
+          for (const file of files) r = await this.deps.engine.upload<ImportResult & { waiting_for?: string }>(file, 'clip');
+          if (r.waiting_for) { this.deps.toast(t('Pick the .asf skeleton and the .amc motion together')); return; }
           const added = await this.landed(before);
           const unmapped = r.unmapped?.length ?? 0;
           const text = `${t('Clip imported')}${added ? `: ${added}` : ''}`;
