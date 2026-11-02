@@ -1,0 +1,74 @@
+# Troubleshooting
+
+Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engine module, the frontend packages, the interface translations and the two ports, and prints `ready` or the lines to fix.
+
+## Install and start
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Engine routes answer 503 "the engine module is not built" | `frg_engine` is not installed in `backend/venv`. Run `./formrig engine build`. `/api/health` shows `engine.native` as false until then |
+| `engine build` is slow or the machine stalls | the first build compiles every crate. On a small machine run one build at a time |
+| Rust errors about the toolchain | `rust-toolchain.toml` pins 1.99.1. Install rustup from https://rustup.rs and let it fetch the toolchain, or run `rustup toolchain install 1.99.1` |
+| Port 8270 or 5270 is in use | set `FORMRIG_PORT` or `FORMRIG_FRONTEND_PORT`. Vite uses `strictPort`, so it will not pick another port by itself |
+| Pressing Ctrl+C left a server running | find the process id and stop that process. Do not kill by pattern. A service started from the desktop shell exits within about 2 seconds of the shell |
+| Desktop build fails on Linux | install the WebKitGTK 4.1 development packages that `./formrig install-desktop` lists |
+| The window shows "engine down" | the service is not running or is on another port. Start `./formrig backend` and reload |
+
+## Import and check
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Import is refused: animation-only FBX | the file has no mesh. Import it as a clip, see [Retarget](Retarget) |
+| A second skin is missing | only the first glTF skin is kept; the warning says which meshes lost weights |
+| PLY not read | big endian PLY is refused |
+| The model faces sideways or lies down | Check tab: fix Up axis, then Facing. A Z up model reports facing unknown until the up fix is applied |
+| Guessed markers are far off | an A pose or an unusual body. Drag them, or use Only missing after placing a few by hand |
+
+## Skin
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Bleed between arm and torso | try the Voxel method with a higher resolution, mark small pieces Rigid, or paint and use Prune and Limit |
+| Range of motion fails at hips or shoulders | usually topology. Add helpers in [Deform](Deform) |
+| Rebind lost your painted weights | Bind replaces the skin. Keep the current weights as a candidate first, then blend them back, see [AI models](AI-Models) |
+| A locked joint will not change | unlock it; every weights tool leaves locked joints alone |
+
+## Face
+
+| Symptom | Cause and fix |
+| --- | --- |
+| The face landmarks are refused | the model has no eyeballs and the nose relief is outside 10 to 60 percent of the eye distance. Assign the roles of the parts by hand, or use a head model |
+| MediaPipe AI landmarks say the add-on is missing | install it from the Face tab after accepting its licence, with Local only off |
+| Lips or lids are off on a stylised head | drag the lip and lid landmarks, then rebuild |
+| Lip sync does nothing | the face has no `jawOpen` and viseme shapes yet. Generate shapes first |
+
+## Export
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Export is disabled | the Check lists an error that is not fixed on export. Read the finding's hint and fix it |
+| Unity cannot find a Humanoid | the rig is missing required bones (hips, spine, head, three leg and three arm bones per side). Use the joint map in [Convert](Convert) |
+| A GLTFExporter in three says "Morph target name not found" after loading an FBX | export FBX with numbered blend shape names (the `morph_names` option) |
+| formcraft cannot convert a FormRig FBX | turn off the embedded animation option for that export |
+| USD says the add-on is needed | install OpenUSD from the Export tab, with Local only off |
+
+## Network, models and keys
+
+| Symptom | Cause and fix |
+| --- | --- |
+| "Local only is on" when installing or testing | turn it off in Preferences, AI Models, and back on afterwards |
+| A model says it cannot run | the reasons are listed: no NVIDIA GPU, not installed, or a missing file. Use a cloud model or the geometric bind |
+| Make-It-Animatable says `bones.fbx` is missing | accept the terms of the Hugging Face dataset `jasongzy/Mixamo` with your own account and save `bones.fbx` as the message says |
+| A recipe install refuses | repeat with `--accept-license`, and `--accept-conflicts` for the Michelangelo-based recipes. See [AI models](AI-Models) |
+| The key status says a file is used | the system has no password store (a headless Linux session). The key file is readable only by you. Install a Secret Service provider such as GNOME Keyring to move it |
+
+## Agents
+
+| Symptom | Cause and fix |
+| --- | --- |
+| The MCP client cannot start the server | run `./formrig install` first; `./formrig mcp` needs `backend/venv` |
+| Tool calls fail with `no_skeleton` or `no_skin` | the error's hint names the tool to call first, see [MCP](MCP) |
+
+## Reporting a problem
+
+Say the version (`./formrig help` prints it), the platform, the command or button, and the exact message. Do not attach models you do not have the right to share.

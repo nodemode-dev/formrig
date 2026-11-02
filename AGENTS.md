@@ -1,6 +1,6 @@
 # formrig
 
-Character rigging app of the Form family (Rust engine, TypeScript and Vite frontend, FastAPI service, Tauri 2 shell). Read `CLAUDE.md` first, then `.agents/skills/formrig-harness/SKILL.md`.
+Character rigging app of the Form family (Rust engine, TypeScript and Vite frontend, FastAPI service, Tauri 2 shell). Read `CLAUDE.md` first, then `.agents/skills/formrig-harness/SKILL.md` to change FormRig's own source. To rig a character through the tools instead, start `./formrig mcp` (configured in `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json`) and follow `.agents/skills/formrig-rigging/SKILL.md`. User documentation is in `.docs/wiki`.
 
 ## Rules for every edit
 
@@ -9,7 +9,7 @@ Character rigging app of the Form family (Rust engine, TypeScript and Vite front
 - Every `z-index` is a `var(--z-*)` token from `frontend/src/styles/tokens.css`; colours and spacing come from tokens too.
 - No emoji, no U+2014 em dash in any file, no icon libraries (inline SVG with `currentColor`), never the three-star sparkle icon.
 - Near-zero comments and no commented-out code; rationale goes to the HASHOUT_LOG of the area.
-- No test files unless the owner asks. Verify by building and running: `./formrig engine check`, `./formrig build`, `./formrig doctor`.
+- No test files unless the owner asks. Verify by building and running: `./formrig engine check`, `./formrig build`, `./formrig i18n check`, `./formrig doctor`.
 - Vite `server.host` is `false` (port 5270, HMR 5271); uvicorn binds 127.0.0.1 (port 8270).
 - Dependencies are MIT, Apache-2.0, BSD, ISC, zlib, OFL or MPL-2.0, pinned exactly. No GPL code.
 - Clean-room: never copy from Auto-Rig Pro, Rigify, Blender, Mixamo or AccuRIG.

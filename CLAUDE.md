@@ -1,17 +1,19 @@
 # formrig
 
-Character rigging app of the Form family, by NodeMode: Rust engine workspace (`native/`), vanilla TypeScript and Vite frontend, Python and FastAPI service, Tauri 2 shell. Version 0.1.0 imports a character model, shows it in a three.js viewport and inspects its skeleton. Bundle id `ai.nodemode.formrig`, project file `.frig`.
+Character rigging app of the Form family, by NodeMode: Rust engine workspace (`native/`), vanilla TypeScript and Vite frontend, Python and FastAPI service, Tauri 2 shell. Version 0.8.0 imports a character model, checks it, places markers, builds a skeleton and skin, adds controls, a face rig, shapes and secondary motion, adopts and retargets rigs, runs AI rigging models and exports for game engines. Bundle id `ai.nodemode.formrig`, project file `.frig`.
 
 ## Layout
 
 | Path | Role |
 | --- | --- |
-| `native/crates/frg-core` `frg-io` `frg-commands` `frg-py` | scene and units, import and export, the single command registry, PyO3 module `frg_engine` |
-| `backend/` | FastAPI service on 127.0.0.1:8270 (`app/`, `formrig_engine.py` sidecar entry, `oc_install`, `boot_backend`) |
+| `native/crates/frg-*` | the engine workspace: `frg-core` (document), `frg-io` (formats), `frg-commands` (the single command registry), `frg-py` (PyO3 module `frg_engine`), and one crate per area (rig, skin, weights, quality, control, drive, helpers, face, facefit, morph, spring, lipsync, anim, convert, retarget, export, ai, blend) |
+| `backend/` | FastAPI service on 127.0.0.1:8270 (`app/`, `app/mcp_stdio.py` the MCP server, `adapters/` AI model adapters and `adapters/byo/recipes/`, `formrig_engine.py` sidecar entry, `oc_install`, `boot_backend`) |
 | `frontend/` | Vite app on 5270 (HMR 5271): `src/engine/` service client, `src/workspace/` viewport and inspector, `src/shell/` and `src/ui/` shell, `src/styles/tokens.css` |
 | `src-tauri/` | Tauri 2 desktop shell, splash, sidecar spawn |
 | `setup/` | one script per task, `lib.sh` shared helpers; `./formrig` dispatches to them |
-| `.claude/`, `.agents/` | the `formrig-harness` skill |
+| `.claude/`, `.agents/`, `.mcp.json`, `.codex/`, `.cursor/` | the `formrig-harness` and `formrig-rigging` skills and the MCP client configuration |
+| `.docs/wiki/` | the wiki, published by `wiki.yml` |
+| `integrations/`, `assets/` | Unity and Unreal GoF receivers; icon artwork and bundled motion clips |
 
 ## Commands
 
@@ -21,6 +23,7 @@ Character rigging app of the Form family, by NodeMode: Rust engine workspace (`n
 ./formrig backend | frontend
 ./formrig engine build       cargo and maturin into backend/venv (frg_engine)
 ./formrig engine check       cargo check and clippy
+./formrig install-desktop    PyInstaller and the Tauri toolchain check
 ./formrig build              frontend/dist
 ./formrig serve              built frontend served by the backend on 8270
 ./formrig freeze             PyInstaller sidecar
@@ -41,7 +44,7 @@ Ports: engine `8270` (`FORMRIG_PORT`), Vite `5270` (`FORMRIG_FRONTEND_PORT`). Da
 3. Tokens only: colours, spacing, radii and shadows come from `frontend/src/styles/tokens.css`; every `z-index` is a `var(--z-*)` or a calc on one.
 4. No emoji anywhere. No U+2014 em dash in any file; use the interpunct, a comma, a colon or a new sentence. Icons are inline SVG with `currentColor` in `frontend/src/ui/icons.ts`; no icon library; never the three-star sparkle icon.
 5. Near-zero comments, no commented-out code. Decisions and removed code go to the HASHOUT_LOG of the area (`frontend/`, `backend/`, `native/`) in the same turn.
-6. Version `0.1.0` lives at several sites (`frontend/src/version.ts`, `frontend/package.json` and lock, `native/Cargo.toml`, `backend` constants, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `CHANGELOG.md`, README). Change them all in one commit.
+6. Version `0.8.0` lives at several sites (`frontend/src/version.ts`, `frontend/package.json` and lock, `native/Cargo.toml`, `backend` constants, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `CHANGELOG.md`, README). Change them all in one commit.
 7. Compatibility: never rename a stored key (`formrig.*`, `nodemode_ui_settings`), a manifest field of `.frig`, or a command id once released.
 8. No tests unless the owner asks; verify by building and running. Testing intent goes to the planning sidecar.
 9. Local only: Vite `server.host` is `false` with `strictPort`, uvicorn binds 127.0.0.1, no telemetry.
@@ -55,4 +58,4 @@ Every commit has one author and one committer, `nodemode-ai <mackin@nodemode.ai>
 
 ## Planning
 
-DEV_PLAN, BUILD_NOTES and the root HASHOUT_LOG live in the planning sidecar zip, not in this tree. Read the area's HASHOUT_LOG before editing it. The harness skill is `.claude/skills/formrig-harness/SKILL.md`.
+DEV_PLAN, BUILD_NOTES and the root HASHOUT_LOG live in the planning sidecar zip, not in this tree. Read the area's HASHOUT_LOG before editing it. The harness skill is `.claude/skills/formrig-harness/SKILL.md`; the rigging skill is `.claude/skills/formrig-rigging/SKILL.md`. The wiki is in `.docs/wiki`; the branch and release rules are in `BRANCHING.md`; licences are in `LICENSES.md`.

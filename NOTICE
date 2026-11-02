@@ -21,6 +21,12 @@ selectors (linked into the desktop binary through Tauri) are licensed under the 
 Public License 2.0. They are distributed unmodified; their source is the published crate on
 crates.io.
 
+Unicode data. The desktop shell links the ICU4X crates (icu_*, zerovec, yoke, tinystr and others) and unicode-ident, which carry data under the Unicode License v3 (Unicode-3.0). Their copyright notices travel in the published crates.
+
+Python packages. The frozen service contains FastAPI, Starlette, Pydantic, uvicorn and its extras, python-multipart and keyring with its dependencies (jaraco packages, more-itertools and, per platform, SecretStorage, jeepney, cryptography, cffi, pycparser or pywin32-ctypes). They are MIT, BSD-3-Clause, Apache-2.0 or PSF-2.0 licensed; each package's own licence file travels in its metadata inside the app.
+
+AI models and add-ons. FormRig contains no AI model code or weights. Make-It-Animatable (MIT code, Apache-2.0 weights), the cloud services, and the bring-your-own recipes UniRig, SkinTokens, MagicArticulate and Puppeteer are downloaded or installed by the user after the licences are shown. Four of them involve the Michelangelo shape encoder (GPL-3.0 code, LGPL-3.0 checkpoint) and Puppeteer's skinning involves PartField (non-commercial); they run only as separate processes in the user's data folder and are never redistributed by FormRig. The review is backend/adapters/LICENCES.md. MediaPipe, Rhubarb Lip Sync and OpenUSD are likewise installed on demand.
+
 Fonts. Inter and JetBrains Mono are licensed under the SIL Open Font License 1.1.
 
 Motion data. The clips in assets/clips are cut from The 100STYLE Dataset by Ian Mason
