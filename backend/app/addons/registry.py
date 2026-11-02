@@ -14,7 +14,7 @@ from typing import Callable
 
 from app.core import config
 
-MODULES = ("mediapipe", "rhubarb", "audio2face")
+MODULES = ("mediapipe", "rhubarb", "audio2face", "usd")
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 Progress = Callable[[float, str], None]
 _lock = threading.Lock()
