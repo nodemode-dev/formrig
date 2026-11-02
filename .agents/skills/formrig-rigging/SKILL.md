@@ -4,7 +4,7 @@ description: "Use when the person wants a character model rigged, checked, skinn
 license: Apache-2.0
 metadata:
   nodemode.author: nodemode-ai
-  nodemode.pack-version: "0.8.0"
+  nodemode.pack-version: "0.9.0"
 ---
 
 # Rigging a character with formrig
@@ -30,7 +30,7 @@ formrig holds one document in the MCP server process. Each tool is one engine co
 5. Build. `rig_build`. A mesh that already has a skin, as with MPFB2 and Mixamo files, answers `has_skin`; resend with `{replace_skin:true}`. The skeleton then has canonical joint names (56 joints for the humanoid with five fingers and no face joints).
 6. Bind. `skin_bind {method:"voxel", max_influences:4}` takes about one to three seconds on these bodies. `closest`, `hierarchy` and `heat` are alternatives; `skin_parts` suggests per-part overrides for garments, eyes and hair.
 7. Report. `skin_report {poses:"quick"}` returns a `score` and sections binding, bleed, rom, symmetry, caps, parts, each `pass`, `warn` or `fail`. Binding or bleed failing means rebind or paint (`weights_*`). A `rom` fail alone on a quick report means extreme poses stretch; run `poses:"rom"`, read `worst`, and fix those joints with `weights_smooth`, `weights_flood` or `weights_stroke`. Do not export on a binding fail.
-8. Controls. `control_build` (67 controls on the humanoid), `control_state` to read them, `control_set` to pose, `control_key` to bake a pose into a clip. Optional: `helpers_add` for twist and volume joints on a bound character.
+8. Controls. `control_build` (67 controls on the humanoid), `control_state` to read them, `control_set` to pose, `control_key` to bake a pose into a clip. Optional: `helpers_add` for twist and volume joints on a bound character. Limb solvers: `control_build` options `eyes`, `spline_chains` and `digitigrade` (`auto`, `on`, `off`) choose them; `control_limb {limb, settings}` changes a limb's solver (`two_bone`, `leg3`, `spline`, `fk`) and its settings, `control_eyes` sets eye aim and limits, `control_piston` and `control_piston_remove` manage pistons, `control_fit_coupling {limb, clip}` fits a hock coupling. `control_state` lists them; every one bakes to joint keys through `control_key`.
 9. Face. `face_build {tier:"standard"}` (core, standard or rich), `face_landmarks`, `face_fit` (long), then `face_shapes_generate {set:"arkit"}` for the 52 ARKit shapes (`set:"all"` adds ext_ and viseme shapes). Check with `face_qa` and `face_expressions`. Fix a shape with the `morph_*` tools.
 10. Retarget. Read `formrig://library/clips` for absolute paths, then `anim_retarget {source:{path}, name}`. Feet planting is on by default; the result `slide_mm` gives foot slide before and after (Walk_Forward: 25.1 mm mean before, 0.0 after on MPFB2). `anim_list` shows the clips. `anim_retarget_batch {paths}` does several.
 11. Export. `export_profiles` lists ids: unity, unreal, godot, mixamo, vrchat, vrm1, vrm0, blender, maya, usd. For each: `export_check {profile}` then `export_run {profile, path}`; the extension must match the profile format (godot and blender glb, vrm1 and vrm0 vrm, the others fbx). Findings carry `severity` (error, warning, info), a `message` and a `fix`. An error blocks the write unless `options.force` is true; a warning writes. `vrm_state` shows missing bones and the VRM meta; set authors and licence terms with `vrm_meta_set` before publishing a VRM.

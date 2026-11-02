@@ -2,6 +2,15 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.9.0 · 2026-11-02
+
+- Advanced limbs: legs with a hock (horse, bird, dog, cat) get a three bone solver that bends the hock with the stifle, with coupling, bias, hock limits, soft reach and stretch, and a Fit coupling from clip button. Tails, tentacles and necks of four or more joints follow a spline with curve points, fixed, stretch or blend length, Bezier, Catmull-Rom or B-spline curves and eased twist. Eye aim looks both eyes at a target inside the VRM limits, and the limits are written to the VRM look at ranges. Pistons turn a cylinder and a rod toward each other with a stroke and aim limit. Every limb control bakes to plain joint keys on export. The Controls tab gains Limb solver, Eyes and Pistons sections.
+- Live deform preview: the Deform section on the Skin tab previews linear blend, dual quaternion and delta mush in the viewport, with smoothing passes and step, and a stretch map that tints stretched and squashed edges. Linear blend is identical to the plain mesh, switching never flashes or recompiles, scaled bones blend linearly with a note, and a computer without float render targets keeps the two simple methods and says so.
+- Weight tools: the paint panel gains Hammer, Move weights, Copy and paste (one row to all, by vertex number, by position), Transfer from mesh (to a re-meshed copy or another character, with a result card showing the matched share and the joint map), Gradient, Invert, Levels and Quantize. Locked joints never change, each vertex keeps summing to one, and each tool is one undo step.
+- Fix: painting on a character whose skeleton carries a 0.01 unit scale hit nothing, because the pick boxes were 100 times too small; they are now built from the skinned vertex positions.
+- Agents: new commands `control.limb`, `control.eyes`, `control.piston`, `control.piston_remove`, `control.fit_coupling`, `deform.preview_pack`, `deform.evaluate` and nine `weights.*` tools; `control.build` takes `eyes`, `spline_chains` and `digitigrade` options.
+- Documentation: new wiki pages Advanced limbs, Live deform preview and Weight tools.
+
 ## 0.8.0 · 2026-11-02
 
 - Agents: `./formrig mcp` serves all 129 engine commands over MCP (protocol 2025-11-25, older versions negotiated) with read-only and destructive hints, plain errors, progress every two seconds on long commands such as face fitting and skin binding, and resources for the command catalogue, the open document, the clip library and a rigging guide. Ready configurations for Claude Code, Codex and Cursor ship in the repository, with a `formrig-rigging` skill that rigs a character end to end. The engine no longer holds Python's lock while a command runs, so the server stays responsive during long work.
