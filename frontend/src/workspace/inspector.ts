@@ -67,6 +67,7 @@ export class Inspector {
       `<div class="frg-ws-seg frg-ws-rolls">${ROLLS.map((r) => `<button type="button" class="frg-ws-segbtn" data-roll="${r.id}"></button>`).join('')}</div>` +
       '<div class="frg-ws-block frg-ws-info"></div>' +
       '<div data-host="convert-map"></div>' +
+      '<div data-host="ai-models"></div>' +
       '</div></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Skin" hidden></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Controls" hidden></section>' +

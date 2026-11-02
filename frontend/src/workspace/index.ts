@@ -19,6 +19,8 @@ import { DriveLive } from './drive/live';
 import { mountLipsync } from './lipsync';
 import { mountRetarget } from './retarget';
 import { mountConvert } from './convert';
+import { mountGof } from './gof';
+import { mountAi } from './ai';
 import { FaceController } from './face/controller';
 import { FaceOverlay } from './face/overlay';
 import { FacePane } from './face/pane';
@@ -127,6 +129,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const lipsync = mountLipsync(q(host, '.frg-ws-main'), inspector.pane('Face'), deps, clipStrip, () => viewport.redraw());
   const retarget = mountRetarget(q(host, '.frg-ws-main'), deps, clipStrip, viewport);
   const convert = mountConvert(inspector.pane('Check'), inspector.pane('Skeleton'), deps, (i) => setSelection(i, false));
+  const ai = mountAi(inspector.pane('Skeleton'), deps, () => inspector.showTab('Skin'));
   const face = new FaceController(deps, rig);
   const faceOverlay = new FaceOverlay(viewport.poseHost(), face, viewport.paintHost().frameSphere);
   face.frameHook = () => faceOverlay.frameHead();
@@ -139,6 +142,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
 
   new SpringLive(deps, motion, clipStrip.player, viewport, () => rig.mode, view);
   const exportPane = new ExportPane(inspector.pane('Export'), deps, rig);
+  const gof = mountGof(q(inspector.pane('Export'), '.frg-ws-gof-host'), deps);
 
   let lastMode: RigMode = 'view';
   const syncRig = (): void => {
@@ -233,8 +237,10 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       lipsync.setSummary(hasDoc ? summary : null);
       retarget.setSummary(hasDoc ? summary : null);
       convert.setSummary(hasDoc ? summary : null);
+      ai.setSummary(hasDoc ? summary : null);
       motion.setSummary(hasDoc ? summary : null);
       exportPane.setSummaryName(hasDoc ? summary.name : null);
+      gof.setSummary(hasDoc ? summary : null);
       face.setSummary(hasDoc ? summary : null);
       void rig.runCheck();
       if (selected !== null && !(summary.skeleton?.joints[selected])) setSelection(null, false);

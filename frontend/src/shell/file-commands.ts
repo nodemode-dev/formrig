@@ -2,6 +2,7 @@ import type { Command, Commands } from '../ui/commands';
 import { askSaveChanges, promptName } from '../ui/dialogs';
 import { t } from '../ui/i18n';
 import type { Prefs } from '../ui/prefs';
+import { takeReceived } from '../workspace/gof/api';
 import type { EngineApi } from './deps';
 import { MODEL_EXT, PROJECT_EXT, exportFolder, nativeDialogs, pickBrowserFile, pickOpen, pickSave } from './file-dialog';
 import type { Session } from './session';
@@ -108,6 +109,14 @@ export class Files {
     if (file) await this.importFile(file);
   }
 
+  async importReceived(file: string): Promise<void> {
+    if (!(await this.mayReplace())) return;
+    await this.guard('Importing', async () => {
+      const s = await takeReceived<DocSummary>(file);
+      this.landed(s, s.path ?? null, 'model', null);
+    });
+  }
+
   async openPath(path: string): Promise<void> {
     if (MODEL_EXT.test(path)) { await this.importPath(path); return; }
     if (!(await this.mayReplace())) return;
@@ -208,6 +217,7 @@ export function fileCommands(files: Files, session: Session): Command[] {
   return [
     { id: 'file.new', label: 'New Rig', keys: ['Mod+N'], icon: 'newFile', run: () => files.newRig() },
     { id: 'file.import', label: 'Import Character...', keys: ['Mod+I'], icon: 'import', run: () => files.importCharacter() },
+    { id: 'file.import_received', label: 'Import Received...', icon: 'import', run: (p) => (p && typeof p.file === 'string' ? files.importReceived(p.file) : undefined) },
     { id: 'file.open', label: 'Open Project...', keys: ['Mod+O'], icon: 'folderOpen', run: () => files.openProject() },
     { id: 'file.save', label: 'Save', keys: ['Mod+S'], icon: 'save', enabled: has, run: () => files.save() },
     { id: 'file.save_as', label: 'Save As...', keys: ['Mod+Shift+S'], enabled: has, run: () => files.saveAs() },

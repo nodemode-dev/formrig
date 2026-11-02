@@ -6,6 +6,7 @@ import { language, languages, onLanguage, setLanguage, t, type Lang } from './i1
 import { BIND_METHODS, DEFAULT_PREFS, EXPORT_FORMATS, EXPORT_PROFILES, FINGER_DETAILS, FONT_SIZES, VIEW_MODES, loadPrefs, resetPrefs, updatePrefs, type Prefs } from './prefs';
 import { THEMES, readChoice, setAccent, setIntensity, setTheme } from './themes';
 import { checkOf, selectRow, sliderRow, toggleRow, type Row } from './controls';
+import { buildKeysForm } from '../workspace/ai/keys';
 
 export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models'] as const;
 export type PrefSection = (typeof PREF_SECTIONS)[number];
@@ -58,6 +59,7 @@ export class SettingsDialog extends Dialog {
   private portY = Number.NaN;
   private prefs: Prefs = loadPrefs();
   private capsAsked = false;
+  private keysRefresh: () => void = () => undefined;
 
   constructor(private readonly onPrefs: (p: Prefs, keys: string[]) => void) {
     super('Preferences', 620);
@@ -169,13 +171,15 @@ export class SettingsDialog extends Dialog {
       grp('Export', pickRow('exportFormat', 'Default export format', EXPORT_FORMATS.map((f) => [f, f === 'glb' ? 'GLB' : 'glTF'] as const)).el,
         note('GLB, glTF, FBX, OBJ, VRM, PLY and STL open; GLB and glTF export in this version.')));
 
+    const keys = buildKeysForm();
+    this.keysRefresh = keys.refresh;
     const mcp = readonlyRow('Agent address');
     mcp.input.value = `${location.origin}/api/mcp`;
     add('Plugins',
       grp('Connected Apps', gofRow.root, note('Characters sent from other Form apps arrive through the GoF folder.')),
       grp('Outside Agents', toggle('agentsAllowed', 'Allow outside agents').el, mcp.root,
         note('Agents connect to the address above; every command in the menus is also a tool for them.')),
-      grp('Keys and Models', note('AI models arrive in a later version. No keys are needed in this version.')),
+      grp('Keys and Models', keys.root, note('Cloud rigging models need your own key. Nothing is sent while Local only is on.')),
       grp('Updates', note('Updates are handled by FormPortal. FormRig does not check for them itself.')));
 
     this.folder = el<HTMLInputElement>('<input class="cv-input" type="text" aria-label="Model folder" spellcheck="false" placeholder="Default model folder">');
@@ -183,8 +187,8 @@ export class SettingsDialog extends Dialog {
     const folderRow = el('<label class="cv-field"><span>Model folder</span></label>');
     folderRow.appendChild(this.folder);
     add('AI Models',
-      grp('Models', toggle('localOnly', 'Local models only').el, folderRow,
-        note('Models arrive in a later version. Nothing is downloaded or sent anywhere in this version.')));
+      grp('Models', toggle('localOnly', 'Local only').el, folderRow,
+        note('With Local only on, FormRig makes no outbound network call for models: cloud rigging, model downloads and add-on installs are refused until you turn it off.')));
 
     this.pagesEl = pages;
     const wrap = el('<div class="cv-prefs"></div>');
@@ -261,6 +265,7 @@ export class SettingsDialog extends Dialog {
     this.intensity.set(Math.round((readChoice().intensity ?? 1) * 100));
     setValue(this.folder, this.prefs.modelFolder);
     void this.capabilities();
+    this.keysRefresh();
     this.sync();
     if (section && this.sections.has(section)) this.showSection(section);
     this.open();

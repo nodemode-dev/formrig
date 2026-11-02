@@ -73,6 +73,7 @@ export class HomeScreen {
             <button class="cv-home-action" type="button" data-cmd="file.open">${icon('folderOpen', 16)}<span class="cv-home-label">Open project...</span>${key('O')}</button>
           </div>
         </div>
+        <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">Received</h2></div><div class="cv-home-slot" data-slot="received"></div></section>
         <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">Recent</h2><button class="cv-btn cv-btn-ghost" type="button" data-v="recent">See all</button></div><div class="cv-home-slot" data-slot="start"></div></section>
         <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">New rig</h2></div><div class="cv-home-sizes">${tiles}</div></section>
       </div>

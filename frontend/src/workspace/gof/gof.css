@@ -1,0 +1,27 @@
+.frg-ws-gof { flex: none; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.frg-ws-gof-targets { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: var(--ctl-md); gap: var(--space-1); }
+.frg-ws-gof-chip { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: 0 var(--space-2); border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg-tertiary); color: var(--text-secondary); font: inherit; font-size: var(--fs-12); text-align: left; cursor: pointer; }
+.frg-ws-gof-chip:hover { background: var(--line-2); color: var(--text-primary); }
+.frg-ws-gof-chip.is-on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--text-primary); }
+.frg-ws-gof-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frg-ws-gof-fmt { flex: none; color: var(--text-muted); font-size: var(--fs-11); }
+.frg-ws-gof-dot { flex: none; width: var(--space-2); height: var(--space-2); border-radius: var(--radius-pill); border: 1px solid var(--line-3); background: transparent; }
+.frg-ws-gof-chip[data-run="1"] .frg-ws-gof-dot { border-color: var(--accent-color); background: var(--accent-color); }
+.frg-ws-gof-chip[data-run="-"] .frg-ws-gof-dot { visibility: hidden; }
+.frg-ws-gof-detail { flex: none; height: calc(var(--ctl-sm) * 2.5); color: var(--text-muted); font-size: var(--fs-11); overflow: hidden; }
+.frg-ws-gof-status { flex: none; min-height: calc(var(--ctl-sm) * 2); color: var(--text-secondary); font-size: var(--fs-11); overflow-wrap: anywhere; }
+
+.cv-gof { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.cv-gof-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--ctl-sm); color: var(--text-muted); font-size: var(--fs-11); }
+.cv-gof-count { color: var(--accent-color); font-weight: 600; }
+.cv-gof-folder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-gof-box { position: relative; height: calc(var(--ctl-xl) * 3); border: 1px solid var(--line-1); border-radius: var(--radius-lg); background: var(--surface-0); overflow: hidden; }
+.cv-gof-list { height: 100%; overflow-y: auto; }
+.cv-gof-row { display: flex; align-items: center; gap: var(--space-3); height: var(--ctl-xl); padding: 0 var(--space-3); }
+.cv-gof-row + .cv-gof-row { border-top: 1px solid var(--line-1); }
+.cv-gof-glyph { flex: none; display: grid; place-items: center; color: var(--accent-color); }
+.cv-gof-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.cv-gof-name { overflow: hidden; color: var(--text-primary); font-size: var(--fs-12); text-overflow: ellipsis; white-space: nowrap; }
+.cv-gof-meta { overflow: hidden; color: var(--text-muted); font-size: var(--fs-11); text-overflow: ellipsis; white-space: nowrap; }
+.cv-gof-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 var(--space-4); color: var(--text-muted); font-size: var(--fs-12); text-align: center; }
+.cv-gof-empty:empty, .cv-gof-empty[hidden] { display: none; }

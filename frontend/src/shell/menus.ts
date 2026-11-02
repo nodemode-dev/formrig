@@ -3,6 +3,7 @@ import type { MenuDef, MenuItem } from '../ui/menu';
 import { PREF_SECTIONS } from '../ui/settings';
 
 const NONE: MenuItem[] = ['app.none'];
+const SEND: MenuItem[] = ['formcraft', 'formfabric', 'formsurface', 'blender', 'unity', 'unreal', 'any'].map((id) => `file.send.${id}`);
 
 export function buildMenus(commands: Commands, recent: () => number): MenuDef[] {
   const has = (id: string): boolean => !!commands.get(id);
@@ -17,10 +18,15 @@ export function buildMenus(commands: Commands, recent: () => number): MenuDef[] 
     return out;
   };
 
+  const sendMenu = (): MenuItem[] => {
+    const ids = present(SEND);
+    return ids.length ? [{ label: 'Send to...', items: ids }] : [];
+  };
+
   return [
     { label: 'File', items: () => {
       const files = Array.from({ length: Math.min(10, recent()) }, (_, i) => `app.recent.${i}`);
-      return tidy([...present(['file.new', 'file.import', 'file.open']), { label: 'Open Recent', items: files.length ? [...files, '-', 'app.clear_recent'] : NONE }, '-', ...present(['file.save', 'file.save_as']), '-', ...present(['file.export_glb', 'file.export_gltf', 'file.export_vrm']), '-', ...present(['app.exit'])]);
+      return tidy([...present(['file.new', 'file.import', 'file.open']), { label: 'Open Recent', items: files.length ? [...files, '-', 'app.clear_recent'] : NONE }, '-', ...present(['file.save', 'file.save_as']), '-', ...present(['file.export_glb', 'file.export_gltf', 'file.export_vrm']), ...sendMenu(), '-', ...present(['app.exit'])]);
     } },
     { label: 'Edit', items: () => tidy([...present(['history.undo', 'history.redo', '-', 'app.cut', 'app.copy', 'app.paste', 'app.select_all', '-', 'app.palette', 'app.shortcuts', 'app.settings']), { label: 'Preferences', items: PREF_SECTIONS.map((s) => `app.prefs.${s}`) }]) },
     { label: 'View', items: () => tidy(present(['view.frame', '-', 'view.shaded', 'view.wire', 'view.xray', '-', 'view.skeleton', '-', 'app.custom_title_bar', 'app.menus_in_window', '-', 'app.home', 'app.palette'])) },

@@ -133,6 +133,7 @@ export class ExportPane {
       '<div class="frg-ws-exp-sum"></div>' +
       '<div class="frg-ws-exp-run"><button type="button" class="frg-ws-act is-primary frg-ws-wide" data-act="export"><span data-t="Export"></span></button></div>' +
       '<div class="frg-ws-exp-status"></div>' +
+      '<div class="frg-ws-gof-host"></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="VRM meta"></span></div>' +
       '<div class="frg-ws-block frg-ws-exp-meta">' +
       TEXTS.map((x) => row(x.label, `<input type="text" class="cv-input frg-ws-text" data-text="${x.id}" spellcheck="false" autocomplete="off" aria-label="${x.label}">`)).join('') +
