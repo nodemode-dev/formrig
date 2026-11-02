@@ -115,7 +115,10 @@ version = "0.3.0"
 dependencies = [
  "frg-analyze",
  "frg-anim",
+ "frg-control",
  "frg-core",
+ "frg-drive",
+ "frg-helpers",
  "frg-io",
  "frg-quality",
  "frg-rig",
@@ -127,9 +130,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-control"
+version = "0.3.0"
+dependencies = [
+ "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-core"
 version = "0.3.0"
 dependencies = [
+ "glam",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-drive"
+version = "0.3.0"
+dependencies = [
+ "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-helpers"
+version = "0.3.0"
+dependencies = [
+ "frg-core",
+ "frg-drive",
  "glam",
  "serde_json",
 ]

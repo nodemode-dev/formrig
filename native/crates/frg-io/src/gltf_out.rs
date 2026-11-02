@@ -188,6 +188,9 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
 
     let mut root = Map::new();
     root.insert("asset".into(), json!({"version": "2.0", "generator": format!("FormRig {}", frg_core::ENGINE_VERSION)}));
+    if !doc.ext.is_empty() {
+        root.insert("extras".into(), json!({"formrig": doc.ext}));
+    }
     root.insert("scene".into(), json!(0));
     root.insert("scenes".into(), json!([{"name": doc.name, "nodes": roots}]));
     if !nodes.is_empty() {

@@ -27,6 +27,9 @@ pub fn save(doc: &Document, app_version: &str) -> Result<Vec<u8>, String> {
     if !doc.skin_locks.is_empty() {
         manifest["skin_locks"] = json!(doc.skin_locks);
     }
+    if !doc.ext.is_empty() {
+        manifest["ext"] = json!(doc.ext);
+    }
     let manifest = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
     let scene = crate::gltf_out::to_glb(doc)?;
     zip.start_file(MANIFEST, options).map_err(|e| e.to_string())?;
@@ -85,6 +88,9 @@ pub fn open(bytes: Vec<u8>) -> Result<Document, String> {
     if let Some(locks) = manifest.get("skin_locks").and_then(Value::as_array) {
         let count = doc.skeleton.as_ref().map_or(0, |s| s.joints.len());
         doc.skin_locks = locks.iter().filter_map(Value::as_u64).map(|v| v as usize).filter(|v| *v < count).collect();
+    }
+    if let Some(ext) = manifest.get("ext").and_then(Value::as_object) {
+        doc.ext = ext.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     }
     Ok(doc)
 }

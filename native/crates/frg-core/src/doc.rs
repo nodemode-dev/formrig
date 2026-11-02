@@ -80,6 +80,7 @@ pub struct Document {
     pub rig: crate::Rig,
     pub clips: Vec<crate::Clip>,
     pub skin_locks: Vec<usize>,
+    pub ext: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 impl Document {
