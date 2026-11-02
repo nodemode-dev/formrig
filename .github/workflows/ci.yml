@@ -116,6 +116,8 @@ jobs:
             [ -f "$f" ] || continue
             bash -n "$f"
           done
+      - name: Interface translations complete in every language table
+        run: ./formrig i18n check
       - name: No em dash in tracked markdown, no emoji in tracked text
         run: |
           python3 - <<'PY'

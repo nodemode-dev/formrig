@@ -413,10 +413,8 @@ fn main() {
             window_state::flush(handle);
             kill_backend(handle);
         }
-        RunEvent::ExitRequested { api, .. } => {
-            if ask_page_to_quit(handle) {
-                api.prevent_exit();
-            }
+        RunEvent::ExitRequested { api, .. } if ask_page_to_quit(handle) => {
+            api.prevent_exit();
         }
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {

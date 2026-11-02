@@ -29,6 +29,7 @@ call npm install --no-audit --no-fund || ( popd & goto :failed )
 popd
 
 echo.
+if not exist frontend\node_modules\.bin\tauri.cmd ( pushd frontend & call npm install --no-save --no-audit --no-fund @tauri-apps/cli@2.12.3 & popd )
 echo [formrig] == installing the desktop packages
 call setup\install_desktop.bat || goto :failed
 

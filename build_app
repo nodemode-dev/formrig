@@ -72,6 +72,7 @@ if [ -f backend/venv/bin/activate ] && [ -d frontend/node_modules ]; then
 else
   setup/install_all
 fi
+[ -x frontend/node_modules/.bin/tauri ] || ( cd frontend && npm install --no-save --no-audit --no-fund @tauri-apps/cli@2.12.3 )
 step "installing the desktop packages (PyInstaller) and checking the Tauri toolchain"
 setup/install_desktop
 
@@ -99,6 +100,7 @@ case "$os" in
     ;;
   linux) tauri_args+=(--bundles "${FRG_BUNDLES:-deb}") ;;
 esac
+[ -z "${FRG_TAURI_ARGS:-}" ] || tauri_args+=($FRG_TAURI_ARGS)
 tauri_args+=("${tauri_extra[@]}")
 
 step "building the desktop app (the first build compiles several hundred Rust crates)"
