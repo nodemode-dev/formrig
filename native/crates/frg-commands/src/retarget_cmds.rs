@@ -9,10 +9,15 @@ fn bad(m: impl Into<String>) -> CommandError {
     CommandError::new("bad_args", m)
 }
 
-fn options_schema() -> Value {
+pub(crate) fn options_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
+            "contact": {"type": "string", "enum": ["basic", "hysteresis"], "description": "hysteresis: a foot plants below the speed threshold and unplants above 1.5 times it, so no toggling on a steady foot (default basic)."},
+            "twist": {"type": "string", "enum": ["auto", "off"], "description": "auto: twist joints between the main joints of a limb get their share of the segment twist after the solve (default auto)."},
+            "quadruped": {"type": "string", "enum": ["auto", "off"], "description": "auto: a skeleton with no biped leg chains plants its front and hind legs from the limb reader, hind legs of four joints with the three bone solver (default auto)."},
+            "ground_speed": {"type": "number", "description": "Metres per second of forward ground travel added to an in place source (a treadmill walk or run) before the stances are found, so its feet can be planted. 0 or absent leaves the source as it is."},
+            "stride": {"type": ["object", "null"], "description": "Stride warp of the planted feet: forwards, splay, sideways (metres), alpha 0 to 1 (identity at 1, 1, 0, 1), travel (default true) scales the hips travel with the stride.", "properties": {"forwards": {"type": "number"}, "splay": {"type": "number"}, "sideways": {"type": "number"}, "alpha": {"type": "number"}, "travel": {"type": "boolean"}}, "additionalProperties": false},
             "feet": {"type": "string", "enum": ["plant", "off"], "description": "plant detects stance frames and solves leg IK so planted feet do not slide (default plant)."},
             "root_motion": {"type": "string", "enum": ["keep", "in_place", "extract"], "description": "keep the hips travel, remove it, or remove it and store it as a root curve (default keep)."},
             "scale": {"description": "auto (leg length ratio) or a number multiplying the root travel and height."},
@@ -86,9 +91,46 @@ fn root_schema() -> Value {
     })
 }
 
-fn parse_options(a: &Value) -> Result<Options, CommandError> {
+pub(crate) fn parse_options(a: &Value) -> Result<Options, CommandError> {
     let mut o = Options::default();
     let Some(v) = a.get("options").filter(|v| !v.is_null()) else { return Ok(o) };
+    if let Some(c) = v.get("contact").and_then(Value::as_str) {
+        o.contact = match c {
+            "basic" => frg_retarget::Contact::Basic,
+            "hysteresis" => frg_retarget::Contact::Hysteresis,
+            other => return Err(bad(format!("contact must be basic or hysteresis, got {other}"))),
+        };
+    }
+    for (key, slot) in [("twist", &mut o.twist), ("quadruped", &mut o.quadruped)] {
+        if let Some(raw) = v.get(key).filter(|x| !x.is_null()) {
+            let t = raw.as_str().ok_or_else(|| bad(format!("{key} must be auto or off")))?;
+            *slot = match t {
+                "auto" => true,
+                "off" => false,
+                other => return Err(bad(format!("{key} must be auto or off, got {other}"))),
+            };
+        }
+    }
+    if let Some(g) = v.get("ground_speed").filter(|x| !x.is_null()) {
+        let x = g.as_f64().filter(|x| x.is_finite() && *x >= 0.0 && *x <= 30.0).ok_or_else(|| bad("ground_speed must be a number of metres per second from 0 to 30"))?;
+        o.ground_speed = Some(x as f32);
+    }
+    if let Some(s) = v.get("stride").filter(|s| s.is_object()) {
+        let mut st = frg_retarget::Stride::default();
+        let num = |k: &str, d: f32| s.get(k).and_then(Value::as_f64).map_or(d, |x| x as f32);
+        st.forwards = num("forwards", st.forwards);
+        st.splay = num("splay", st.splay);
+        st.sideways = num("sideways", st.sideways);
+        st.alpha = num("alpha", st.alpha);
+        if !(0.0..=1.0).contains(&st.alpha) {
+            return Err(bad("stride alpha must be between 0 and 1"));
+        }
+        st.travel = s.get("travel").and_then(Value::as_bool).unwrap_or(true);
+        if st.forwards <= 0.0 || st.splay < 0.0 {
+            return Err(bad("stride forwards must be above 0 and splay must not be negative"));
+        }
+        o.stride = Some(st);
+    }
     if let Some(f) = v.get("feet").and_then(Value::as_str) {
         o.feet = match f {
             "plant" => true,
@@ -281,7 +323,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "anim_retarget",
             group: Group::Anim,
             label: "Retarget Clip",
-            description: "Chain retarget a motion onto the current skeleton. Source is a document clip ({clip}) or a file ({path}: FBX, BVH, AMC with ASF). Chains (spine, neck, head, arms, legs, fingers, tail) are mapped by canonical names, rest poses are aligned per chain, rotations are transferred as world frame deltas, hips travel and height are scaled by the leg length ratio, and with feet plant the stance frames (height and speed thresholds on the source) hold their position through two bone leg IK with a pelvis drop. Options: feet plant|off, root_motion keep|in_place|extract, scale auto|number, pose auto|t|a, fps. Returns the new clip index (selected), source_clip, mapped counts, chains, scale, and stats.foot_slide in mm per foot for the source, before planting and after planting.",
+            description: "Chain retarget a motion onto the current skeleton. Source is a document clip ({clip}) or a file ({path}: FBX, BVH, AMC with ASF). Chains (spine, neck, head, arms, legs, fingers, tail) are mapped by canonical names, rest poses are aligned per chain, rotations are transferred as world frame deltas, hips travel and height are scaled by the leg length ratio, and with feet plant the stance frames (height and speed thresholds on the source) hold their position through two bone leg IK with a pelvis drop. Options: feet plant|off, root_motion keep|in_place|extract, scale auto|number, pose auto|t|a, fps. More options: contact basic|hysteresis, twist auto|off (twist joints between limb joints get their share of the segment twist, upper segments 1 - t and lower segments t), quadruped auto|off (front and hind legs of a creature skeleton are planted, four joint hind legs with the three bone solver), stride {forwards, splay, sideways, alpha, travel} (identity at 1, 1, 0, 1). Returns the new clip index (selected), source_clip, mapped counts, chains, scale, stats.foot_slide in mm per foot (keys left and right, or leftFront, leftHind and so on) for the source, before planting and after planting, and contact, twist, legs and stride summaries.",
             keys: &[],
             hints: WRITE,
             schema: retarget_schema,

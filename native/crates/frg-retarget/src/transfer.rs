@@ -6,6 +6,7 @@ use glam::{Quat, Vec3};
 
 use crate::chains::{canon_names, source_chain, target_chains, Chain};
 use crate::rigfk::Rig;
+use crate::twist::Section;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PoseMode {
@@ -24,6 +25,8 @@ pub struct Xfer {
 #[derive(Debug, Clone)]
 pub struct Leg {
     pub side: &'static str,
+    pub hock_at: Option<usize>,
+    pub coupling: f32,
     pub chain: Vec<usize>,
     pub knee_at: usize,
     pub ankle_at: usize,
@@ -62,6 +65,7 @@ pub struct Plan {
     pub chains: Vec<ChainInfo>,
     pub unmapped: Vec<String>,
     pub src_rest_rot: Vec<Quat>,
+    pub twist: Vec<Section>,
 }
 
 pub fn plain(name: &str) -> String {
@@ -75,7 +79,7 @@ fn arc(a: Vec3, b: Vec3) -> Quat {
     Quat::from_rotation_arc(a.normalize(), b.normalize())
 }
 
-fn forward(l: Vec3, r: Vec3) -> Option<Vec3> {
+pub fn forward(l: Vec3, r: Vec3) -> Option<Vec3> {
     let d = Vec3::new(l.x - r.x, 0.0, l.z - r.z);
     if d.length() < 1e-6 {
         None
@@ -92,7 +96,7 @@ fn side_sign(x: f32, hips_x: f32) -> f32 {
     }
 }
 
-pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Option<Vec<Option<String>>>) -> Result<Plan, String> {
+pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Option<Vec<Option<String>>>, quad: bool) -> Result<Plan, String> {
     let rig = Rig::new(doc)?;
     let n = rig.len();
     let tcanon = target_canon.unwrap_or_else(|| canon_names(&rig.names));
@@ -106,8 +110,9 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
 
     let find_t = |c: &str| (0..n).find(|j| tcanon[*j].as_deref() == Some(c));
     let find_s = |c: &str| (0..ns).find(|j| scanon[*j].as_deref() == Some(c));
-    let hips_t = find_t("hips").ok_or("the skeleton has no hips joint (name it hips or set its canonical name)")?;
-    let hips_s = find_s("hips").ok_or("the motion has no hips joint")?;
+    let spine_first = || frg_rig::limbs(doc).into_iter().find(|l| l.kind == frg_rig::LimbKind::Spine).and_then(|l| l.joints.first().copied());
+    let hips_t = find_t("hips").or_else(|| quad.then(spine_first).flatten()).ok_or("the skeleton has no hips joint (name it hips or set its canonical name)")?;
+    let hips_s = find_s("hips").or_else(|| quad.then(|| (0..ns).find(|s| splain[*s] == plain(&rig.names[hips_t]))).flatten()).ok_or("the motion has no hips joint")?;
 
     let mut yaw = Quat::IDENTITY;
     for (l, r) in [("leftUpperLeg", "rightUpperLeg"), ("leftUpperArm", "rightUpperArm")] {
@@ -298,6 +303,8 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
         let (Some(xh), Some(xk), Some(xa)) = (x[hip], x[knee], x[ankle]) else { continue };
         legs.push(Leg {
             side,
+            hock_at: None,
+            coupling: 1.0,
             chain: chain.joints.clone(),
             knee_at,
             ankle_at,
@@ -312,8 +319,57 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
         });
     }
 
+    if legs.is_empty() && quad {
+        let kind = doc.rig.template.map(|t| t.kind);
+        for limb in frg_rig::limbs(doc) {
+            let leg_kind = matches!(limb.kind, frg_rig::LimbKind::FrontLeg | frg_rig::LimbKind::HindLeg | frg_rig::LimbKind::Leg);
+            let ids = &limb.joints;
+            if !leg_kind || !(3..=4).contains(&ids.len()) {
+                continue;
+            }
+            let (hip, knee, ankle) = (ids[0], ids[1], ids[ids.len() - 1]);
+            let (Some(xh), Some(xk), Some(xa)) = (x[hip], x[knee], x[ankle]) else { continue };
+            let front = limb.kind == frg_rig::LimbKind::FrontLeg;
+            let label = match (limb.side, front) {
+                (frg_core::Side::Left, true) => "leftFront",
+                (frg_core::Side::Left, false) => "leftHind",
+                (frg_core::Side::Right, true) => "rightFront",
+                (frg_core::Side::Right, false) => "rightHind",
+                (_, true) => "front",
+                (_, false) => "hind",
+            };
+            let hock_at = (ids.len() == 4).then_some(2);
+            let seg = |a: usize, b: usize| ids.get(b).map_or(0.0, |_| (rig.rest_pos(ids[b]) - rig.rest_pos(ids[a])).length());
+            let lengths = [seg(0, 1), seg(1, 2), seg(2, 3)];
+            let coupling = if hock_at.is_some() { frg_rig::coupling_preset(kind, lengths) } else { 1.0 };
+            legs.push(Leg {
+                side: label,
+                hock_at,
+                coupling,
+                chain: ids.clone(),
+                knee_at: 1,
+                ankle_at: ids.len() - 1,
+                hip,
+                knee,
+                ankle,
+                toe: None,
+                src_hip: xh.a,
+                src_knee: xk.a,
+                src_ankle: xa.a,
+                src_toe: None,
+            });
+        }
+    }
+    let mapped: Vec<bool> = x.iter().map(Option::is_some).collect();
+    let mut slots: Vec<(String, [Option<usize>; 3])> = Vec::new();
+    for side in ["left", "right"] {
+        for (limb, parts) in [("Arm", ["UpperArm", "LowerArm", "Hand"]), ("Leg", ["UpperLeg", "LowerLeg", "Foot"])] {
+            slots.push((format!("{side}{limb}"), parts.map(|p| find_t(&format!("{side}{p}")))));
+        }
+    }
+    let twist = crate::twist::find(&rig, &slots, &mapped);
     let unmapped: Vec<String> = (0..ns).filter(|s| !used[*s]).map(|s| snames[s].clone()).collect();
-    Ok(Plan { rig, x, hips_t, hips_s, yaw, yaw_deg, legs, chains: infos, unmapped, src_rest_rot })
+    Ok(Plan { rig, x, hips_t, hips_s, yaw, yaw_deg, legs, chains: infos, unmapped, src_rest_rot, twist })
 }
 
 impl Plan {

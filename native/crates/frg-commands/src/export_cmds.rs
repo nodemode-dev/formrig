@@ -18,7 +18,11 @@ fn options_schema() -> Value {
             "unit": {"type": "string", "enum": ["m", "cm"]},
             "forward": {"type": "string"},
             "embed_anim": {"type": "boolean"},
+            "textures": {"type": "string", "enum": ["copy", "embed", "none"], "description": "FBX only. copy (default) writes base colour, normal and emissive images beside the file in NAME.textures with relative paths; embed stores them in the FBX; none leaves them out."},
             "t_pose": {"type": "boolean"},
+            "pose": {"type": "string", "enum": ["auto", "t", "a", "keep"], "description": "auto follows t_pose and the profile; t brings the arms horizontal; a lowers the upper arms to a_degrees below horizontal; keep writes the pose as it is."},
+            "a_degrees": {"type": "number", "description": "Arm angle below horizontal for pose a (10 to 80, default 45)."},
+            "skin_bake": {"type": "string", "enum": ["dqs", "linear"], "description": "How a baked pose moves the mesh: dqs (default) blends dual quaternions and avoids the armpit pinch, linear is the older linear blend."},
             "force": {"type": "boolean"}
         },
         "additionalProperties": false
@@ -70,6 +74,29 @@ fn pending(p: &Profile, o: &Resolved) -> Option<String> {
     None
 }
 
+fn pose_target(p: &Profile, o: &Resolved, a: &Value) -> Result<Option<f32>, CommandError> {
+    let mode = a.pointer("/options/pose").and_then(Value::as_str).unwrap_or("auto");
+    if let Some(b) = a.pointer("/options/skin_bake").filter(|v| !v.is_null()) {
+        if !matches!(b.as_str(), Some("dqs" | "linear")) {
+            return Err(CommandError::new("bad_args", "skin_bake must be dqs or linear"));
+        }
+    }
+    let degrees = match a.pointer("/options/a_degrees").filter(|v| !v.is_null()) {
+        None => frg_export::apose::DEFAULT_DEGREES,
+        Some(v) => v.as_f64().ok_or_else(|| CommandError::new("bad_args", "a_degrees must be a number between 10 and 80"))? as f32,
+    };
+    if !(10.0..=80.0).contains(&degrees) {
+        return Err(CommandError::new("bad_args", "a_degrees must be between 10 and 80"));
+    }
+    match mode {
+        "t" => Ok(Some(0.0)),
+        "a" => Ok(Some(degrees)),
+        "keep" => Ok(None),
+        "auto" => Ok(o.t_pose.unwrap_or(p.pose.as_deref() == Some("t")).then_some(0.0)),
+        other => Err(CommandError::new("bad_args", format!("pose must be auto, t, a or keep, not {other}"))),
+    }
+}
+
 fn profiles(_: &mut Session, _: &Value) -> Result<Value, CommandError> {
     let list: Vec<Value> = frg_export::list()
         .iter()
@@ -78,6 +105,7 @@ fn profiles(_: &mut Session, _: &Value) -> Result<Value, CommandError> {
             let o = Resolved::from_options(p, &json!({})).ok();
             let reason = o.as_ref().and_then(|o| pending(p, o));
             v["available"] = json!(reason.is_none());
+            v["a_pose"] = json!(p.humanoid != "none");
             if let Some(r) = reason {
                 v["not_available"] = json!(r);
             }
@@ -130,12 +158,27 @@ fn run(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     if let Some(target) = &p.rename {
         renamed = frg_convert::rename(&mut work, target).map_err(|e| CommandError::new("rename_failed", e))?;
     }
-    let mut prepared = frg_export::prepare(&work, p, &o);
+    let want = pose_target(p, &o, a)?;
+    let mut inner = o.clone();
+    inner.t_pose = Some(false);
+    let mut prepared = frg_export::prepare(&work, p, &inner);
     if let Some(n) = renamed.get("renamed").and_then(Value::as_u64).filter(|n| *n > 0) {
         prepared.fixed.insert(0, format!("renamed {n} joints to the {} convention", p.rename.as_deref().unwrap_or("")));
     }
+    let mut pose_bake = Value::Null;
+    if let Some(degrees) = want {
+        let dqs = a.pointer("/options/skin_bake").and_then(Value::as_str) != Some("linear");
+        if let Some(b) = frg_export::tpose::bake_with(&mut prepared.doc, &frg_export::tpose::Bake { degrees, dqs }) {
+            let rows = |v: &[(String, f32)]| v.iter().map(|(s, d)| json!({"side": s, "degrees": (d * 10.0).round() / 10.0})).collect::<Vec<_>>();
+            pose_bake = json!({"mode": if degrees > 0.0 { "a" } else { "t" }, "a_degrees": degrees, "skin_bake": if dqs { "dqs" } else { "linear" }, "arm_degrees_before": rows(&b.before), "arm_degrees_after": rows(&b.after), "moved_vertices": b.moved, "max_edge_stretch": (b.max_edge_stretch * 1000.0).round() / 1000.0, "armpit_ratio": (b.armpit_ratio * 1000.0).round() / 1000.0, "pinch_flag": b.armpit_ratio < 0.6});
+            prepared.fixed.push(b.note);
+        }
+    }
     let findings = frg_export::check(&prepared.doc, p, &o);
     let mut out = report(&findings);
+    if !pose_bake.is_null() {
+        out["pose_bake"] = pose_bake;
+    }
     out["profile"] = json!(p.id);
     out["format"] = json!(o.format);
     out["fixed"] = json!(prepared.fixed);
@@ -157,8 +200,14 @@ fn run(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
                 unit: if o.unit == "cm" { frg_io::FbxUnit::Centimetre } else { frg_io::FbxUnit::Metre },
                 forward: o.forward.clone(),
                 embed_anim: o.embed_anim,
+                textures: match a.pointer("/options/textures").and_then(Value::as_str) {
+                    None => frg_io::FbxTextures::Copy,
+                    Some(t) => frg_io::FbxTextures::parse(t).ok_or_else(|| CommandError::new("bad_args", format!("textures must be copy, embed or none, not {t}")))?,
+                },
+                target: Some(path.clone()),
             };
-            let (fbx, fbx_report) = frg_io::to_fbx(&doc, &opts).map_err(fail)?;
+            let (fbx, mut fbx_report) = frg_io::to_fbx(&doc, &opts).map_err(fail)?;
+            fbx_report["textures"]["files"] = json!(frg_io::write_fbx_textures(&doc, &opts).map_err(fail)?);
             out["fbx"] = fbx_report;
             fbx
         }

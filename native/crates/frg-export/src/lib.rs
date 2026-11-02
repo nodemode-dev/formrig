@@ -3,7 +3,8 @@ mod finding;
 mod prepare;
 mod profile;
 mod slots;
-mod tpose;
+pub mod apose;
+pub mod tpose;
 
 pub use check::check;
 pub use finding::{has_errors, summary, Finding, Severity};

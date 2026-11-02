@@ -91,22 +91,45 @@ pub fn thresholds(leg_len: f32) -> Thresholds {
     Thresholds { height: 0.06 * leg_len, speed: 0.25 * leg_len }
 }
 
-pub fn detect_phases(ankle: &[Vec3], toe: Option<&[Vec3]>, ank_floor: f32, toe_floor: f32, th: &Thresholds, fps: f32) -> Vec<Phase> {
+fn gate(p: &[Vec3], floor: f32, v: &[f32], th: &Thresholds, hyst: bool) -> Vec<bool> {
+    if !hyst {
+        return (0..p.len()).map(|f| p[f].y - floor < th.height && v[f] < th.speed).collect();
+    }
+    let (mut on, mut left) = (false, false);
+    (0..p.len())
+        .map(|f| {
+            let h = p[f].y - floor;
+            if on {
+                if h >= 1.5 * th.height || v[f] >= 1.5 * th.speed {
+                    on = false;
+                    left = true;
+                }
+            } else {
+                let k = if left { 1.05 } else { 1.0 };
+                on = h < k * th.height && v[f] < k * th.speed;
+            }
+            on
+        })
+        .collect()
+}
+
+pub fn detect_phases(ankle: &[Vec3], toe: Option<&[Vec3]>, ank_floor: f32, toe_floor: f32, th: &Thresholds, fps: f32, hyst: bool) -> Vec<Phase> {
     let n = ankle.len();
     let gap = ((0.07 * fps).round() as usize).max(1);
     let min = ((0.1 * fps).round() as usize).max(3);
     let va = speed(ankle, fps);
-    let mut a: Vec<bool> = (0..n).map(|f| ankle[f].y - ank_floor < th.height && va[f] < th.speed).collect();
+    let mut a: Vec<bool> = gate(ankle, ank_floor, &va, th, hyst);
     close_gaps(&mut a, gap);
     drop_short(&mut a, min);
     let mut t = vec![false; n];
     if let Some(toe) = toe {
         let vt = speed(toe, fps);
+        let g = gate(toe, toe_floor, &vt, th, hyst);
         for f in 0..n {
-            t[f] = !a[f] && toe[f].y - toe_floor < th.height && vt[f] < th.speed;
+            t[f] = !a[f] && g[f];
         }
         close_gaps(&mut t, gap);
-        drop_short(&mut t, (min * 2 / 3).max(2));
+        drop_short(&mut t, if hyst { min } else { (min * 2 / 3).max(2) });
     }
     (0..n).map(|f| if a[f] { Phase::Ankle } else if t[f] { Phase::Toe } else { Phase::Free }).collect()
 }
@@ -193,6 +216,10 @@ fn arc(a: Vec3, b: Vec3) -> Quat {
 }
 
 pub fn reach_of(rig: &Rig, leg: &Leg) -> (f32, f32) {
+    if let Some(hock) = leg.hock_at {
+        let len = |a: usize, b: usize| (rig.rest_pos(leg.chain[b]) - rig.rest_pos(leg.chain[a])).length();
+        return (len(0, 1) + len(1, hock), len(hock, leg.ankle_at));
+    }
     let h = rig.rest_pos(leg.hip);
     let k = rig.rest_pos(leg.knee);
     let a = rig.rest_pos(leg.ankle);
@@ -247,6 +274,25 @@ pub fn solve_leg(rig: &Rig, pose: &Pose, leg: &Leg, goal: Vec3, pole_prev: &mut 
         }
         let cur = desired[j].unwrap_or_else(|| pose.rot(rig, j));
         let q = if i < leg.knee_at { q1 } else { q2 * q1 };
+        desired[j] = Some((q * cur).normalize());
+    }
+}
+
+pub fn solve_leg3(rig: &Rig, pose: &Pose, leg: &Leg, goal: Vec3, pole_prev: &mut Option<Vec3>, desired: &mut [Option<Quat>]) {
+    let ids = &leg.chain;
+    let p = [pose.pos(rig, ids[0]), pose.pos(rig, ids[1]), pose.pos(rig, ids[2]), pose.pos(rig, ids[leg.ankle_at])];
+    let axis = (p[3] - p[0]).normalize_or_zero();
+    let ob = p[1] - p[0];
+    let perp = ob - axis * ob.dot(axis);
+    let pole = if perp.length() > 0.02 * ob.length().max(1e-6) { Some(perp.normalize()) } else { *pole_prev };
+    *pole_prev = pole;
+    let Some([ns, nk, ne]) = crate::three::solve(p, goal, pole, leg.coupling as f64) else { return };
+    let q1 = arc(p[1] - p[0], ns - p[0]);
+    let q2 = arc(q1 * (p[2] - p[1]), nk - ns);
+    let q3 = arc(q2 * q1 * (p[3] - p[2]), ne - nk);
+    for (i, q) in [q1, q2 * q1, q3 * q2 * q1].into_iter().enumerate() {
+        let j = ids[i];
+        let cur = desired[j].unwrap_or_else(|| pose.rot(rig, j));
         desired[j] = Some((q * cur).normalize());
     }
 }
