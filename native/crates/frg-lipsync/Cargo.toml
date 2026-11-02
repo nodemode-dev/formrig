@@ -9,5 +9,6 @@ publish.workspace = true
 
 [dependencies]
 frg-core.workspace = true
+frg-facefit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
