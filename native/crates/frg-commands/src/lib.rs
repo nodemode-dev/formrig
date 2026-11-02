@@ -127,6 +127,8 @@ pub(crate) fn no_args() -> Value {
     json!({"type": "object", "properties": {}, "required": [], "additionalProperties": false})
 }
 
+mod preview_cmds;
+
 static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     let mut all = Vec::new();
     all.extend(system_cmds::commands());
@@ -142,6 +144,7 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(control_cmds::commands());
     all.extend(pose_cmds::commands());
     all.extend(drive_cmds::commands());
+    all.extend(preview_cmds::commands());
     all.extend(helpers_cmds::commands());
     all.extend(face_cmds::commands());
     all.extend(face_shape_cmds::commands());

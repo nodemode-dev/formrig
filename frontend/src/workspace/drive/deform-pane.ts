@@ -3,6 +3,10 @@ import { onLanguage, t } from '../../ui/i18n';
 import { applyLabels, opt, row } from '../skin/labels';
 import type { CorrectiveRec, DriveController, DriverRec, HelperSettings, Measure, Parameter } from './controller';
 import { TWIST_LIMITS } from './controller';
+import { deformStore, type DeformMethod } from '../deform';
+import { ITERATION_RANGE, STEP_RANGE } from '../deform/store';
+
+const PREVIEW_METHODS: Array<[string, string]> = [['lbs', 'Linear blend'], ['dqs', 'Dual quaternion'], ['delta_mush', 'Delta mush']];
 
 interface Pair { value: string; label: string }
 
@@ -76,6 +80,11 @@ export class DeformPane {
   private readonly bake: HTMLButtonElement;
   private readonly status: HTMLElement;
   private readonly prog: HTMLElement;
+  private readonly vMethod: HTMLSelectElement;
+  private readonly vIter: HTMLInputElement;
+  private readonly vStep: HTMLInputElement;
+  private readonly vHeat: HTMLButtonElement;
+  private readonly vNote: HTMLElement;
 
   constructor(host: HTMLElement, private readonly drive: DriveController) {
     const sel = (id: string, label: string, items: Array<[string, string]> = []): string =>
@@ -84,6 +93,14 @@ export class DeformPane {
       row(label, `<input type="number" class="cv-input frg-ws-num" data-in="${id}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${label}">`);
     host.insertAdjacentHTML('beforeend',
       '<div class="frg-ws-deform">' +
+      '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Preview"></span></div>' +
+      '<div class="frg-ws-block">' +
+      sel('v-method', 'Deform method', PREVIEW_METHODS) +
+      inp('v-iter', 'Smoothing passes', ITERATION_RANGE[0], ITERATION_RANGE[1], 1, '10') +
+      inp('v-step', 'Smoothing step', STEP_RANGE[0], STEP_RANGE[1], 0.05, '0.5') +
+      '</div>' +
+      '<div class="frg-ws-vols"><button type="button" class="frg-ws-toggle" data-act="v-heat" aria-pressed="false" data-t="Stretch map"></button></div>' +
+      '<div class="frg-ws-deformstatus" data-prev-note></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Helpers"></span><span class="frg-ws-item-meta" data-helper-n></span></div>' +
       '<div class="frg-ws-block">' +
       TWIST_ROWS.map((r) => inp(`tw-${r.id}`, r.label, 0, TWIST_LIMITS[r.id], 1, '0')).join('') +
@@ -162,8 +179,18 @@ export class DeformPane {
     for (const id of ['in0', 'in1', 'out0', 'out1']) this.dNums[id] = q(host, `[data-in="d-${id}"]`);
     this.dAdd = q(host, '[data-act="d-add"]');
     this.bake = q(host, '[data-act="bake"]');
-    this.status = q(host, '.frg-ws-deformstatus');
+    this.status = q(host, '.frg-ws-deformstatus:not([data-prev-note])');
     this.prog = q(host, '.frg-ws-prog');
+    this.vMethod = q(host, '[data-sel="v-method"]');
+    this.vIter = q(host, '[data-in="v-iter"]');
+    this.vStep = q(host, '[data-in="v-step"]');
+    this.vHeat = q(host, '[data-act="v-heat"]');
+    this.vNote = q(host, '[data-prev-note]');
+    this.vMethod.addEventListener('change', () => deformStore.setMethod(this.vMethod.value as DeformMethod));
+    this.vIter.addEventListener('change', () => { deformStore.setSettings({ iterations: Number(this.vIter.value) }); this.paintPreview(); });
+    this.vStep.addEventListener('change', () => { deformStore.setSettings({ step: Number(this.vStep.value) }); this.paintPreview(); });
+    this.vHeat.addEventListener('click', () => deformStore.setHeat(!deformStore.view.heat));
+    deformStore.onChange(() => this.paintPreview());
 
     for (const [id, n] of this.twist) {
       n.addEventListener('change', () => {
@@ -374,5 +401,30 @@ export class DeformPane {
     setDisabled(this.bake, busy || !ready || d.clipIndex() < 0 || !d.live);
     setClass(this.prog, 'is-run', d.working > 0);
     setText(this.status, d.note);
+    this.paintPreview();
+  }
+
+  private paintPreview(): void {
+    const s = deformStore;
+    const on = this.drive.hasSkeleton && this.drive.bound;
+    const float = s.floatTargets;
+    setValue(this.vMethod, s.view.method);
+    const mush = this.vMethod.querySelector<HTMLOptionElement>('option[value="delta_mush"]');
+    if (mush && mush.disabled !== !float) mush.disabled = !float;
+    setDisabled(this.vMethod, !on);
+    setDisabled(this.vIter, !on || !float || s.view.method !== 'delta_mush');
+    setDisabled(this.vStep, !on || !float || s.view.method !== 'delta_mush');
+    setValue(this.vIter, String(s.settings.iterations));
+    setValue(this.vStep, String(s.settings.step));
+    setDisabled(this.vHeat, !on || !float);
+    setClass(this.vHeat, 'is-on', s.view.heat && float);
+    this.vHeat.setAttribute('aria-pressed', s.view.heat && float ? 'true' : 'false');
+    let note = '';
+    if (!float) note = t('No float render targets here, so delta mush and the stretch map are off');
+    else if (s.notice === 'preparing') note = t('Preparing the preview');
+    else if (s.notice === 'mismatch') note = t('The preview data does not match the mesh');
+    else if (s.notice === 'failed') note = t('The preview data could not be read');
+    else if (s.view.method === 'dqs' && s.scaledBones > 0) note = t('Scaled bones blend linearly, because dual quaternion cannot show scale');
+    setText(this.vNote, note);
   }
 }

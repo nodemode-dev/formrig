@@ -5,6 +5,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import type { GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import type { PoseHost } from './controls/overlay';
 import type { PaintHost } from './skin/types';
+import { DeformPreview } from './deform';
 import { jointPosition, type DocSummary, type JointInfo, type RigMode, type Tool, type Vec3, type ViewMode } from './types';
 
 export interface ViewportEvents {
@@ -93,6 +94,7 @@ export class Viewport {
   private drag: { id: string; moved: boolean; pos: THREE.Vector3 | null; pointer: number } | null = null;
   private viewH = 1;
   private live: Float32Array | null = null;
+  private deform: DeformPreview | null = null;
   onModel: ((root: THREE.Object3D | null, clips: THREE.AnimationClip[], joints: JointInfo[]) => void) | null = null;
   onFrame: (() => boolean) | null = null;
   modelHook: ((root: THREE.Object3D, parser: GLTFParser) => void) | null = null;
@@ -108,6 +110,7 @@ export class Viewport {
       return;
     }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.deform = new DeformPreview(this.renderer, () => this.request());
     const hemi = new THREE.HemisphereLight(0xffffff, 0x404048, 1.6);
     const key = new THREE.DirectionalLight(0xffffff, 2.2);
     key.position.set(2, 4, 3);
@@ -225,6 +228,7 @@ export class Viewport {
     const moving = this.controls?.update() ?? false;
     this.syncMarkers();
     this.syncSprites();
+    this.deform?.frame(this.camera, this.model);
     this.renderer.render(this.scene, this.camera);
     if (moving || animating) this.request();
   }
@@ -312,6 +316,7 @@ export class Viewport {
       try {
         const gltf = await new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[]; parser: GLTFParser }>((resolve, reject) => this.loader.parse(bytes, '', resolve, reject));
         next = gltf.scene;
+        this.deform?.attach(next, gltf.parser);
         this.modelHook?.(next, gltf.parser);
         clips = gltf.animations;
       } catch (err) {
@@ -327,6 +332,7 @@ export class Viewport {
     this.model = next;
     if (old) {
       this.scene.remove(old);
+      this.deform?.release(old);
       disposeTree(old);
     }
     this.collectMaterials();
@@ -339,6 +345,9 @@ export class Viewport {
     if (summary?.bounds) box.set(new THREE.Vector3(...(summary.bounds.min as [number, number, number])), new THREE.Vector3(...(summary.bounds.max as [number, number, number])));
     else if (next) box.setFromObject(next);
     if (!box.isEmpty()) {
+      const was = this.bounds.getBoundingSphere(new THREE.Sphere()).radius;
+      const now = box.getBoundingSphere(new THREE.Sphere()).radius;
+      if (now > 0 && was > 0 && (now / was > 4 || was / now > 4)) frame = true;
       this.bounds = box;
       const size = box.getSize(new THREE.Vector3());
       this.buildGrid(Math.min(100, Math.max(5, Math.ceil(Math.max(size.x, size.z) * 1.5))), box.min.y);
@@ -347,6 +356,7 @@ export class Viewport {
     this.hover = null;
     if (frame && next) this.frameAll(false);
     this.markersDirty = true;
+    await this.deform?.ready(this.scene, this.camera, next);
     this.draw();
   }
 

@@ -2,6 +2,7 @@ mod bake;
 mod corrective;
 mod eval;
 mod model;
+pub mod preview;
 mod skel;
 mod skin;
 
