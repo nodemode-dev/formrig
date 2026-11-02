@@ -102,8 +102,8 @@
       "name_prefix": "mixamorig:",
       "extension": "fbx",
       "cites": [
-        {"claim": "Joint names are the mixamorig: names harvested from real Mixamo character exports (X Bot, Y Bot, Lola B Styperek, Peasant Man, Zlorp).", "url": "file:/home/claude/sidecar/data/mixamo_joints_harvested.json", "verified": true},
-        {"claim": "Mixamo's X_Bot.fbx export carries UnitScaleFactor 1.0 (centimetres); the file reads UpAxis 1 (Y).", "url": "file:/mnt/user-data/uploads/mixamo_cns/dnlds/mixamo_char_dir/_organized/Female/Reference-Utility/X_Bot.fbx", "verified": true}
+        {"claim": "Joint names are the mixamorig: names harvested from real Mixamo character exports (X Bot, Y Bot, Lola B Styperek, Peasant Man, Zlorp).", "url": "sidecar:data/mixamo_joints_harvested.json", "verified": true},
+        {"claim": "Mixamo's X_Bot.fbx export carries UnitScaleFactor 1.0 (centimetres); the file reads UpAxis 1 (Y).", "url": "owner test file X_Bot.fbx, a Mixamo export (not distributed)", "verified": true}
       ],
       "unverified": [
         "Mixamo's influence cap is not documented in a source we can cite; 4 is the default."

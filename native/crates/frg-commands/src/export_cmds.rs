@@ -10,7 +10,7 @@ fn profile_ids() -> Vec<Value> {
 fn options_schema() -> Value {
     json!({
         "type": "object",
-        "description": "format (glb or fbx for blender), influences (one of the profile's allowed caps), axis (y_up or z_up) and unit (m or cm) where the profile leaves them free, forward, embed_anim, force (write even when error findings remain).",
+        "description": "format (glb or fbx for blender), influences (one of the profile's allowed caps), axis (y_up or z_up) and unit (m or cm) where the profile leaves them free, forward, embed_anim, t_pose (bake a T pose into the exported copy: default on for the profiles that want one, such as Unity, Godot, VRChat and VRM; arms are brought horizontal with skin weights and shapes carried along), force (write even when error findings remain).",
         "properties": {
             "format": {"type": "string"},
             "influences": {"type": "integer"},
@@ -18,6 +18,7 @@ fn options_schema() -> Value {
             "unit": {"type": "string", "enum": ["m", "cm"]},
             "forward": {"type": "string"},
             "embed_anim": {"type": "boolean"},
+            "t_pose": {"type": "boolean"},
             "force": {"type": "boolean"}
         },
         "additionalProperties": false

@@ -41,7 +41,7 @@ pub fn check(doc: &Document, p: &Profile, o: &Resolved) -> Vec<Finding> {
     names(doc, p, &mut out);
     morphs(doc, p, &mut out);
     humanoid(doc, p, &mut out);
-    pose(doc, p, &mut out);
+    pose(doc, p, o, &mut out);
     size(doc, p, &mut out);
     materials(doc, &mut out);
     out
@@ -50,25 +50,25 @@ pub fn check(doc: &Document, p: &Profile, o: &Resolved) -> Vec<Finding> {
 fn skeleton(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
     let Some(sk) = doc.skeleton.as_ref().filter(|s| !s.joints.is_empty()) else {
         let severity = if p.humanoid == "none" { Severity::Warning } else { Severity::Error };
-        out.push(Finding::new("skeleton.missing", severity, "The document has no skeleton.", "Build a rig first (rig.template, rig.guess, rig.build) or convert an existing one."));
+        out.push(Finding::new("skeleton.missing", severity, "This character has no skeleton.", "Build a rig first from a template and the marker guess, or import a rigged model."));
         return;
     };
     let roots: Vec<usize> = (0..sk.joints.len()).filter(|i| sk.joints[*i].parent.is_none()).collect();
     if roots.is_empty() {
-        out.push(Finding::error("skin.root", "The skeleton has no root joint, its parent links form a cycle.", "Reparent one joint to nothing with rig.joint.reparent."));
+        out.push(Finding::error("skin.root", "The skeleton has no root joint, its parent links form a cycle.", "Detach one joint from its parent in the skeleton editor so it becomes the root."));
         return;
     }
     if roots.len() > 1 {
         let names: Vec<&str> = roots.iter().take(6).map(|i| sk.joints[*i].name.as_str()).collect();
         let severity = if p.single_root { Severity::Error } else { Severity::Warning };
-        let mut f = Finding::new("skin.root", severity, format!("The skin has {} root joints ({}), a single skin root is expected.", roots.len(), names.join(", ")), "Reparent the extra roots under one root joint with rig.joint.reparent.").counted(roots.len());
+        let mut f = Finding::new("skin.root", severity, format!("The skin has {} root joints ({}), a single skin root is expected.", roots.len(), names.join(", ")), "Move the extra roots under one root joint in the skeleton editor.").counted(roots.len());
         if p.root_joint.is_some() {
             f = f.automatic();
         }
         out.push(f);
     } else if let Some(name) = &p.root_joint {
         if sk.joints[roots[0]].name != *name {
-            out.push(Finding::warning("skin.root_name", format!("The root joint is {}, profile {} expects a root joint named {name} at the origin.", sk.joints[roots[0]].name, p.id), "export.run adds it.").automatic());
+            out.push(Finding::warning("skin.root_name", format!("The root joint is {}, profile {} expects a root joint named {name} at the origin.", sk.joints[roots[0]].name, p.id), "Exporting adds it to the exported copy.").automatic());
         }
     }
 }
@@ -126,13 +126,13 @@ fn skin(doc: &Document, o: &Resolved, out: &mut Vec<Finding>) {
         out.push(Finding::error("skin.unweighted", format!("{} vertices of skinned meshes have no weight ({}).", unweighted.count, unweighted.where_()), "Rebind with skin.bind or paint them with weights.stroke.").counted(unweighted.count));
     }
     if bad_sum.count > 0 {
-        out.push(Finding::error("skin.sum", format!("{} vertices have weights that do not sum to 1 within 1e-6, worst {worst:.2e} ({}).", bad_sum.count, bad_sum.where_()), "Run weights.normalize; export.run renormalises.").counted(bad_sum.count).automatic());
+        out.push(Finding::error("skin.sum", format!("{} vertices have weights that do not sum to 1 within 1e-6, worst {worst:.2e} ({}).", bad_sum.count, bad_sum.where_()), "Normalise the weights in the skin tools; exporting renormalises the exported copy.").counted(bad_sum.count).automatic());
     }
     if duplicate.count > 0 {
-        out.push(Finding::error("skin.duplicate", format!("{} vertices list the same joint twice with weight ({}).", duplicate.count, duplicate.where_()), "export.run merges them.").counted(duplicate.count).automatic());
+        out.push(Finding::error("skin.duplicate", format!("{} vertices list the same joint twice with weight ({}).", duplicate.count, duplicate.where_()), "Exporting merges them in the exported copy.").counted(duplicate.count).automatic());
     }
     if over.count > 0 {
-        out.push(Finding::warning("skin.influences", format!("{} vertices use more than {} influences, the most is {most} ({}).", over.count, o.influences, over.where_()), format!("weights.limit with max {} or export.run, which keeps the largest and renormalises.", o.influences)).counted(over.count).automatic());
+        out.push(Finding::warning("skin.influences", format!("{} vertices use more than {} influences, the most is {most} ({}).", over.count, o.influences, over.where_()), format!("Limit the influences to {} in the skin tools, or export, which keeps the largest and renormalises the exported copy.", o.influences)).counted(over.count).automatic());
     }
 }
 
@@ -181,7 +181,7 @@ fn rotations(doc: &Document, out: &mut Vec<Finding>) {
     });
     let nodes = off.count();
     if nodes > 0 {
-        out.push(Finding::error("quat.node", format!("{nodes} node rotations are not unit quaternions."), "export.run normalises them.").counted(nodes).automatic());
+        out.push(Finding::error("quat.node", format!("{nodes} node rotations are not unit quaternions."), "Exporting normalises them in the exported copy.").counted(nodes).automatic());
     }
     let mut keys = 0usize;
     for c in &doc.clips {
@@ -205,7 +205,7 @@ pub(crate) fn skinned_node(doc: &Document, node: &frg_core::Node) -> bool {
 fn skinned_nodes(doc: &Document, out: &mut Vec<Finding>) {
     let n = doc.nodes.iter().filter(|node| skinned_node(doc, node) && has_local_transform(node)).count();
     if n > 0 {
-        out.push(Finding::warning("skin.node_transform", format!("{n} nodes carrying skinned meshes have a local transform, which glTF and the engine's skinning ignore."), "export.run resets them to identity; the skinned result is unchanged.").counted(n).automatic());
+        out.push(Finding::warning("skin.node_transform", format!("{n} nodes carrying skinned meshes have a local transform, which glTF and the engine's skinning ignore."), "Exporting resets them to identity in the exported copy; the skinned result is unchanged.").counted(n).automatic());
     }
 }
 
@@ -221,7 +221,7 @@ fn names(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
     let Some(sk) = doc.skeleton.as_ref().filter(|s| !s.joints.is_empty()) else { return };
     let empty = sk.joints.iter().filter(|j| j.name.trim().is_empty()).count();
     if empty > 0 {
-        out.push(Finding::error("names.empty", format!("{empty} joints have an empty name."), "Name them with rig.joint.rename.").counted(empty));
+        out.push(Finding::error("names.empty", format!("{empty} joints have an empty name."), "Give each of them a name in the skeleton editor.").counted(empty));
     }
     let mut seen: HashMap<&str, usize> = HashMap::new();
     for j in &sk.joints {
@@ -230,17 +230,17 @@ fn names(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
     let mut dup: Vec<&str> = seen.iter().filter(|(n, c)| **c > 1 && !n.is_empty()).map(|(n, _)| *n).collect();
     dup.sort_unstable();
     if !dup.is_empty() {
-        out.push(Finding::error("names.duplicate", format!("{} joint names are used more than once ({}).", dup.len(), dup.iter().take(4).copied().collect::<Vec<_>>().join(", ")), "Rename one of each pair with rig.joint.rename; importers match bones by name.").counted(dup.len()));
+        out.push(Finding::error("names.duplicate", format!("{} joint names are used more than once ({}).", dup.len(), dup.iter().take(4).copied().collect::<Vec<_>>().join(", ")), "Rename one of each pair in the skeleton editor; importers match bones by name.").counted(dup.len()));
     }
     let padded = sk.joints.iter().filter(|j| j.name != j.name.trim()).count();
     if padded > 0 {
-        out.push(Finding::warning("names.space", format!("{padded} joint names start or end with a space."), "Trim them with rig.joint.rename.").counted(padded));
+        out.push(Finding::warning("names.space", format!("{padded} joint names start or end with a space."), "Trim the spaces in the skeleton editor.").counted(padded));
     }
     if let Some(prefix) = &p.name_prefix {
         let mapped: HashSet<String> = slot_map(doc).into_values().collect();
         let off = sk.joints.iter().filter(|j| mapped.contains(&j.name) && !j.name.starts_with(prefix.as_str())).count();
         if off > 0 {
-            let mut f = Finding::error("names.prefix", format!("{off} humanoid joints do not start with {prefix}."), "Rename with rig.convert, mode rename.").counted(off);
+            let mut f = Finding::error("names.prefix", format!("{off} humanoid joints do not start with {prefix}."), "Rename the joints with the Convert tool, in rename mode.").counted(off);
             if p.rename.is_some() {
                 f = f.automatic();
             }
@@ -299,11 +299,11 @@ fn viseme_rules(doc: &Document, out: &mut Vec<Finding>) {
         }
     }
     let Some((have, mi, missing)) = best else {
-        out.push(Finding::warning("morph.visemes", "No mesh has morph targets, so the 15 VRChat visemes are missing.", "Generate them with face.shapes.generate (set all)."));
+        out.push(Finding::warning("morph.visemes", "No mesh has morph targets, so the 15 VRChat visemes are missing.", "Generate the face shapes with the all shapes set in the Shapes tab."));
         return;
     };
     if have < slots.len() {
-        out.push(Finding::warning("morph.visemes", format!("Mesh {} has {have} of 15 viseme shapes, missing {}.", doc.meshes[mi].name, missing.join(", ")), "Generate them with face.shapes.generate (set all) or name shapes with the VRChat codes.").counted(slots.len() - have));
+        out.push(Finding::warning("morph.visemes", format!("Mesh {} has {have} of 15 viseme shapes, missing {}.", doc.meshes[mi].name, missing.join(", ")), "Generate the face shapes with the all shapes set in the Shapes tab, or name your shapes with the VRChat codes.").counted(slots.len() - have));
         return;
     }
     let mesh = &doc.meshes[mi];
@@ -330,22 +330,22 @@ fn humanoid(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
     let missing: Vec<&str> = humanoid_core().iter().filter(|s| !map.contains_key(s.as_str())).map(String::as_str).collect();
     if !missing.is_empty() {
         let severity = if p.humanoid == "required" { Severity::Error } else { Severity::Warning };
-        out.push(Finding::new("humanoid.required", severity, format!("{} of the 15 required humanoid bones have no joint: {}.", missing.len(), missing.join(", ")), "Map the joints with rig.map.set or rename them with rig.convert; check the mapping with vrm.state.").counted(missing.len()));
+        out.push(Finding::new("humanoid.required", severity, format!("{} of the 15 required humanoid bones have no joint: {}.", missing.len(), missing.join(", ")), "Map the joints to humanoid bones in the VRM details, or rename them with the Convert tool.").counted(missing.len()));
     } else {
         out.push(Finding::info("humanoid.ok", format!("All 15 required humanoid bones are present ({} humanoid joints mapped).", map.len())));
     }
     if p.check_eyes {
         let gone: Vec<&str> = ["leftEye", "rightEye"].into_iter().filter(|s| !map.contains_key(*s)).collect();
         if !gone.is_empty() {
-            out.push(Finding::warning("humanoid.eyes", format!("No eye bones for {}; VRChat Eye Look needs them.", gone.join(" and ")), "Build the face rig with face.build or add eye joints.").counted(gone.len()));
+            out.push(Finding::warning("humanoid.eyes", format!("No eye bones for {}; VRChat Eye Look needs them.", gone.join(" and ")), "Build the face rig in the Face tab or add eye joints.").counted(gone.len()));
         }
     }
     if p.check_jaw && !map.contains_key("jaw") {
-        out.push(Finding::warning("humanoid.jaw", "No jaw bone; VRChat advises a jaw bone in the Humanoid rig.", "Build the face rig with face.build or add a jaw joint."));
+        out.push(Finding::warning("humanoid.jaw", "No jaw bone; VRChat advises a jaw bone in the Humanoid rig.", "Build the face rig in the Face tab or add a jaw joint."));
     }
 }
 
-fn pose(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
+fn pose(doc: &Document, p: &Profile, o: &Resolved, out: &mut Vec<Finding>) {
     if p.pose.is_none() && p.facing.is_none() {
         return;
     }
@@ -357,7 +357,8 @@ fn pose(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
             if let (Some(a), Some(h)) = (at(&format!("{side}UpperArm")), at(&format!("{side}Hand"))) {
                 let d = h - a;
                 if d.length() > 1e-6 && d.y.abs() > 0.35 * d.length() {
-                    out.push(Finding::warning("pose.t", format!("The {side} arm is not horizontal ({:.0} degrees off); profile {} recommends a T pose.", (d.y.abs() / d.length()).asin().to_degrees(), p.id), "Pose the rig into a T pose and bake it as the rest pose before export."));
+                    let finding = Finding::warning("pose.t", format!("The {side} arm is not horizontal ({:.0} degrees off); {} recommends a T pose.", (d.y.abs() / d.length()).asin().to_degrees(), p.label), "Export bakes a T pose into the copy it writes; turn the T pose option off to keep the current rest pose.");
+                    out.push(if o.t_pose.unwrap_or(true) { finding.automatic() } else { finding });
                     break;
                 }
             }

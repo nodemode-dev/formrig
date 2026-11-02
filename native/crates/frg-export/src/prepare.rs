@@ -24,6 +24,11 @@ pub fn prepare(doc: &Document, p: &Profile, o: &Resolved) -> Prepared {
     if reset > 0 {
         fixed.push(format!("reset the local transform of {reset} skinned mesh nodes to identity"));
     }
+    if o.t_pose.unwrap_or(p.pose.as_deref() == Some("t")) {
+        if let Some(note) = crate::tpose::bake(&mut d) {
+            fixed.push(note);
+        }
+    }
     if let Some(name) = &p.root_joint {
         if let Some(note) = add_root(&mut d, name) {
             fixed.push(note);

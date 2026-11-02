@@ -79,7 +79,7 @@ function storedFrom(raw: unknown, fallback: string): Stored {
 export async function uploadAudio(file: File): Promise<Stored> {
   const form = new FormData();
   form.append('file', file, file.name);
-  const stored = storedFrom(await (await send('/api/audio/upload', { method: 'POST', body: form })).json(), file.name);
+  const stored = storedFrom(await (await send('/api/files/store?kind=audio', { method: 'POST', body: form })).json(), file.name);
   if (!stored.path) throw new HttpError(500, 'the audio route did not return a path');
   return stored;
 }

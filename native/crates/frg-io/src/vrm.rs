@@ -158,10 +158,23 @@ fn joint_pos(doc: &Document, world: &[Mat4], joint: usize) -> Option<Vec3> {
     world.get(node).map(|m| m.w_axis.truncate())
 }
 
+fn plain(slot: &str) -> String {
+    let mut out = String::new();
+    for c in slot.chars() {
+        if c.is_uppercase() {
+            out.push(' ');
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn analyze(doc: &Document) -> Analysis {
     let mut out = Analysis { bones: BTreeMap::new(), errors: Vec::new(), warnings: Vec::new() };
     let Some(sk) = doc.skeleton.as_ref().filter(|s| !s.joints.is_empty()) else {
-        out.errors.push("the document has no skeleton, so there is no humanoid to export".into());
+        out.errors.push("This character has no skeleton yet. A VRM needs a humanoid skeleton, so build or import a rig first.".into());
         return out;
     };
     let names: Vec<String> = sk.joints.iter().map(|j| j.name.clone()).collect();
@@ -203,13 +216,13 @@ fn analyze(doc: &Document) -> Analysis {
         if let Some(need) = needs(&slot) {
             if by.contains_key(&slot) && !by.contains_key(&need) {
                 by.remove(&slot);
-                out.warnings.push(format!("{slot} was left out because {need} is missing"));
+                out.warnings.push(format!("The {} was left out because the {} is missing.", plain(&slot), plain(&need)));
             }
         }
     }
     let missing: Vec<String> = required().into_iter().filter(|s| !by.contains_key(s)).collect();
     if !missing.is_empty() {
-        out.errors.push(format!("the skeleton has no joint for the required VRM humanoid bones: {}", missing.join(", ")));
+        out.errors.push(format!("These bones VRM requires have no matching joint: {}. Map them to joints in the VRM details, or rename the joints to a standard humanoid naming.", missing.iter().map(|s| plain(s)).collect::<Vec<_>>().join(", ")));
     }
     let owner: HashMap<usize, &String> = by.iter().map(|(s, j)| (*j, s)).collect();
     for (slot, j) in &by {
@@ -233,14 +246,14 @@ fn analyze(doc: &Document) -> Analysis {
         }
         match found {
             Some(s) if expected.contains(s) => {}
-            Some(s) => out.warnings.push(format!("{slot} sits under {s}, the VRM hierarchy expects {}", expected[0])),
-            None => out.warnings.push(format!("{slot} has no humanoid bone above it, the VRM hierarchy expects {}", expected[0])),
+            Some(s) => out.warnings.push(format!("The {} sits under the {}, but VRM expects it under the {}.", plain(slot), plain(s), plain(&expected[0]))),
+            None => out.warnings.push(format!("The {} has no humanoid bone above it, but VRM expects it under the {}.", plain(slot), plain(&expected[0]))),
         }
     }
     for (slot, j) in &by {
         if let Some(node) = doc.nodes.get(sk.joints[*j].node) {
             if node.scale.iter().any(|x| x.is_nan() || *x <= 0.0) {
-                out.errors.push(format!("{slot} ({}) has a zero or negative scale, VRM humanoid bones need positive scale", sk.joints[*j].name));
+                out.errors.push(format!("The {} joint ({}) has a zero or negative scale. VRM humanoid bones need a positive scale.", plain(slot), sk.joints[*j].name));
             }
         }
     }
@@ -248,14 +261,14 @@ fn analyze(doc: &Document) -> Analysis {
     let at = |slot: &str| by.get(slot).and_then(|j| joint_pos(doc, &world, *j));
     if let (Some(l), Some(r)) = (at("leftUpperArm"), at("rightUpperArm")) {
         if l.x < r.x {
-            out.warnings.push("the character's left arm is on -X, so it faces -Z; VRM 1.0 characters face +Z".into());
+            out.warnings.push("This character faces -Z (its left arm is on the -X side), but VRM 1.0 characters face +Z. Turn it half a turn about the vertical axis.".into());
         }
     }
     for side in ["left", "right"] {
         if let (Some(a), Some(h)) = (at(&format!("{side}UpperArm")), at(&format!("{side}Hand"))) {
             let d = h - a;
             if d.length() > 1e-6 && d.y.abs() > 0.35 * d.length() {
-                out.warnings.push(format!("the {side} arm is not horizontal; VRM expects a T-pose rest pose"));
+                out.warnings.push(format!("The {side} arm points {:.0} degrees off horizontal. VRM expects a T pose; exporting with a profile bakes one into the exported copy.", (d.y.abs() / d.length()).clamp(0.0, 1.0).asin().to_degrees()));
             }
         }
     }
@@ -768,7 +781,7 @@ fn compile(doc: &Document) -> Compiled {
     let (spring, springs_report) = springs(doc, &mut notes);
     let fp = first_person(doc, &mesh_node, &mut notes);
     if strings(&stored(doc).get("meta").cloned().unwrap_or(Value::Null), "authors").is_empty() {
-        notes.push("meta.authors is empty, so \"Unknown\" was written; set it with vrm.meta.set".into());
+        notes.push("No author is set, so \"Unknown\" was written. Add an author name in the VRM details.".into());
     }
     analysis.warnings.extend(notes);
     let world = doc.world_matrices();

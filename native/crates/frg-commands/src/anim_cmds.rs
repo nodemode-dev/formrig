@@ -40,7 +40,8 @@ fn import_schema() -> Value {
             "path": {"type": "string", "description": "Absolute path of an FBX with animation, a BVH file, an AMC motion (its ASF skeleton is looked up beside it) or an ASF skeleton (then give amc)."},
             "asf": {"type": "string", "description": "Absolute path of the ASF skeleton for an AMC path, when it is not beside it."},
             "amc": {"type": "string", "description": "Absolute path of the AMC motion for an ASF path."},
-            "fps": {"type": "number", "description": "Source frame rate of an AMC motion (default 120, the CMU rate); the clip is resampled to 30."}
+            "fps": {"type": "number", "description": "Source frame rate of an AMC motion (default 120, the CMU rate); the clip is resampled to 30."},
+            "plant": {"type": "boolean", "description": "Use the chain retargeter with foot planting so stance feet do not slide (default true). false uses the plain joint by joint transfer."}
         },
         "required": ["path"],
         "additionalProperties": false
@@ -97,22 +98,38 @@ fn import(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     }
     let fps = a.get("fps").and_then(Value::as_f64).map(|v| v as f32);
     let motions = frg_io::import_motions_with(&path, companion.as_deref(), fps).map_err(|e| CommandError::new("import_failed", e))?;
+    let plant = a.get("plant").and_then(Value::as_bool).unwrap_or(true);
     let mut next = s.doc.clone();
     let mut mapped = 0;
     let mut unmapped: Vec<String> = Vec::new();
+    let mut method = "legacy";
+    let mut stats = Value::Null;
     for (k, motion) in motions.iter().enumerate() {
-        let done = frg_anim::retarget(&next, motion).map_err(|e| CommandError::new("retarget_failed", e))?;
-        let mut clip: Clip = done.clip;
+        let planted = if plant { frg_retarget::retarget(&next, motion, &frg_retarget::Options::default()).ok() } else { None };
+        let (mut clip, m, u): (Clip, usize, Vec<String>) = match planted {
+            Some(done) => {
+                if k == 0 {
+                    method = if done.report.planted { "plant" } else { "transfer" };
+                    let json = done.report.to_json();
+                    stats = json!({"foot_slide": json["stats"]["foot_slide"], "slide_mm": json["slide_mm"], "pelvis_drop_mm": json["pelvis_drop_mm"], "scale": json["scale"]});
+                }
+                (done.clip, done.report.mapped, done.report.unmapped)
+            }
+            None => {
+                let done = frg_anim::retarget(&next, motion).map_err(|e| CommandError::new("retarget_failed", e))?;
+                (done.clip, done.mapped, done.unmapped)
+            }
+        };
         clip.name = unique(&next, &clip.name);
         next.clips.push(clip);
         if k == 0 {
-            mapped = done.mapped;
-            unmapped = done.unmapped;
+            mapped = m;
+            unmapped = u;
         }
     }
     next.dirty = true;
     s.replace("Import Clip", next);
-    Ok(json!({"clips": list_of(&s.doc), "mapped": mapped, "unmapped": unmapped}))
+    Ok(json!({"clips": list_of(&s.doc), "mapped": mapped, "unmapped": unmapped, "method": method, "stats": stats}))
 }
 
 fn rom(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
@@ -169,7 +186,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "anim_import",
             group: Group::Anim,
             label: "Import Clip",
-            description: "Import an animation from an FBX (ufbx, animation only files allowed), a BVH file or a CMU style ASF skeleton with an AMC motion (an AMC path finds its ASF beside it, or give asf or amc; read at 120 fps unless fps is given, resampled to 30, lengths in metres, the clip starts at the origin with its lowest foot on the floor) and retarget it to the current skeleton: names are mapped (Mixamo, Xsens and CMU names to the VRM humanoid names, identical names), rotations are transferred as world frame deltas from each rest pose, hips translation is scaled by the hip height ratio and unmapped joints keep rest. Returns the clip list, the mapped joint count and the unmapped source names.",
+            description: "Import an animation from an FBX (ufbx, animation only files allowed), a BVH file or a CMU style ASF skeleton with an AMC motion (an AMC path finds its ASF beside it, or give asf or amc; read at 120 fps unless fps is given, resampled to 30, lengths in metres, the clip starts at the origin with its lowest foot on the floor) and retarget it to the current skeleton with the chain retargeter (names mapped from Mixamo, Xsens, CMU and identical names, world frame rotation deltas, hips travel scaled by leg length) and foot planting unless plant is false; a skeleton the chain retargeter rejects falls back to the plain joint transfer. Returns the clip list, the mapped joint count, the unmapped source names, the method (plant, transfer or legacy) and the foot slide numbers in millimetres.",
             keys: &[],
             hints: WRITE,
             schema: import_schema,

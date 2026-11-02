@@ -96,6 +96,7 @@ pub struct Resolved {
     pub embed_anim: bool,
     pub forward: Option<String>,
     pub force: bool,
+    pub t_pose: Option<bool>,
 }
 
 impl Resolved {
@@ -133,6 +134,7 @@ impl Resolved {
         }
         let embed_anim = options.get("embed_anim").and_then(Value::as_bool).unwrap_or(true);
         let force = options.get("force").and_then(Value::as_bool).unwrap_or(false);
-        Ok(Resolved { format, influences, axis, unit, embed_anim, forward, force })
+        let t_pose = options.get("t_pose").and_then(Value::as_bool);
+        Ok(Resolved { format, influences, axis, unit, embed_anim, forward, force, t_pose })
     }
 }

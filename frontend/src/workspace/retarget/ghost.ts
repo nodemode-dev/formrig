@@ -7,6 +7,14 @@ import type { RetargetController } from './controller';
 const STEP = 1e-3;
 
 interface SourceReply { duration?: number; joints?: Array<{ name?: string; parent?: number | null; position?: number[] }> }
+interface PoseReply { joints?: Array<{ name?: string; position?: number[] }> }
+
+const HIPS = /(^|[^a-z])(hips?|pelvis)$/i;
+
+function rootOf(names: string[], parents: Array<number | null | undefined>): number {
+  const hips = names.findIndex((n) => HIPS.test(n));
+  return hips >= 0 ? hips : Math.max(0, parents.findIndex((p) => typeof p !== 'number'));
+}
 
 export class GhostOverlay {
   private readonly line: THREE.LineSegments;
@@ -60,19 +68,29 @@ export class GhostOverlay {
     const own = this.player.duration;
     const fraction = own > 0 ? this.player.state.time / own : 0;
     const time = Math.round(fraction * this.duration / STEP) * STEP;
-    const key = JSON.stringify(source);
+    const clip = this.player.index;
+    const at = Math.round(this.player.state.time / STEP) * STEP;
+    const key = `${JSON.stringify(source)}|${clip}|${at}`;
     if (this.busy || (time === this.last && key === this.lastSource)) return;
     this.busy = true;
     this.last = time;
     this.lastSource = key;
-    void this.deps.engine.call<SourceReply>('anim.retarget.source_pose', { source, time }).then((r) => this.apply(r), () => { this.hide(); }).finally(() => {
+    const mine = clip >= 0 ? this.deps.engine.call<PoseReply>('anim.pose', { clip, time: at }).catch(() => null) : Promise.resolve(null);
+    void Promise.all([this.deps.engine.call<SourceReply>('anim.retarget.source_pose', { source, time }), mine]).then(([r, p]) => this.apply(r, p), () => { this.hide(); }).finally(() => {
       this.busy = false;
       if (this.ctl.ghostOn) this.host.request();
     });
   }
 
-  private apply(reply: SourceReply): void {
+  private apply(reply: SourceReply, own: PoseReply | null): void {
     const joints = reply.joints ?? [];
+    const k = this.ctl.ghostScale;
+    const mine = own?.joints ?? [];
+    const sr = rootOf(joints.map((j) => j.name ?? ''), joints.map((j) => j.parent));
+    const tr = rootOf(mine.map((j) => j.name ?? ''), mine.map(() => null));
+    const sp = joints[sr]?.position;
+    const tp = mine[tr]?.position;
+    const shift = sp && tp ? [(tp[0] ?? 0) - (sp[0] ?? 0) * k, (tp[1] ?? 0) - (sp[1] ?? 0) * k, (tp[2] ?? 0) - (sp[2] ?? 0) * k] : [0, 0, 0];
     this.duration = typeof reply.duration === 'number' ? reply.duration : 0;
     let segments = 0;
     for (const j of joints) if (typeof j.parent === 'number' && joints[j.parent]) segments++;
@@ -82,15 +100,14 @@ export class GhostOverlay {
       attr = new THREE.BufferAttribute(new Float32Array(segments * 6), 3);
       this.line.geometry = new THREE.BufferGeometry().setAttribute('position', attr);
     }
-    const k = this.ctl.ghostScale;
     let o = 0;
     for (const j of joints) {
       const parent = typeof j.parent === 'number' ? joints[j.parent] : undefined;
       const a = parent?.position;
       const b = j.position;
       if (!parent || !a || !b) continue;
-      attr.setXYZ(o++, (a[0] ?? 0) * k, (a[1] ?? 0) * k, (a[2] ?? 0) * k);
-      attr.setXYZ(o++, (b[0] ?? 0) * k, (b[1] ?? 0) * k, (b[2] ?? 0) * k);
+      attr.setXYZ(o++, (a[0] ?? 0) * k + (shift[0] ?? 0), (a[1] ?? 0) * k + (shift[1] ?? 0), (a[2] ?? 0) * k + (shift[2] ?? 0));
+      attr.setXYZ(o++, (b[0] ?? 0) * k + (shift[0] ?? 0), (b[1] ?? 0) * k + (shift[1] ?? 0), (b[2] ?? 0) * k + (shift[2] ?? 0));
     }
     attr.needsUpdate = true;
     this.line.visible = this.ctl.ghostOn;

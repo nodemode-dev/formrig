@@ -1,14 +1,15 @@
 import type { ShellDeps } from '../../shell/deps';
 import { nativeDialogs } from '../../shell/file-dialog';
-import { promptName } from '../../ui/dialogs';
 import { t } from '../../ui/i18n';
 import type { ClipStrip } from '../pose/clipstrip';
 import { load as loadLibrary, type LibraryClip } from '../pose/library';
 import type { DocSummary } from '../types';
+import { pickFiles, storeFile } from './store';
 import { DEFAULTS, readBatch, readChains, readClips, readOptions, readOutcome, type ChainRow, type ClipRow, type RetargetOptions, type SourceKind } from './types';
 
 const STORE = 'formrig.retarget.options';
 const FILTERS = [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc', 'glb', 'gltf'] }];
+const ACCEPT = '.fbx,.bvh,.amc,.asf,.glb,.gltf';
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const baseName = (p: string): string => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
@@ -153,14 +154,21 @@ export class RetargetController {
     try {
       const paths = await this.askPaths(false);
       const first = paths[0];
-      if (first) { this.filePath = first; this.emit(); }
+      if (first) { this.filePath = first; this.status = ''; this.emit(); }
     } catch (err) { this.fail(message(err)); }
   }
 
   private async askPaths(multiple: boolean): Promise<string[]> {
     if (nativeDialogs()) return pickPaths(multiple);
-    const text = await promptName(multiple ? t('Paths of the animation files, separated by semicolons') : t('Path of the animation file'), '', t('Use'));
-    return (text ?? '').split(/[;\n]/).map((p) => p.trim()).filter(Boolean);
+    const files = await pickFiles(true, ACCEPT);
+    if (files.length === 0) return [];
+    this.status = t('Importing clip');
+    this.failed = false;
+    this.emit();
+    const kept: string[] = [];
+    for (const file of files) kept.push((await storeFile(file)).path);
+    const motion = kept.filter((p) => !/\.asf$/i.test(p));
+    return multiple ? motion : motion.slice(0, 1);
   }
 
   fileLabel(): string { return this.filePath ? baseName(this.filePath) : t('No file selected'); }

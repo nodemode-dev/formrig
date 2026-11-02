@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core import config, quiet_log
 from app.core.isolation import CrossOriginIsolation
 from app.core.local_guard import LocalGuard
-from app.routers import addons, agent, audio, cloud, engine, events, export, face, gof, library, models, system
+from app.routers import addons, agent, audio, cloud, engine, events, export, face, files, gof, library, models, system
 from app.services import events as bus
 
 mimetypes.add_type("text/javascript", ".js")
@@ -38,6 +38,7 @@ app.include_router(models.router, prefix="/api/models")
 app.include_router(cloud.router, prefix="/api/cloud")
 app.include_router(export.router, prefix="/api/export")
 app.include_router(face.router, prefix="/api/face")
+app.include_router(files.router, prefix="/api/files")
 app.include_router(audio.router, prefix="/api/audio")
 app.include_router(audio.lipsync_router, prefix="/api/lipsync")
 app.include_router(gof.router, prefix="/api/gof")

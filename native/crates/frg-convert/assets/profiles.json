@@ -6,7 +6,7 @@
       "id": "mixamo",
       "label": "Mixamo",
       "status": "verified",
-      "sources": ["Joint lists read from five real Mixamo FBX exports (X Bot, Y Bot, Lola, Peasant Man, Zlorp), /home/claude/sidecar/data/mixamo_joints_harvested.json", "Namespace is mixamorig: (mixamorig1: and similar occur and are accepted)"],
+      "sources": ["Joint lists read from five real Mixamo FBX exports (X Bot, Y Bot, Lola, Peasant Man, Zlorp), planning sidecar data/mixamo_joints_harvested.json", "Namespace is mixamorig: (mixamorig1: and similar occur and are accepted)"],
       "prefix": "mixamorig",
       "prefix_out": "mixamorig:",
       "central": {"hips": "Hips", "head": "Head", "jaw": "Jaw"},
