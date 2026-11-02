@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.6.0 · 2026-11-02
+
+- Existing rigs: FormRig recognises a skeleton made elsewhere (Mixamo, Unreal Engine 5, Unity, VRM and VRoid, HumanIK, Character Creator and AccuRIG, Rigify, Auto-Rig Pro, CMU, MPFB2) and shows a Rig found card in the Check tab. Keep names stores a map so controls, retargeting and the face rig work on it as is; Rename to switches the joints to another convention. Skin weights stay byte for byte the same either way. A joint map in the Skeleton tab lets you fix any joint.
+- Retarget: a new Retarget panel on the clip strip moves any clip (library, imported or a file, singly or in a batch) onto your character: chains are matched automatically, the hips scale with leg length, and planted feet stay put with leg IK, even on rigs with legs half or one and a half times as long as the source. Root motion can be kept, removed or extracted, and a line skeleton of the source can be drawn for comparison.
+- Export: FormRig writes FBX 7.4 (its own writer), VRM 0.x beside 1.0, BVH, and USD through an optional OpenUSD add-on. The Export pane gains profiles for Unity, Unreal, Godot, Mixamo, VRChat, VRM, Blender, Maya and USD that set names, axes, units and influence limits on a copy, and a check that lists problems with fixes before anything is written.
+- One add-on licence dialog is shared by MediaPipe, Rhubarb and OpenUSD.
+- Every new interface string is translated in all 29 languages.
+
 ## 0.5.0 · 2026-11-02
 
 - Face: the new Face tab finds the face parts (skin, eyeballs, teeth, tongue, hair), places 41 face landmarks geometrically or with the optional MediaPipe add-on (downloaded only when you accept its licence), lets you drag them in the viewport, and builds a face rig in three tiers (jaw and eyes; plus lids, tongue and teeth; plus lip, brow, cheek and nostril joints) with a look-at target.

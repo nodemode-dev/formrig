@@ -3,14 +3,14 @@
 <p align="center"><b>Character rigging for the form family: skeleton, skin, controls, face and retargeting from any mesh, on your own computer.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.5.0-f97316" alt="version v0.5.0" />
+  <img src="https://img.shields.io/badge/version-v0.6.0-f97316" alt="version v0.6.0" />
   <img src="https://img.shields.io/badge/status-early%20development-555555" alt="status early development" />
   <img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="license Apache 2.0" />
 </p>
 
 ## Status
 
-Early development, v0.5.0. FormRig opens a character (GLB, glTF, FBX, OBJ, STL, PLY, VRM), checks the mesh and fixes scale, facing, origin and seams in one click, places rig markers for you (or lets you drag them, mirrored), and builds a skeleton for humanoids, quadrupeds, birds, multi-legged creatures, tentacles, machines and props that you can edit joint by joint. It binds the skin automatically, part by part, scores the result with a quality report, lets you paint and repair weights, adds twist and volume helper joints, corrective shapes and drivers, and builds an IK and FK control rig you can pose and key. It rigs faces: it finds the eyes and face landmarks (geometrically or with the optional MediaPipe add-on), adds jaw, eye, lid, tongue and lip joints, and generates the 52 ARKit shapes, the VRM expression presets and visemes, which you can preview, edit and sculpt. Spring chains make hair, tails and cloth follow the body, and lip sync turns a WAV into a viseme track. It plays animation clips (FBX, BVH, CMU ASF/AMC, a generated range of motion and a bundled library), saves `.frig` projects and exports GLB, glTF or VRM 1.0 with skin, shapes, springs and animations. Rig conversion, retargeting and more export targets arrive next, three phases per release.
+Early development, v0.6.0. FormRig opens a character (GLB, glTF, FBX, OBJ, STL, PLY, VRM), checks the mesh and fixes scale, facing, origin and seams in one click, places rig markers for you (or lets you drag them, mirrored), and builds a skeleton for humanoids, quadrupeds, birds, multi-legged creatures, tentacles, machines and props that you can edit joint by joint. It binds the skin automatically, part by part, scores the result with a quality report, lets you paint and repair weights, adds twist and volume helper joints, corrective shapes and drivers, and builds an IK and FK control rig you can pose and key. It rigs faces: it finds the eyes and face landmarks (geometrically or with the optional MediaPipe add-on), adds jaw, eye, lid, tongue and lip joints, and generates the 52 ARKit shapes, the VRM expression presets and visemes, which you can preview, edit and sculpt. Spring chains make hair, tails and cloth follow the body, and lip sync turns a WAV into a viseme track. It adopts rigs made elsewhere (Mixamo, Unreal, Unity, VRM, Character Creator, Rigify, Auto-Rig Pro and more), keeping or renaming their joints without re-skinning, and retargets animation (FBX, BVH, CMU ASF/AMC, a generated range of motion and a bundled library) onto any humanoid with planted feet. It saves `.frig` projects and exports GLB, glTF, FBX, VRM 1.0 and 0.x, USD and BVH, with ready profiles for Unity, Unreal, Godot, Mixamo, VRChat, Blender and Maya and a validator that checks each one. AI rigging models arrive next, three phases per release.
 
 ## Quick start
 
@@ -40,7 +40,7 @@ Both servers answer this computer only.
 - **Every target.** Exports for Unity, Unreal, Godot, VRM and VRChat, Blender and Maya, with retargeting of existing motion.
 - **Family member.** Released by formcompiler, installed and updated by formportal, and sends rigged assets to the other form apps.
 
-**Stack:** Tauri 2 shell · vanilla TypeScript and Vite · three.js viewport · Python and FastAPI service · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** 110 engine commands, 28 themes, 30 interface languages (English plus 29 tables)
+**Stack:** Tauri 2 shell · vanilla TypeScript and Vite · three.js viewport · Python and FastAPI service · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** 123 engine commands, 28 themes, 30 interface languages (English plus 29 tables)
 
 ## Licence
 
