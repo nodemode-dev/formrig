@@ -149,6 +149,7 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
     let has_skin = doc.skeleton.as_ref().is_some_and(|s| !s.joints.is_empty());
     let mut nodes: Vec<Value> = Vec::new();
     let mut placed = vec![false; doc.meshes.len()];
+    let mut mesh_node: Vec<Option<usize>> = vec![None; doc.meshes.len()];
     for node in &doc.nodes {
         let mut n = Map::new();
         n.insert("name".into(), json!(node.name));
@@ -165,7 +166,10 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
             n.insert("scale".into(), json!(node.scale));
         }
         if !node.meshes.is_empty() {
-            node.meshes.iter().for_each(|m| placed[*m] = true);
+            node.meshes.iter().for_each(|m| {
+                placed[*m] = true;
+                mesh_node[*m].get_or_insert(nodes.len());
+            });
             n.insert("mesh".into(), json!(group_of(&node.meshes, &mut gltf_meshes)));
             if has_skin && node.meshes.iter().any(|m| doc.meshes[*m].skinned()) {
                 n.insert("skin".into(), json!(0));
@@ -184,6 +188,7 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
         }
         nodes.push(n);
         roots.push(nodes.len() - 1);
+        mesh_node[mi] = Some(nodes.len() - 1);
     }
 
     let mut root = Map::new();
@@ -222,7 +227,7 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
         }
         root.insert("skins".into(), json!([skin]));
     }
-    let clips = animations(doc, &mut b);
+    let clips = animations(doc, &mut b, &mesh_node, &prim_weights);
     if !clips.is_empty() {
         root.insert("animations".into(), Value::Array(clips));
     }
@@ -241,14 +246,33 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
     Ok((Value::Object(root), b.bin))
 }
 
-fn animations(doc: &Document, b: &mut Builder) -> Vec<Value> {
-    let Some(skeleton) = doc.skeleton.as_ref() else { return Vec::new() };
+fn animations(doc: &Document, b: &mut Builder, mesh_node: &[Option<usize>], targets: &[Vec<f32>]) -> Vec<Value> {
     let mut out = Vec::new();
     for clip in &doc.clips {
         let mut samplers: Vec<Value> = Vec::new();
         let mut channels: Vec<Value> = Vec::new();
+        let mut weighted: Vec<usize> = Vec::new();
+        for track in &clip.morphs {
+            let (Some(Some(node)), Some(base)) = (mesh_node.get(track.mesh), targets.get(track.mesh)) else { continue };
+            let count = base.len();
+            let n = track.times.len().min(track.weights.len());
+            if count == 0 || n == 0 || weighted.contains(node) {
+                continue;
+            }
+            let keep: Vec<usize> = (0..n).filter(|i| (*i == 0 || track.times[*i] > track.times[*i - 1]) && track.weights[*i].len() == count).collect();
+            if keep.is_empty() {
+                continue;
+            }
+            weighted.push(*node);
+            let times: Vec<f32> = keep.iter().map(|i| track.times[*i]).collect();
+            let input = b.floats(&times, None, times.len(), "SCALAR", Some((vec![times[0]], vec![times[times.len() - 1]])));
+            let values: Vec<f32> = keep.iter().flat_map(|i| track.weights[*i].iter().copied()).collect();
+            let output = b.floats(&values, None, values.len(), "SCALAR", None);
+            samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
+            channels.push(json!({"sampler": samplers.len() - 1, "target": {"node": node, "path": "weights"}}));
+        }
         for track in &clip.tracks {
-            let Some(joint) = skeleton.joints.iter().find(|j| j.name == track.joint) else { continue };
+            let Some(joint) = doc.skeleton.as_ref().and_then(|s| s.joints.iter().find(|j| j.name == track.joint)) else { continue };
             let n = track.times.len().min(track.rotations.len());
             let keep: Vec<usize> = (0..n).filter(|i| *i == 0 || track.times[*i] > track.times[*i - 1]).collect();
             if keep.is_empty() {

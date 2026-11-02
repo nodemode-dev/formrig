@@ -179,6 +179,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                     }
                     out.normalize_weights();
                 }
+                let target_names: Vec<String> = mesh.extras().as_ref().and_then(|raw| serde_json::from_str::<serde_json::Value>(raw.get()).ok()).and_then(|v| v.get("targetNames").cloned()).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
                 for (ti, (dp, dn, _)) in reader.read_morph_targets().enumerate() {
                     let positions: Vec<[f32; 3]> = dp.map(|it| it.collect()).unwrap_or_else(|| vec![[0.0; 3]; n]);
                     let normals: Vec<[f32; 3]> = dn.map(|it| it.collect()).unwrap_or_default();
@@ -186,7 +187,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                         doc.warnings.push(format!("mesh {} has a malformed morph target {ti} and it was dropped", out.name));
                         continue;
                     }
-                    out.morphs.push(Morph { name: format!("target_{ti}"), positions, normals });
+                    out.morphs.push(Morph { name: target_names.get(ti).cloned().unwrap_or_else(|| format!("target_{ti}")), positions, normals });
                 }
                 let weights = mesh.weights().map(<[f32]>::to_vec).unwrap_or_default();
                 out.morph_weights = (0..out.morphs.len()).map(|i| weights.get(i).copied().unwrap_or(0.0)).collect();
@@ -199,11 +200,26 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         doc.nodes[node.index()].skinned = made.iter().any(|m| doc.meshes[*m].skinned());
         doc.nodes[node.index()].meshes = made;
     }
-    if doc.skeleton.is_some() {
+    {
         for (ai, anim) in src.animations().enumerate() {
             let mut found: std::collections::BTreeMap<usize, Keys> = std::collections::BTreeMap::new();
+            let mut weighted: Vec<(usize, Vec<f32>, Vec<f32>)> = Vec::new();
             for channel in anim.channels() {
                 let node = channel.target().node().index();
+                if channel.target().property() == gltf::animation::Property::MorphTargetWeights {
+                    let cubic = channel.sampler().interpolation() == gltf::animation::Interpolation::CubicSpline;
+                    let reader = channel.reader(data);
+                    if let (Some(times), Some(gltf::animation::util::ReadOutputs::MorphTargetWeights(w))) = (reader.read_inputs().map(|it| it.collect::<Vec<f32>>()), reader.read_outputs()) {
+                        let all: Vec<f32> = w.into_f32().collect();
+                        let per = if cubic { 3 } else { 1 };
+                        if !times.is_empty() && all.len().is_multiple_of(times.len() * per) {
+                            let count = all.len() / (times.len() * per);
+                            let values: Vec<f32> = if cubic { (0..times.len()).flat_map(|k| all[(k * 3 + 1) * count..(k * 3 + 2) * count].to_vec()).collect() } else { all };
+                            weighted.push((node, times, values));
+                        }
+                    }
+                    continue;
+                }
                 if !joint_of.contains_key(&node) {
                     continue;
                 }
@@ -245,9 +261,24 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                 clip.duration = clip.duration.max(times[times.len() - 1]);
                 clip.tracks.push(Track { joint: doc.nodes[node].name.clone(), times, rotations, translations });
             }
-            if !clip.tracks.is_empty() {
+            for (node, times, values) in weighted {
+                let count = values.len() / times.len();
+                for mi in doc.nodes[node].meshes.clone() {
+                    if count == 0 || doc.meshes[mi].morphs.len() != count {
+                        continue;
+                    }
+                    clip.duration = clip.duration.max(times[times.len() - 1]);
+                    clip.morphs.push(frg_core::MorphTrack { mesh: mi, times: times.clone(), weights: values.chunks(count).map(<[f32]>::to_vec).collect() });
+                }
+            }
+            if !clip.tracks.is_empty() || !clip.morphs.is_empty() {
                 doc.clips.push(clip);
             }
+        }
+    }
+    if let Some(raw) = src.as_json().extras.as_ref() {
+        if let Some(map) = serde_json::from_str::<serde_json::Value>(raw.get()).ok().and_then(|v| v.get("formrig").and_then(|f| f.as_object().cloned())) {
+            doc.ext.extend(map);
         }
     }
     if doc.meshes.is_empty() && doc.nodes.is_empty() {

@@ -173,6 +173,6 @@ pub fn retarget(doc: &Document, motion: &Motion) -> Result<Retargeted, String> {
         }
     }
     let duration = (motion.frames.saturating_sub(1)) as f32 / fps;
-    let clip = Clip { name: motion.name.clone(), source: motion.source.clone(), fps, duration, tracks };
+    let clip = Clip { name: motion.name.clone(), source: motion.source.clone(), fps, duration, tracks, ..Clip::default() };
     Ok(Retargeted { mapped: clip.tracks.len(), clip, unmapped })
 }

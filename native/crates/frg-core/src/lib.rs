@@ -3,7 +3,7 @@ mod doc;
 mod mesh;
 mod rig;
 
-pub use anim::{Clip, Track};
+pub use anim::{Clip, MorphTrack, Track};
 pub use doc::{Bounds, Document, Joint, Material, Node, Skeleton};
 pub use mesh::{Mesh, Morph, SkinSet};
 pub use rig::{Marker, Rig, Side, Source, Stage, Template, TemplateKind};

@@ -145,5 +145,5 @@ pub fn range_of_motion(doc: &Document) -> Result<Clip, String> {
             track.rotations.push(q.to_array());
         }
     }
-    Ok(Clip { name: NAME.to_string(), source: "generated".to_string(), fps: 30.0, duration: (keys - 1) as f32 * MOVE_SECONDS * 0.5, tracks })
+    Ok(Clip { name: NAME.to_string(), source: "generated".to_string(), fps: 30.0, duration: (keys - 1) as f32 * MOVE_SECONDS * 0.5, tracks, ..Clip::default() })
 }

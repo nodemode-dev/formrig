@@ -133,7 +133,9 @@ dependencies = [
 name = "frg-control"
 version = "0.3.0"
 dependencies = [
+ "frg-anim",
  "frg-core",
+ "frg-rig",
  "glam",
  "serde",
  "serde_json",
@@ -151,6 +153,7 @@ dependencies = [
 name = "frg-drive"
 version = "0.3.0"
 dependencies = [
+ "frg-anim",
  "frg-core",
  "glam",
  "serde",
@@ -197,6 +200,7 @@ name = "frg-quality"
 version = "0.3.0"
 dependencies = [
  "frg-core",
+ "frg-drive",
  "glam",
  "serde_json",
 ]
