@@ -2,6 +2,15 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.8.0 · 2026-11-02
+
+- Agents: `./formrig mcp` serves all 129 engine commands over MCP (protocol 2025-11-25, older versions negotiated) with read-only and destructive hints, plain errors, progress every two seconds on long commands such as face fitting and skin binding, and resources for the command catalogue, the open document, the clip library and a rigging guide. Ready configurations for Claude Code, Codex and Cursor ship in the repository, with a `formrig-rigging` skill that rigs a character end to end. The engine no longer holds Python's lock while a command runs, so the server stays responsive during long work.
+- AI models: UniRig, SkinTokens, MagicArticulate and Puppeteer are now bring-your-own recipes. FormRig ships no adapter code for them; `backend/adapters/byo/loader.py` installs one into your data folder after you accept its licence and its conflicts, and the panel asks again before the weights download. Cloud keys are kept in the system password store (macOS Keychain, Windows Credential Manager, Secret Service on Linux) through keyring.
+- Retarget: Import clip now plants the feet too (the library walk onto Lola went from 42.6 mm of foot slide to none) and falls back to a plain joint transfer for skeletons it cannot chain. In the browser, File and Batch sources and the lip sync audio button upload the chosen file instead of asking for a typed path. The source ghost is drawn with its hips on the character's hips.
+- Export: profiles that expect a T pose (Unity, Godot, Mixamo, VRChat, VRM) bake one into the exported copy, keeping weights and shapes and leaving the open character as it was; a T pose option turns it off. VRM messages and every check hint now speak in plain words instead of command names.
+- Release: `build_app` installs the Tauri command line tool when it is missing, the shell and its web API are on the same Tauri 2.12 release, and CI checks the translations. Drafts for the formcompiler registry, the formportal catalogue and formsculpt's GoF target are in the planning sidecar.
+- Documentation: 21 new wiki pages cover every tab, the AI models, Local only, GoF and MCP; LICENSES.md lists every shipped dependency with its licence, and BRANCHING.md sets the branch and release rules.
+
 ## 0.7.0 · 2026-11-02
 
 - AI rigging: a new AI rigging section in the Skeleton tab lists rigging models with their status. Local models (UniRig, SkinTokens, MagicArticulate, Puppeteer, Make-It-Animatable, or your own) download only when you accept their licence, into their own folder and environment; FormRig never ships their code or weights. Models built on the Michelangelo shape encoder carry a licence conflict (GPL-3.0 code, LGPL-3.0 weights) that you must acknowledge separately, and the full review is in backend/adapters/LICENCES.md. A model that cannot run on this computer says why (for example no NVIDIA GPU) and offers a cloud model or FormRig's own bind instead. Runs show progress and can be cancelled.
