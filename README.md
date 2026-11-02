@@ -3,14 +3,14 @@
 <p align="center"><b>Character rigging for the form family: skeleton, skin, controls, face and retargeting from any mesh, on your own computer.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.1.0-f97316" alt="version v0.1.0" />
+  <img src="https://img.shields.io/badge/version-v0.2.0-f97316" alt="version v0.2.0" />
   <img src="https://img.shields.io/badge/status-early%20development-555555" alt="status early development" />
   <img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="license Apache 2.0" />
 </p>
 
 ## Status
 
-Early development, v0.1.0. FormRig opens a character (GLB, glTF, FBX, OBJ, STL, PLY, VRM), shows it in a 3D viewport with its skeleton, lets you inspect every joint, and saves `.frig` projects and GLB or glTF exports. Rigging itself (markers, skeleton generation, skinning, controls) arrives from v0.2.0 on, three phases per release.
+Early development, v0.2.0. FormRig opens a character (GLB, glTF, FBX, OBJ, STL, PLY, VRM), checks the mesh and fixes scale, facing, origin and seams in one click, places rig markers for you (or lets you drag them, mirrored), and builds a humanoid skeleton you can edit joint by joint. It saves `.frig` projects and exports GLB or glTF with the skeleton as a real skin. Proper skin weights, weight painting, controls and the face rig arrive next, three phases per release.
 
 ## Quick start
 
@@ -40,7 +40,7 @@ Both servers answer this computer only.
 - **Every target.** Exports for Unity, Unreal, Godot, VRM and VRChat, Blender and Maya, with retargeting of existing motion.
 - **Family member.** Released by formcompiler, installed and updated by formportal, and sends rigged assets to the other form apps.
 
-**Stack:** Tauri 2 shell · vanilla TypeScript and Vite · three.js viewport · Python and FastAPI service · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** 9 engine commands, 28 themes, 30 interface languages (English plus 29 tables)
+**Stack:** Tauri 2 shell · vanilla TypeScript and Vite · three.js viewport · Python and FastAPI service · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** 24 engine commands, 28 themes, 30 interface languages (English plus 29 tables)
 
 ## Licence
 

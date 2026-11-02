@@ -2,6 +2,15 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.2.0 · 2026-11-02
+
+- Check: a new first tab lists what is wrong with a mesh (scale and units, facing, up axis, off-centre origin, unwelded seams, open or non-manifold edges, zero-area triangles), how it is posed (T, A or other) and its separate parts (body, eyes, teeth, hair, props), each problem with a one-click fix that keeps any existing skin valid.
+- Markers: pick a template (Humanoid with finger detail, spine, neck and tail counts, and an optional face; Quadruped and Bird as a first pass) and press Guess markers. On a T-posed humanoid the guesses land within about a centimetre of a hand-made rig; drag any marker to correct it and its mirror follows.
+- Skeleton: Build skeleton turns the markers into a named humanoid skeleton (hips to fingers, VRM bone names) that you can move, add to, rename, remove, reparent, mirror and roll, joint by joint. It is bound rigidly for now so it exports as a working rig; real skin weights come in 0.3.0.
+- FBX characters with skeletons (such as Mixamo exports) now show their joints in the right places.
+- Exported GLB and glTF skins always pass the Khronos validator: weights sum to exactly one.
+- Every interface string is translated in all 29 languages.
+
 ## 0.1.0 · 2026-11-01
 
 - FormRig opens. A rounded splash with the FormRig mark shows while the engine starts, then the window appears whole, with no white frame.
