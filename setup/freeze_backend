@@ -36,12 +36,14 @@ src="$(frg_native_path "$FRG_ROOT")"
 extra=()
 [ -z "${FRG_PYI_ARCH:-}" ] || extra+=(--target-arch "$FRG_PYI_ARCH")
 mode=--onefile
-if [ "$(frg_os)" = macos ]; then
+if [ "$(frg_os)" = macos ] || [ "${FRG_ENGINE_FOLDER:-}" = 1 ]; then
   mode=--onedir
+fi
+if [ "$(frg_os)" = macos ]; then
   [ -z "${APPLE_SIGNING_IDENTITY:-}" ] || extra+=(--codesign-identity "$APPLE_SIGNING_IDENTITY" --osx-entitlements-file "$FRG_ROOT/src-tauri/entitlements.plist")
 fi
 rm -rf build/pyinstaller dist-engine
-pyinstaller --noconfirm --clean "$mode" --name formrig-engine \
+pyinstaller --noconfirm --clean "$mode" --console --name formrig-engine \
   --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
   --add-data "$src/frontend/dist${sep}frontend_dist" \
   --add-data "$src/assets/clips${sep}clips" \

@@ -23,18 +23,139 @@ pub enum FbxUnit {
     Centimetre,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FbxTextures {
+    None,
+    Copy,
+    Embed,
+}
+
+impl FbxTextures {
+    pub fn parse(text: &str) -> Option<FbxTextures> {
+        match text {
+            "none" => Some(FbxTextures::None),
+            "copy" => Some(FbxTextures::Copy),
+            "embed" => Some(FbxTextures::Embed),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct FbxOptions {
     pub axis: FbxAxis,
     pub unit: FbxUnit,
     pub forward: Option<String>,
     pub embed_anim: bool,
+    pub textures: FbxTextures,
+    pub target: Option<String>,
 }
 
 impl Default for FbxOptions {
     fn default() -> Self {
-        FbxOptions { axis: FbxAxis::YUp, unit: FbxUnit::Metre, forward: None, embed_anim: true }
+        FbxOptions { axis: FbxAxis::YUp, unit: FbxUnit::Metre, forward: None, embed_anim: true, textures: FbxTextures::Copy, target: None }
     }
+}
+
+fn ext_of(mime: &str) -> &'static str {
+    match mime {
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        "image/bmp" => "bmp",
+        _ => "bin",
+    }
+}
+
+fn texture_stem(opts: &FbxOptions) -> String {
+    opts.target.as_deref().and_then(|t| std::path::Path::new(t).file_stem()).and_then(|s| s.to_str()).filter(|s| !s.is_empty()).unwrap_or("scene").to_string()
+}
+
+fn texture_names(doc: &Document, opts: &FbxOptions) -> Vec<String> {
+    let folder = format!("{}.textures", texture_stem(opts));
+    let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
+    doc.images
+        .iter()
+        .enumerate()
+        .map(|(i, img)| {
+            let base: String = std::path::Path::new(&img.name).file_stem().and_then(|s| s.to_str()).unwrap_or("").chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+            let base = if base.is_empty() { format!("texture_{i}") } else { base };
+            let mut name = format!("{base}.{}", ext_of(&img.mime));
+            let mut n = 1;
+            while !taken.insert(name.to_ascii_lowercase()) {
+                n += 1;
+                name = format!("{base}_{n}.{}", ext_of(&img.mime));
+            }
+            format!("{folder}/{name}")
+        })
+        .collect()
+}
+
+fn used_images(doc: &Document) -> Vec<bool> {
+    let mut used = vec![false; doc.images.len()];
+    for mesh in &doc.meshes {
+        let Some(material) = mesh.material.and_then(|m| doc.materials.get(m)) else { continue };
+        for t in [material.base_tex, material.normal_tex, material.emissive_tex].into_iter().flatten() {
+            if t < used.len() {
+                used[t] = true;
+            }
+        }
+    }
+    used
+}
+
+pub fn write_fbx_textures(doc: &Document, opts: &FbxOptions) -> Result<Vec<String>, String> {
+    if opts.textures != FbxTextures::Copy {
+        return Ok(Vec::new());
+    }
+    let target = opts.target.as_deref().ok_or("texture copies need the path of the FBX file")?;
+    let parent = std::path::Path::new(target).parent().unwrap_or_else(|| std::path::Path::new("."));
+    let names = texture_names(doc, opts);
+    let used = used_images(doc);
+    let mut written = Vec::new();
+    for (i, img) in doc.images.iter().enumerate().filter(|(i, _)| used[*i]) {
+        let full = parent.join(&names[i]);
+        if let Some(dir) = full.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+        }
+        std::fs::write(&full, img.bytes.as_slice()).map_err(|e| format!("could not write {}: {e}", full.display()))?;
+        written.push(names[i].clone());
+    }
+    Ok(written)
+}
+
+fn video_node(id: i64, name: &str, rel: &str, abs: &str, content: Option<&[u8]>) -> N {
+    let mut n = N::new("Video")
+        .l(id)
+        .s(&nm(name, "Video"))
+        .s("Clip")
+        .k(leaf("Type", V::S("Clip".into())))
+        .k(props70(vec![p70("Path", "KString", "XRefUrl", "", vec![V::S(abs.to_string())])]))
+        .k(leaf("UseMipMap", V::I32(0)))
+        .k(leaf("Filename", V::S(abs.to_string())))
+        .k(leaf("RelativeFilename", V::S(rel.to_string())));
+    if let Some(bytes) = content {
+        n = n.k(leaf("Content", V::Raw(bytes.to_vec())));
+    }
+    n
+}
+
+fn texture_node(id: i64, name: &str, rel: &str, abs: &str) -> N {
+    N::new("Texture")
+        .l(id)
+        .s(&nm(name, "Texture"))
+        .s("")
+        .k(leaf("Type", V::S("TextureVideoClip".into())))
+        .k(leaf("Version", V::I32(202)))
+        .k(leaf("TextureName", V::S(nm(name, "Texture"))))
+        .k(props70(vec![p70("UseMaterial", "bool", "", "", vec![V::I32(1)]), p70("UseMipMap", "bool", "", "", vec![V::I32(0)]), pe("WrapModeU", 0), pe("WrapModeV", 0)]))
+        .k(leaf("Media", V::S(nm(name, "Video"))))
+        .k(leaf("FileName", V::S(abs.to_string())))
+        .k(leaf("RelativeFilename", V::S(rel.to_string())))
+        .k(N::new("ModelUVTranslation").p(V::F64(0.0)).p(V::F64(0.0)))
+        .k(N::new("ModelUVScaling").p(V::F64(1.0)).p(V::F64(1.0)))
+        .k(leaf("Texture_Alpha_Source", V::S("None".into())))
+        .k(N::new("Cropping").i(0).i(0).i(0).i(0))
 }
 
 enum V {
@@ -481,6 +602,11 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
         mesh_order.push((m, id));
     }
 
+    let texture_mode = opts.textures;
+    let texture_paths = texture_names(doc, opts);
+    let mut video_of: HashMap<usize, i64> = HashMap::new();
+    let mut texture_total = 0usize;
+    let mut dropped: Vec<String> = Vec::new();
     let mat_id: Vec<i64> = doc.materials.iter().map(|_| sc.id()).collect();
     let mut used_material = vec![false; doc.materials.len()];
     for &(m, _) in &mesh_order {
@@ -493,7 +619,14 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
             continue;
         }
         let c = material.base_color;
-        let mut list = vec![pv3("DiffuseColor", "Color", "A", [c[0] as f64, c[1] as f64, c[2] as f64])];
+        let slot_image = |t: Option<usize>| t.filter(|i| texture_mode != FbxTextures::None && *i < doc.images.len());
+        let slots = [("DiffuseColor", "Diffuse", slot_image(material.base_tex)), ("NormalMap", "Normal", slot_image(material.normal_tex)), ("EmissiveColor", "Emissive", slot_image(material.emissive_tex))];
+        let tint = if slots[0].2.is_some() { [1.0; 3] } else { [c[0] as f64, c[1] as f64, c[2] as f64] };
+        let mut list = vec![pv3("DiffuseColor", "Color", "A", tint)];
+        if material.emissive != [0.0; 3] || slots[2].2.is_some() {
+            let e = if material.emissive == [0.0; 3] { [1.0; 3] } else { material.emissive.map(f64::from) };
+            list.push(pv3("EmissiveColor", "Color", "A", e));
+        }
         if c[3] < 1.0 {
             list.push(pd("Opacity", c[3] as f64));
         }
@@ -509,6 +642,34 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
                 .k(leaf("MultiLayer", V::I32(0)))
                 .k(props70(list)),
         );
+        for (prop, label, image) in slots {
+            let Some(ii) = image else { continue };
+            let rel = &texture_paths[ii];
+            let abs = match opts.target.as_deref().and_then(|t| std::path::Path::new(t).parent()) {
+                Some(dir) if dir.is_absolute() => dir.join(rel).to_string_lossy().replace('\\', "/"),
+                _ => rel.clone(),
+            };
+            let video = match video_of.get(&ii) {
+                Some(v) => *v,
+                None => {
+                    let v = sc.id();
+                    let embedded = (texture_mode == FbxTextures::Embed).then(|| doc.images[ii].bytes.as_slice());
+                    sc.add("Video", video_node(v, &format!("{name}_{label}"), rel, &abs, embedded));
+                    video_of.insert(ii, v);
+                    v
+                }
+            };
+            let tid = sc.id();
+            sc.add("Texture", texture_node(tid, &format!("{name}_{label}"), rel, &abs));
+            sc.oo(video, tid);
+            sc.op(tid, mat_id[mi], prop);
+            texture_total += 1;
+        }
+        for (slot, tex) in [("occlusion", material.occlusion_tex), ("metallic_roughness", material.metal_rough_tex)] {
+            if tex.is_some() {
+                dropped.push(format!("{name}: {slot}"));
+            }
+        }
     }
 
     let mut channel_ids: Vec<Vec<i64>> = vec![Vec::new(); doc.meshes.len()];
@@ -893,7 +1054,7 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
             .k(leaf("RootNode", V::I64(0))),
     );
 
-    let order = ["Geometry", "Model", "NodeAttribute", "Material", "Deformer", "Pose", "AnimationStack", "AnimationLayer", "AnimationCurveNode", "AnimationCurve"];
+    let order = ["Geometry", "Model", "NodeAttribute", "Material", "Texture", "Video", "Deformer", "Pose", "AnimationStack", "AnimationLayer", "AnimationCurveNode", "AnimationCurve"];
     let mut defs = N::new("Definitions").k(leaf("Version", V::I32(100)));
     let present: Vec<&str> = order.iter().copied().filter(|k| sc.counts.get(*k).copied().unwrap_or(0) > 0).collect();
     defs = defs.k(leaf("Count", V::I32(present.len() as i32 + 1))).k(N::new("ObjectType").s("GlobalSettings").k(leaf("Count", V::I32(1))));
@@ -980,6 +1141,16 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
         "blend_shapes": channel_ids.iter().map(|c| c.len()).sum::<usize>(),
         "clips": stack_names.len(),
         "curves": curve_total,
+        "textures": {
+            "mode": match texture_mode {
+                FbxTextures::None => "none",
+                FbxTextures::Copy => "copy",
+                FbxTextures::Embed => "embed",
+            },
+            "attached": texture_total,
+            "folder": if texture_mode == FbxTextures::Copy && texture_total > 0 { Value::String(format!("{}.textures", texture_stem(opts))) } else { Value::Null },
+            "dropped": dropped,
+        },
     });
     Ok((out, report))
 }

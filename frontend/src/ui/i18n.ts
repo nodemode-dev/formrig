@@ -1,4 +1,5 @@
 import { loadPrefs } from './prefs';
+import { REQUIRED, pluralCategory } from './plural';
 import { LANG_NAMES, LANG_PARENT, RTL_LANGS, isLang as isLangCode, type Lang } from './i18n/langs';
 
 export type { Lang } from './i18n/langs';
@@ -66,15 +67,25 @@ export function t(english: string): string {
   return tail && look(base) !== undefined ? `${found}${tail}` : found;
 }
 
+const missingForms = new Set<string>();
+
 export function tn(n: number, one: string, other: string): string {
   const lang = current;
-  let cat: Intl.LDMLPluralRule = n === 1 ? 'one' : 'other';
-  try { if (lang !== 'en') cat = new Intl.PluralRules(lang).select(n); } catch {  }
+  const cat = pluralCategory(lang, n);
   const hit = (key: string): string | undefined => { const f = t(key); return f === key ? undefined : f; };
-  const form = lang === 'en' ? (n === 1 ? one : other) : hit(`${other}#${cat}`) ?? hit(cat === 'one' ? one : other) ?? hit(other) ?? (n === 1 ? one : other);
+  let form: string;
+  if (lang === 'en') form = cat === 'one' ? one : other;
+  else {
+    const exact = hit(`${other}#${cat}`);
+    if (exact === undefined && import.meta.env.DEV && REQUIRED[lang]?.includes(cat) && cat !== 'one') {
+      const tag = `${lang}#${cat}#${other}`;
+      if (!missingForms.has(tag)) { missingForms.add(tag); console.warn(`missing ${cat} form for "${other}" in ${lang}`); }
+    }
+    form = exact ?? (cat === 'one' ? hit(one) ?? one : hit(other) ?? other);
+  }
   let shown = String(n);
-  try { shown = new Intl.NumberFormat(lang === 'en' ? 'en' : lang).format(n); } catch {  }
-  return form.replace('{n}', shown);
+  try { shown = new Intl.NumberFormat(lang).format(n); } catch {  }
+  return form.split('{n}').join(shown);
 }
 
 const known = (text: string): boolean => current !== 'en' && t(text) !== text;

@@ -3,14 +3,33 @@ use glam::{Mat4, Quat, Vec3};
 use crate::{Mat, Mesh};
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Image {
+    pub name: String,
+    pub mime: String,
+    pub bytes: std::sync::Arc<Vec<u8>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Material {
     pub name: String,
     pub base_color: [f32; 4],
+    pub emissive: [f32; 3],
+    pub base_tex: Option<usize>,
+    pub normal_tex: Option<usize>,
+    pub emissive_tex: Option<usize>,
+    pub occlusion_tex: Option<usize>,
+    pub metal_rough_tex: Option<usize>,
 }
 
 impl Default for Material {
     fn default() -> Self {
-        Material { name: String::new(), base_color: [0.8, 0.8, 0.8, 1.0] }
+        Material { name: String::new(), base_color: [0.8, 0.8, 0.8, 1.0], emissive: [0.0; 3], base_tex: None, normal_tex: None, emissive_tex: None, occlusion_tex: None, metal_rough_tex: None }
+    }
+}
+
+impl Material {
+    pub fn texture_slots(&self) -> [(&'static str, Option<usize>); 5] {
+        [("base_color", self.base_tex), ("normal", self.normal_tex), ("emissive", self.emissive_tex), ("occlusion", self.occlusion_tex), ("metallic_roughness", self.metal_rough_tex)]
     }
 }
 
@@ -73,6 +92,7 @@ pub struct Document {
     pub source_format: Option<String>,
     pub dirty: bool,
     pub materials: Vec<Material>,
+    pub images: Vec<Image>,
     pub meshes: Vec<Mesh>,
     pub nodes: Vec<Node>,
     pub skeleton: Option<Skeleton>,

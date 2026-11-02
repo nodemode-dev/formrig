@@ -35,6 +35,7 @@ fn export_schema() -> Value {
             "axis": {"type": "string", "enum": ["y_up", "z_up"], "description": "FBX only. Up axis of the file, y_up by default. unit (m or cm) also applies to FBX: coordinates are written in that unit with UnitScaleFactor set to match."},
             "forward": {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z"], "description": "FBX only. File axis the character faces, +z for y_up and -y for z_up by default; it must be perpendicular to the up axis."},
             "embed_anim": {"type": "boolean", "description": "FBX only. Write the clips as animation stacks, true by default."},
+            "textures": {"type": "string", "enum": ["copy", "embed", "none"], "description": "FBX only. copy (default) writes the base colour, normal and emissive images into a NAME.textures folder beside the file and references them by relative path; embed stores them inside the FBX; none leaves them out. Occlusion and metallic-roughness maps have no portable FBX slot and are listed in the report as dropped."},
             "morph_names": {"type": "string", "enum": ["names", "index"], "description": "FBX only. names (default) keeps the morph names. index writes 0, 1, 2 ... as the blend shape channel names: three.js FBXLoader names morph tracks by index and GLTFExporter looks that index up as a name, so only index names let FBXLoader then GLTFExporter convert animated morphs."}
         },
         "required": ["path", "format"],
@@ -118,9 +119,14 @@ fn export(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
             "cm" => frg_io::FbxUnit::Centimetre,
             other => return Err(CommandError::new("bad_args", format!("unit must be m or cm, not {other}"))),
         };
-        let opts = frg_io::FbxOptions { axis, unit, forward: a.get("forward").and_then(Value::as_str).map(str::to_string), embed_anim: a.get("embed_anim").and_then(Value::as_bool).unwrap_or(true) };
-        let (fbx, report) = frg_io::to_fbx_with(&s.doc, &opts, a.get("morph_names").and_then(Value::as_str) == Some("index")).map_err(fail)?;
+        let textures = match a.get("textures").and_then(Value::as_str) {
+            None => frg_io::FbxTextures::Copy,
+            Some(t) => frg_io::FbxTextures::parse(t).ok_or_else(|| CommandError::new("bad_args", format!("textures must be copy, embed or none, not {t}")))?,
+        };
+        let opts = frg_io::FbxOptions { axis, unit, forward: a.get("forward").and_then(Value::as_str).map(str::to_string), embed_anim: a.get("embed_anim").and_then(Value::as_bool).unwrap_or(true), textures, target: Some(path.clone()) };
+        let (fbx, mut report) = frg_io::to_fbx_with(&s.doc, &opts, a.get("morph_names").and_then(Value::as_str) == Some("index")).map_err(fail)?;
         args::write_atomic(&path, &fbx)?;
+        report["textures"]["files"] = json!(frg_io::write_fbx_textures(&s.doc, &opts).map_err(fail)?);
         return Ok(json!({"path": path, "bytes": fbx.len(), "fbx": report}));
     }
     let bytes = if format == "glb" {

@@ -213,10 +213,11 @@ pub fn apply(doc: &mut Document, input: &Input, order: &[usize]) -> Result<Appli
     }
     let sorted_names: Vec<&str> = order.iter().map(|i| input.joints[*i].name.as_str()).collect();
     let names: HashMap<&str, u16> = sorted_names.iter().enumerate().map(|(i, n)| (*n, i as u16)).collect();
-    let mut prepared = None;
-    if let Some(w) = &input.weights {
+    type Prepared = (usize, (Vec<Sparse>, usize, usize));
+    let mut prepared: Vec<Prepared> = Vec::new();
+    for w in input.weights.iter().chain(input.extra.iter()) {
         let count = doc.meshes.get(w.mesh).ok_or_else(|| format!("weights name mesh {} but the document has {}", w.mesh, doc.meshes.len()))?.vertex_count();
-        prepared = Some(sparse_rows(w, &names, count, input.max_influences)?);
+        prepared.push((w.mesh, sparse_rows(w, &names, count, input.max_influences)?));
     }
     frg_skin::flatten(doc);
     if let Some(old) = doc.skeleton.take() {
@@ -242,18 +243,22 @@ pub fn apply(doc: &mut Document, input: &Input, order: &[usize]) -> Result<Appli
     let (mut used, mut unknown, mut from_rows, mut from_voxel) = (0, 0, 0, 0);
     let mut bound = "voxel";
     let options = frg_skin::Options { max_influences: input.max_influences, ..frg_skin::Options::default() };
-    match (&input.weights, prepared) {
-        (Some(w), Some((rows, u, k))) => {
+    match prepared.is_empty() {
+        false => {
             bound = "weights";
-            (used, unknown) = (u, k);
-            let missing = rows.iter().filter(|s| s.is_empty()).count();
-            if missing > 0 || doc.meshes.len() > 1 {
+            for (_, (_, u, k)) in &prepared {
+                used += u;
+                unknown += k;
+            }
+            let missing: usize = prepared.iter().map(|(_, (rows, _, _))| rows.iter().filter(|s| s.is_empty()).count()).sum();
+            let uncovered = doc.meshes.len() - prepared.len();
+            if missing > 0 || uncovered > 0 {
                 frg_skin::bind(doc, &options)?;
-                if doc.meshes.len() > 1 {
-                    warnings.push(format!("the other {} meshes were bound by the default voxel bind", doc.meshes.len() - 1));
+                if uncovered > 0 {
+                    warnings.push(format!("the other {uncovered} {} bound by the default voxel bind", if uncovered == 1 { "mesh was" } else { "meshes were" }));
                 }
                 if missing > 0 {
-                    warnings.push(format!("{missing} vertices had no weight rows and kept the default voxel bind"));
+                    warnings.push(format!("{missing} {} no weight rows and kept the default voxel bind", if missing == 1 { "vertex had" } else { "vertices had" }));
                 }
             }
             let sets = if input.max_influences > 4 { 2 } else { 1 };
@@ -262,7 +267,7 @@ pub fn apply(doc: &mut Document, input: &Input, order: &[usize]) -> Result<Appli
                 if mesh.skin.len() != sets {
                     mesh.skin = (0..sets).map(|_| SkinSet { joints: vec![[0; 4]; n], weights: vec![[0.0; 4]; n] }).collect();
                 }
-                if mi == w.mesh {
+                if let Some((_, (rows, _, _))) = prepared.iter().find(|(m, _)| *m == mi) {
                     for (v, s) in rows.iter().enumerate() {
                         if s.is_empty() {
                             continue;
@@ -284,7 +289,7 @@ pub fn apply(doc: &mut Document, input: &Input, order: &[usize]) -> Result<Appli
             }
             doc.rig.stage = Stage::Bound;
         }
-        _ => {
+        true => {
             frg_skin::bind(doc, &options)?;
             from_voxel = doc.meshes.iter().map(|m| m.vertex_count()).sum();
         }

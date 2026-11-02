@@ -12,7 +12,7 @@ fn apply_schema() -> Value {
         "type": "object",
         "properties": {
             "joints": {"type": "array", "description": "Joints as {name, parent: name or null, position: [x, y, z]} in world space, metres, Y up. At most 512."},
-            "weights": {"type": ["object", "null"], "description": "{mesh: mesh index, rows: [[vertex, joint name, weight], ...]}. Without it the default voxel bind runs."},
+            "weights": {"type": ["object", "array", "null"], "items": {"type": "object"}, "description": "{mesh: mesh index, rows: [[vertex, joint name, weight], ...]}, or a list of such objects with different mesh indices for a model with several meshes; meshes left out get the default voxel bind. Without it the default voxel bind runs."},
             "source": {"type": "string", "description": "Adapter id the result came from."},
             "mode": {"type": "string", "enum": ["replace", "candidate"], "description": "replace builds the skeleton and skin in the live rig. candidate only stores the result in ext ai candidates. Default replace."},
             "max_influences": {"type": "integer", "enum": [4, 8], "description": "Influences kept per vertex. Default 4."},

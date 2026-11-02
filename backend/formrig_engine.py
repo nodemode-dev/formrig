@@ -83,7 +83,19 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def run_mcp() -> int:
+    from app import mcp_stdio
+
+    return mcp_stdio.main()
+
+
 def main() -> int:
+    first = sys.argv[1:2]
+    if first == ["mcp"]:
+        return run_mcp()
+    if first and not first[0].startswith("-"):
+        print(f"formrig-engine: unknown command {first[0]!r}; use 'mcp' or no arguments.", file=sys.stderr)
+        return 2
     if "--selfcheck" in sys.argv:
         return selfcheck()
     watch_parent()

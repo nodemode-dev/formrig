@@ -5,7 +5,7 @@ use frg_core::Document;
 use serde_json::{json, Map, Value};
 
 use crate::build::{canonical_of, sparse_rows};
-use crate::input::{parents_first, parse_joints, parse_weights, Input, JointIn, WeightsIn};
+use crate::input::{parents_first, parse_joints, parse_weight_sets, parse_weights, Input, JointIn, WeightsIn};
 
 pub const KEY: &str = "ai";
 pub const MAX_CANDIDATES: usize = 8;
@@ -17,6 +17,7 @@ pub struct Candidate {
     pub created: u64,
     pub joints: Vec<JointIn>,
     pub weights: Option<WeightsIn>,
+    pub extra: Vec<WeightsIn>,
     pub vertices: Option<usize>,
 }
 
@@ -57,12 +58,20 @@ fn read(v: &Value, fallback_id: u64) -> Option<Candidate> {
         None => None,
         Some(w) => parse_weights(w).ok()?,
     };
+    let extra = match v.get("more_weights") {
+        None => Vec::new(),
+        Some(w) => {
+            let (first, rest) = parse_weight_sets(w).ok()?;
+            first.into_iter().chain(rest).collect()
+        }
+    };
     Some(Candidate {
         id: v.get("id").and_then(Value::as_u64).unwrap_or(fallback_id),
         source: v.get("source").and_then(Value::as_str).unwrap_or("external").to_string(),
         created: v.get("created").and_then(Value::as_u64).unwrap_or(0),
         joints,
         weights,
+        extra,
         vertices: v.get("vertices").and_then(Value::as_u64).map(|n| n as usize),
     })
 }
@@ -86,19 +95,27 @@ pub fn add_candidate(doc: &mut Document, input: &Input) -> Result<usize, String>
     }
     let mut vertices = None;
     let mut weights = Value::Null;
-    if let Some(w) = &input.weights {
+    let mut more: Vec<Value> = Vec::new();
+    let names: HashMap<&str, u16> = input.joints.iter().enumerate().map(|(i, j)| (j.name.as_str(), i as u16)).collect();
+    for (k, w) in input.weights.iter().chain(input.extra.iter()).enumerate() {
         let count = doc.meshes.get(w.mesh).ok_or_else(|| format!("weights name mesh {} but the document has {}", w.mesh, doc.meshes.len()))?.vertex_count();
-        let names: HashMap<&str, u16> = input.joints.iter().enumerate().map(|(i, j)| (j.name.as_str(), i as u16)).collect();
         let (per, _, _) = sparse_rows(w, &names, count, input.max_influences)?;
         let rows: Vec<Value> = per.iter().enumerate().flat_map(|(v, s)| s.iter().map(move |(j, x)| (v, *j, *x))).map(|(v, j, x)| json!([v, input.joints[j as usize].name, x])).collect();
-        weights = json!({"mesh": w.mesh, "rows": rows});
-        vertices = Some(count);
+        if k == 0 {
+            weights = json!({"mesh": w.mesh, "rows": rows});
+            vertices = Some(count);
+        } else {
+            more.push(json!({"mesh": w.mesh, "rows": rows}));
+        }
     }
     let id = obj.get("next_id").and_then(Value::as_u64).unwrap_or(items.len() as u64 + 1).max(items.iter().filter_map(|c| c.get("id").and_then(Value::as_u64)).max().unwrap_or(0) + 1);
     let joints: Vec<Value> = input.joints.iter().map(|j| json!({"name": j.name, "parent": j.parent, "position": j.position})).collect();
     let mut entry = json!({"id": id, "source": input.source, "created": now(), "joints": joints, "weights": weights, "canonical": canonical_of(&input.joints)?});
     if let Some(n) = vertices {
         entry["vertices"] = json!(n);
+    }
+    if !more.is_empty() {
+        entry["more_weights"] = Value::Array(more);
     }
     items.push(entry);
     obj.insert("next_id".into(), json!(id + 1));
@@ -122,7 +139,7 @@ pub fn remove_candidate(doc: &mut Document, index: usize) -> Result<u64, String>
 
 pub fn candidate_input(doc: &Document, index: usize, max_influences: usize) -> Result<Input, String> {
     let c = candidates(doc).into_iter().nth(index).ok_or_else(|| format!("there is no candidate {index}"))?;
-    Ok(Input { joints: c.joints, weights: c.weights, source: c.source, max_influences })
+    Ok(Input { joints: c.joints, weights: c.weights, extra: c.extra, source: c.source, max_influences })
 }
 
 pub fn summary(doc: &Document, detail: Option<usize>) -> Value {
@@ -143,6 +160,7 @@ pub fn summary(doc: &Document, detail: Option<usize>) -> Value {
                 "joints": c.joints.len(),
                 "roots": c.joints.iter().filter(|j| j.parent.is_none()).count(),
                 "weights": c.weights.as_ref().map(|w| json!({"mesh": w.mesh, "rows": w.rows.len(), "vertices": c.vertices})),
+                "more_weights": c.extra.iter().map(|w| json!({"mesh": w.mesh, "rows": w.rows.len()})).collect::<Vec<_>>(),
                 "mapped": canon.len(),
                 "shared_canonical": shared,
                 "same_joint_names": same,

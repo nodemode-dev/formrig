@@ -36,6 +36,15 @@ impl Builder {
         self.accessors.len() - 1
     }
 
+    fn view(&mut self, bytes: &[u8]) -> usize {
+        while !self.bin.len().is_multiple_of(4) {
+            self.bin.push(0);
+        }
+        self.views.push(json!({"buffer": 0, "byteOffset": self.bin.len(), "byteLength": bytes.len()}));
+        self.bin.extend_from_slice(bytes);
+        self.views.len() - 1
+    }
+
     fn floats(&mut self, data: &[f32], target: Option<u32>, count: usize, kind: &str, bounds: Option<(Vec<f32>, Vec<f32>)>) -> usize {
         let bytes: Vec<u8> = data.iter().flat_map(|f| f.to_le_bytes()).collect();
         self.accessor(&bytes, target, F32, count, kind, bounds)
@@ -137,9 +146,16 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
         }
         let first = ids[0];
         let mut m = json!({"name": doc.meshes[first].name, "primitives": ids.iter().map(|i| prim_values[*i].clone()).collect::<Vec<_>>()});
+        let mut extras = Map::new();
         if !prim_weights[first].is_empty() {
             m["weights"] = json!(prim_weights[first]);
-            m["extras"] = json!({"targetNames": prim_names[first]});
+            extras.insert("targetNames".into(), json!(prim_names[first]));
+        }
+        if ids.len() > 1 {
+            extras.insert("primitiveNames".into(), json!(ids.iter().map(|i| doc.meshes[*i].name.clone()).collect::<Vec<_>>()));
+        }
+        if !extras.is_empty() {
+            m["extras"] = Value::Object(extras);
         }
         gltf_meshes.push(m);
         by_group.insert(ids.to_vec(), gltf_meshes.len() - 1);
@@ -205,6 +221,7 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
         root.insert("meshes".into(), Value::Array(gltf_meshes));
     }
     if !doc.materials.is_empty() {
+        let live = |t: Option<usize>| t.filter(|i| *i < doc.images.len()).map(|i| json!({"index": i}));
         let mats: Vec<Value> = doc
             .materials
             .iter()
@@ -213,10 +230,40 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
                 if m.base_color[3] < 1.0 {
                     v["alphaMode"] = json!("BLEND");
                 }
+                if let Some(t) = live(m.base_tex) {
+                    v["pbrMetallicRoughness"]["baseColorTexture"] = t;
+                }
+                if let Some(t) = live(m.metal_rough_tex) {
+                    v["pbrMetallicRoughness"]["metallicRoughnessTexture"] = t;
+                    v["pbrMetallicRoughness"]["metallicFactor"] = json!(1.0);
+                    v["pbrMetallicRoughness"]["roughnessFactor"] = json!(1.0);
+                }
+                if let Some(t) = live(m.normal_tex) {
+                    v["normalTexture"] = t;
+                }
+                if let Some(t) = live(m.occlusion_tex) {
+                    v["occlusionTexture"] = t;
+                }
+                if let Some(t) = live(m.emissive_tex) {
+                    v["emissiveTexture"] = t;
+                }
+                if m.emissive != [0.0; 3] || m.emissive_tex.is_some() {
+                    v["emissiveFactor"] = json!(if m.emissive == [0.0; 3] { [1.0, 1.0, 1.0] } else { m.emissive });
+                }
                 v
             })
             .collect();
         root.insert("materials".into(), Value::Array(mats));
+    }
+    if !doc.images.is_empty() {
+        let mut images = Vec::new();
+        for img in &doc.images {
+            let view = b.view(&img.bytes);
+            images.push(json!({"name": img.name, "mimeType": img.mime, "bufferView": view}));
+        }
+        let textures: Vec<Value> = (0..images.len()).map(|i| json!({"source": i})).collect();
+        root.insert("images".into(), Value::Array(images));
+        root.insert("textures".into(), Value::Array(textures));
     }
     if let Some(skeleton) = doc.skeleton.as_ref().filter(|s| !s.joints.is_empty()) {
         let ibm: Vec<f32> = skeleton.joints.iter().flat_map(|j| j.inverse_bind).collect();

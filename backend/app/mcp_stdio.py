@@ -7,8 +7,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-_out = sys.stdout
-sys.stdout = sys.stderr
+_out = None
 
 from app import __version__
 from app.core import config
@@ -334,6 +333,12 @@ def read_input(inbox: queue.Queue, cancelled: set) -> None:
 
 
 def main() -> int:
+    global _out
+    if sys.stdin is None or sys.stdout is None:
+        print("[formrig mcp] no standard input or output; run the console build of the engine.", file=sys.stderr if sys.stderr else None)
+        return 2
+    _out = sys.stdout
+    sys.stdout = sys.stderr or open(os.devnull, "w")
     try:
         sys.stdin.reconfigure(encoding="utf-8")
         _out.reconfigure(encoding="utf-8", newline="\n")

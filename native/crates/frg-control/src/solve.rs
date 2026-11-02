@@ -286,7 +286,7 @@ impl<'a> Run<'a> {
     fn pole_base(&self, limb: &LimbRec, nodes: &[usize], forward: Vec3) -> Vec3 {
         let (a, b, c) = (self.base.pos(nodes[0]), self.base.pos(nodes[1]), self.base.pos(nodes[nodes.len() - 1]));
         let len = (self.base.pos(nodes[1]) - a).length() + (c - b).length();
-        let dir = ik::bend_dir(a, b, c, 0.02).unwrap_or(match limb.kind.as_str() {
+        let dir = ik::bend_dir(a, b, c, 1e-3).unwrap_or(match limb.kind.as_str() {
             "arm" | "foreleg" => -forward,
             _ => forward,
         });

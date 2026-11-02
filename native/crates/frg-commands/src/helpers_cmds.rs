@@ -12,6 +12,7 @@ fn add_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
+            "protect_rom": {"type": "boolean", "description": "Default true. Leave out helper kinds that would lower the range of motion score."},
             "twist": {
                 "type": "object",
                 "description": "Twist joints inserted along each segment: upper_arm 0 to 3, forearm 0 to 3, thigh 0 to 3, shin 0 to 2. Defaults 2, 2, 2, 1.",
@@ -129,13 +130,45 @@ fn options_of(a: &Value) -> Result<Options, CommandError> {
     Ok(o)
 }
 
+fn rom_of(doc: &frg_core::Document) -> Option<(f64, f64)> {
+    let report = frg_quality::report(doc, &frg_quality::Options { rom: true, targets: frg_quality::default_targets() }).ok()?.json();
+    let section = report["sections"].as_array()?.iter().find(|s| s["id"] == "rom")?;
+    Some((section["score"].as_f64()?, section["value"].as_f64()?))
+}
+
+fn rom_lower(before: (f64, f64), after: (f64, f64)) -> bool {
+    after.0 < before.0 - 0.01 || (after.0 <= before.0 + 0.01 && after.1 > before.1 + 0.005)
+}
+
 fn add(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
-    let options = options_of(a)?;
-    let mut doc = s.doc.clone();
-    let report = frg_helpers::add(&mut doc, &options).map_err(|m| CommandError::new("helpers_failed", m))?;
+    let mut options = options_of(a)?;
+    let before = if a.get("protect_rom").and_then(Value::as_bool).unwrap_or(true) { rom_of(&s.doc) } else { None };
+    let mut left_out: Vec<&str> = Vec::new();
+    let mut after = None;
+    let (doc, report) = loop {
+        let mut doc = s.doc.clone();
+        let report = frg_helpers::add(&mut doc, &options).map_err(|m| CommandError::new("helpers_failed", m))?;
+        let Some(b) = before else { break (doc, report) };
+        after = rom_of(&doc);
+        if !after.is_some_and(|af| rom_lower(b, af)) {
+            break (doc, report);
+        }
+        if let Some(i) = options.volume.iter().position(|v| *v) {
+            options.volume[i] = false;
+            left_out.push(["hip volume", "knee volume", "elbow volume", "shoulder volume", "wrist volume"][i]);
+        } else if options.twist.iter().any(|t| *t > 0) {
+            options.twist = [0; 4];
+            left_out.push("twist joints");
+        } else {
+            break (doc, report);
+        }
+    };
     s.replace("Add helpers", doc);
     let mut out = summary_of(s);
     out["helpers"] = report;
+    if let (Some(b), Some(af)) = (before, after) {
+        out["rom"] = json!({"score_before": b.0, "score_after": af.0, "stretch_before": b.1, "stretch_after": af.1, "left_out": left_out});
+    }
     Ok(out)
 }
 
@@ -171,7 +204,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "helpers_add",
             group: Group::Skin,
             label: "Add Helpers",
-            description: "Inserts twist joints along the upper arms, forearms, thighs and shins and half rotation volume helper joints at the hips, knees, elbows, shoulders and wrists of a bound character, writes the copy rotation drivers that move them and splits the existing skin weights onto them so the bind stays valid (sums exact, influence caps kept). Replaces helpers added earlier. Undoable. Run skin.report afterwards to see the range of motion change.",
+            description: "Inserts twist joints along the upper arms, forearms, thighs and shins and half rotation volume helper joints at the hips, knees, elbows, shoulders and wrists of a bound character, writes the copy rotation drivers that move them and splits the existing skin weights onto them so the bind stays valid (sums exact, influence caps kept). Replaces helpers added earlier. Undoable. The range of motion score is measured before and after; when the helpers would lower it, the helper kinds that hurt are left out (hips first) and the result's rom field says what was left out (protect_rom false skips the guard).",
             keys: &[],
             hints: WRITE,
             schema: add_schema,

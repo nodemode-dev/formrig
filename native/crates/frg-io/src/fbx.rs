@@ -29,6 +29,40 @@ fn unit(v: [f32; 3]) -> [f32; 3] {
     }
 }
 
+const MAX_IMAGE: u64 = 256 * 1024 * 1024;
+
+fn texture_image(tex: &ufbx::Texture, folder: &std::path::Path) -> Result<frg_core::Image, String> {
+    let mut bytes: Vec<u8> = tex.content.to_vec();
+    let mut stem = String::new();
+    for raw in [tex.relative_filename.to_string(), tex.filename.to_string(), tex.absolute_filename.to_string()] {
+        if raw.is_empty() {
+            continue;
+        }
+        let unified = raw.replace('\\', "/");
+        let given = std::path::Path::new(&unified);
+        if stem.is_empty() {
+            stem = given.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+        }
+        if !bytes.is_empty() {
+            break;
+        }
+        let beside = given.file_name().map(|n| folder.join(n));
+        let tries = [Some(if given.is_absolute() { given.to_path_buf() } else { folder.join(given) }), beside];
+        for full in tries.into_iter().flatten() {
+            if std::fs::metadata(&full).is_ok_and(|m| m.is_file() && m.len() <= MAX_IMAGE) {
+                bytes = std::fs::read(&full).map_err(|e| format!("could not read {}: {e}", full.display()))?;
+                break;
+            }
+        }
+    }
+    if bytes.is_empty() {
+        return Err("the image file was not found beside the model".into());
+    }
+    let mime = crate::gltf_in::sniff_image(&bytes).ok_or("only png, jpeg, webp and bmp images are kept")?;
+    let name = if stem.is_empty() { format!("texture_{}", tex.element.typed_id) } else { stem };
+    Ok(frg_core::Image { name, mime: mime.to_string(), bytes: std::sync::Arc::new(bytes) })
+}
+
 #[derive(Default)]
 struct Part {
     source: Vec<u32>,
@@ -127,6 +161,8 @@ pub fn read(path: &str) -> Result<Document, String> {
     }
 
     let mut material_of: HashMap<u32, usize> = HashMap::new();
+    let mut image_of: HashMap<u32, Option<usize>> = HashMap::new();
+    let folder = std::path::Path::new(path).parent().unwrap_or_else(|| std::path::Path::new("."));
     for node in &nodes {
         let Some(mesh) = node.mesh.as_ref() else { continue };
         let me = at[&node.element.typed_id];
@@ -216,7 +252,34 @@ pub fn read(path: &str) -> Result<Document, String> {
                 let slot = *material_of.entry(id).or_insert_with(|| {
                     let c = &mat.pbr.base_color;
                     let base_color = if c.has_value { [c.value_vec4.x as f32, c.value_vec4.y as f32, c.value_vec4.z as f32, 1.0] } else { [0.8, 0.8, 0.8, 1.0] };
-                    doc.materials.push(Material { name: mat.element.name.to_string(), base_color });
+                    let mut pick = |map: &ufbx::MaterialMap| -> Option<usize> {
+                        let tex = map.texture.as_ref()?;
+                        let key = tex.element.typed_id;
+                        if let Some(found) = image_of.get(&key) {
+                            return *found;
+                        }
+                        let found = match texture_image(tex, folder) {
+                            Ok(img) => match doc.images.iter().position(|old| old.bytes == img.bytes) {
+                                Some(same) => Some(same),
+                                None => {
+                                    doc.images.push(img);
+                                    Some(doc.images.len() - 1)
+                                }
+                            },
+                            Err(e) => {
+                                doc.warnings.push(format!("texture {} was skipped: {e}", tex.element.name));
+                                None
+                            }
+                        };
+                        image_of.insert(key, found);
+                        found
+                    };
+                    let base_tex = pick(&mat.pbr.base_color);
+                    let normal_tex = pick(&mat.pbr.normal_map);
+                    let emissive_tex = pick(&mat.pbr.emission_color);
+                    let e = &mat.pbr.emission_color;
+                    let emissive = if e.has_value && e.value_components >= 3 { [e.value_vec4.x as f32, e.value_vec4.y as f32, e.value_vec4.z as f32] } else { [0.0; 3] };
+                    doc.materials.push(Material { name: mat.element.name.to_string(), base_color, emissive, base_tex, normal_tex, emissive_tex, ..Material::default() });
                     doc.materials.len() - 1
                 });
                 out.material = Some(slot);

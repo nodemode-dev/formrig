@@ -58,6 +58,42 @@ fn load_buffers(g: &gltf::Gltf, dir: Option<&Path>) -> Result<Vec<Vec<u8>>, Stri
     Ok(out)
 }
 
+pub(crate) fn sniff_image(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Some("image/png")
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else if bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(b"BM") {
+        Some("image/bmp")
+    } else {
+        None
+    }
+}
+
+fn read_image(image: &gltf::Image, buffers: &[Vec<u8>], dir: Option<&Path>) -> Result<frg_core::Image, String> {
+    let (bytes, hint) = match image.source() {
+        gltf::image::Source::View { view, mime_type } => {
+            let buf = buffers.get(view.buffer().index()).ok_or("it points at a missing buffer")?;
+            let end = view.offset().checked_add(view.length()).filter(|e| *e <= buf.len()).ok_or("it lies outside its buffer")?;
+            (buf[view.offset()..end].to_vec(), mime_type.to_string())
+        }
+        gltf::image::Source::Uri { uri, mime_type } => {
+            let bytes = if let Some(rest) = uri.strip_prefix("data:") {
+                let (_, payload) = rest.split_once(',').ok_or("bad data URI")?;
+                crate::b64::decode(payload)?
+            } else {
+                external(dir.ok_or("an external image needs a file path")?, uri)?
+            };
+            (bytes, mime_type.unwrap_or("").to_string())
+        }
+    };
+    let mime = sniff_image(&bytes).map(str::to_string).unwrap_or(hint);
+    let name = image.name().map_or_else(|| format!("texture_{}", image.index()), str::to_string);
+    Ok(frg_core::Image { name, mime, bytes: std::sync::Arc::new(bytes) })
+}
+
 fn flat(m: [[f32; 4]; 4]) -> [f32; 16] {
     let mut out = [0.0; 16];
     for (c, col) in m.iter().enumerate() {
@@ -73,8 +109,34 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
     let src = &g.document;
     let mut doc = Document::default();
 
+    let mut image_slot: HashMap<usize, Option<usize>> = HashMap::new();
+    let mut pick = |doc: &mut Document, texture: Option<gltf::Texture>| -> Option<usize> {
+        let image = texture?.source();
+        let key = image.index();
+        if let Some(found) = image_slot.get(&key) {
+            return *found;
+        }
+        let slot = match read_image(&image, &buffers, dir) {
+            Ok(img) => {
+                doc.images.push(img);
+                Some(doc.images.len() - 1)
+            }
+            Err(e) => {
+                doc.warnings.push(format!("texture {} was skipped: {e}", image.name().unwrap_or("without a name")));
+                None
+            }
+        };
+        image_slot.insert(key, slot);
+        slot
+    };
     for m in src.materials() {
-        doc.materials.push(Material { name: m.name().unwrap_or("").to_string(), base_color: m.pbr_metallic_roughness().base_color_factor() });
+        let pbr = m.pbr_metallic_roughness();
+        let base_tex = pick(&mut doc, pbr.base_color_texture().map(|t| t.texture()));
+        let metal_rough_tex = pick(&mut doc, pbr.metallic_roughness_texture().map(|t| t.texture()));
+        let normal_tex = pick(&mut doc, m.normal_texture().map(|t| t.texture()));
+        let emissive_tex = pick(&mut doc, m.emissive_texture().map(|t| t.texture()));
+        let occlusion_tex = pick(&mut doc, m.occlusion_texture().map(|t| t.texture()));
+        doc.materials.push(Material { name: m.name().unwrap_or("").to_string(), base_color: pbr.base_color_factor(), emissive: m.emissive_factor(), base_tex, normal_tex, emissive_tex, occlusion_tex, metal_rough_tex });
     }
     for n in src.nodes() {
         let (t, r, s) = n.transform().decomposed();
@@ -133,6 +195,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         let key = (mesh.index(), skinned);
         if let std::collections::hash_map::Entry::Vacant(slot) = built.entry(key) {
             let mut made = Vec::new();
+            let kept_names: Vec<String> = mesh.extras().as_ref().and_then(|raw| serde_json::from_str::<serde_json::Value>(raw.get()).ok()).and_then(|v| v.get("primitiveNames").cloned()).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
             for (pi, prim) in mesh.primitives().enumerate() {
                 if prim.mode() != gltf::mesh::Mode::Triangles {
                     doc.warnings.push(format!("mesh {} primitive {pi} is not a triangle list and was skipped", mesh.index()));
@@ -147,10 +210,11 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                     None => (0..n as u32).collect(),
                 };
                 let mut out = Mesh {
-                    name: match (mesh.name(), mesh.primitives().len()) {
-                        (Some(name), 1) => name.to_string(),
-                        (Some(name), _) => format!("{name}_{pi}"),
-                        (None, _) => format!("mesh_{}_{pi}", mesh.index()),
+                    name: match (kept_names.get(pi).filter(|_| kept_names.len() == mesh.primitives().len()), mesh.name(), mesh.primitives().len()) {
+                        (Some(kept), _, _) => kept.clone(),
+                        (None, Some(name), 1) => name.to_string(),
+                        (None, Some(name), _) => format!("{name}_{pi}"),
+                        (None, None, _) => format!("mesh_{}_{pi}", mesh.index()),
                     },
                     positions,
                     indices: indices.as_chunks::<3>().0.iter().flatten().copied().collect(),

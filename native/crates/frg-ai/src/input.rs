@@ -22,6 +22,7 @@ pub struct WeightsIn {
 pub struct Input {
     pub joints: Vec<JointIn>,
     pub weights: Option<WeightsIn>,
+    pub extra: Vec<WeightsIn>,
     pub source: String,
     pub max_influences: usize,
 }
@@ -88,11 +89,27 @@ pub fn parse_weights(value: &Value) -> Result<Option<WeightsIn>, String> {
     Ok(Some(WeightsIn { mesh, rows }))
 }
 
+pub fn parse_weight_sets(value: &Value) -> Result<(Option<WeightsIn>, Vec<WeightsIn>), String> {
+    let Some(list) = value.as_array() else { return Ok((parse_weights(value)?, Vec::new())) };
+    let mut sets = Vec::new();
+    for item in list {
+        if let Some(w) = parse_weights(item)? {
+            if sets.iter().any(|s: &WeightsIn| s.mesh == w.mesh) {
+                return Err(format!("two weight sets name mesh {}", w.mesh));
+            }
+            sets.push(w);
+        }
+    }
+    let mut rest = sets.into_iter();
+    let first = rest.next();
+    Ok((first, rest.collect()))
+}
+
 pub fn parse(args: &Value) -> Result<Input, String> {
     let joints = parse_joints(args.get("joints").ok_or("joints is required")?)?;
-    let weights = match args.get("weights") {
-        None => None,
-        Some(w) => parse_weights(w)?,
+    let (weights, extra) = match args.get("weights") {
+        None => (None, Vec::new()),
+        Some(w) => parse_weight_sets(w)?,
     };
     let source = args.get("source").and_then(Value::as_str).unwrap_or("external").chars().take(64).collect();
     let max_influences = match args.get("max_influences").and_then(Value::as_u64) {
@@ -101,7 +118,7 @@ pub fn parse(args: &Value) -> Result<Input, String> {
         Some(8) => 8,
         Some(_) => return Err("max_influences must be 4 or 8".into()),
     };
-    Ok(Input { joints, weights, source, max_influences })
+    Ok(Input { joints, weights, extra, source, max_influences })
 }
 
 pub fn parents_first(joints: &[JointIn]) -> Result<Vec<usize>, String> {

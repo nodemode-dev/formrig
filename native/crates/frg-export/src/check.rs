@@ -383,7 +383,14 @@ fn size(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
 
 fn materials(doc: &Document, out: &mut Vec<Finding>) {
     if !doc.materials.is_empty() {
-        out.push(Finding::info("materials.base_colour", format!("{} materials export with a base colour only; the document stores no textures.", doc.materials.len())));
+        let textured = doc.materials.iter().filter(|m| m.base_tex.is_some() || m.normal_tex.is_some() || m.emissive_tex.is_some()).count();
+        let extra = doc.materials.iter().filter(|m| m.occlusion_tex.is_some() || m.metal_rough_tex.is_some()).count();
+        let noun = |n: usize| if n == 1 { "material" } else { "materials" };
+        let mut text = format!("{} {} in the file; {textured} with base colour, normal or emissive images.", doc.materials.len(), noun(doc.materials.len()));
+        if extra > 0 {
+            text.push_str(&format!(" Occlusion and metallic-roughness images of {extra} {} stay in GLB and VRM and are left out of FBX.", noun(extra)));
+        }
+        out.push(Finding::info("materials.base_colour", text));
     }
     let bare = doc.meshes.iter().filter(|m| !m.positions.is_empty() && m.uvs.is_empty()).count();
     if bare > 0 {

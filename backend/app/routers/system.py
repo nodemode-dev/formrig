@@ -28,7 +28,7 @@ def version() -> dict:
 
 @router.get("/capabilities")
 def capabilities() -> dict:
-    return {"dataDir": str(config.data_dir()), "dataDirSource": config.data_dir_source(), "native": engine.available()}
+    return {"dataDir": str(config.data_dir()), "dataDirSource": config.data_dir_source(), "native": engine.available(), "agents": {"mcp": True}}
 
 
 @router.get("/recent", dependencies=[Depends(require_window_read)])
