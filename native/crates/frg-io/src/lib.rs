@@ -1,7 +1,9 @@
 mod acclaim_in;
 mod b64;
+mod bvh_out;
 mod fbx;
 mod fbx_anim;
+mod fbx_out;
 mod gltf_in;
 mod gltf_out;
 mod obj;
@@ -14,9 +16,11 @@ use std::path::Path;
 
 use frg_core::{Document, Mesh, Node};
 
+pub use fbx_out::{to_fbx, FbxAxis, FbxOptions, FbxUnit};
 pub use gltf_out::{to_glb, to_gltf};
 pub use project::{open as open_project, save as save_project, EXTENSION, MIME};
-pub use vrm::{meta_set as vrm_meta_set, meta_value as vrm_meta, state as vrm_state, to_vrm};
+pub use bvh_out::to_bvh;
+pub use vrm::{meta_set as vrm_meta_set, meta_value as vrm_meta, state as vrm_state, to_vrm, to_vrm0};
 
 pub const IMPORT_EXTENSIONS: [&str; 7] = ["glb", "gltf", "vrm", "fbx", "obj", "stl", "ply"];
 const MAX_FILE: u64 = 1024 * 1024 * 1024;

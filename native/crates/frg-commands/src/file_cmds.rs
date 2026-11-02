@@ -26,7 +26,15 @@ fn export_schema() -> Value {
         "type": "object",
         "properties": {
             "path": {"type": "string", "description": "Absolute path to write."},
-            "format": {"type": "string", "enum": ["glb", "gltf", "vrm"], "description": "glb is one file; gltf writes the .gltf and a .bin beside it; vrm writes VRM 1.0 as one GLB (humanoid, expressions, look-at, spring bones; clips are left out)."}
+            "format": {"type": "string", "enum": ["glb", "gltf", "vrm", "bvh", "fbx"], "description": "fbx writes binary FBX 7.4 (mesh, skin, blend shapes, clips) with axis, unit, forward and embed_anim; glb is one file; gltf writes the .gltf and a .bin beside it; vrm writes VRM 1.0 (or 0.x with vrm_version) as one GLB (humanoid, expressions, look-at, spring bones; clips are left out); bvh writes the skeleton and one clip as a Biovision file."},
+            "vrm_version": {"type": "string", "enum": ["0", "1"], "description": "VRM only. 1 (default) writes VRMC_vrm 1.0. 0 writes the VRM 0.x extension: the model is turned to face -Z, thumbs use the 0.x names, spring bones and colliders use the 0.x layout, and chest and neck are required."},
+            "clip": {"type": "integer", "minimum": 0, "description": "BVH only. Index of the clip to write; the first clip when left out, the rest pose when the document has none."},
+            "unit": {"type": "string", "enum": ["m", "cm"], "description": "BVH only. Length unit of offsets and positions, m by default."},
+            "order": {"type": "string", "enum": ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"], "description": "BVH only. Euler order of the rotation channels, ZXY by default."},
+            "fps": {"type": "number", "minimum": 1, "maximum": 480, "description": "BVH only. Frame rate; the clip's own rate when left out."},
+            "axis": {"type": "string", "enum": ["y_up", "z_up"], "description": "FBX only. Up axis of the file, y_up by default. unit (m or cm) also applies to FBX: coordinates are written in that unit with UnitScaleFactor set to match."},
+            "forward": {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z"], "description": "FBX only. File axis the character faces, +z for y_up and -y for z_up by default; it must be perpendicular to the up axis."},
+            "embed_anim": {"type": "boolean", "description": "FBX only. Write the clips as animation stacks, true by default."}
         },
         "required": ["path", "format"],
         "additionalProperties": false
@@ -84,9 +92,35 @@ fn export(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     }
     let fail = |e: String| CommandError::new("export_failed", e);
     if format == "vrm" {
-        let (vrm, report) = frg_io::to_vrm(&mut s.doc).map_err(fail)?;
+        let old = a.get("vrm_version").is_some_and(|v| v.as_str() == Some("0") || v.as_i64() == Some(0));
+        let (vrm, report) = if old { frg_io::to_vrm0(&s.doc) } else { frg_io::to_vrm(&mut s.doc) }.map_err(fail)?;
         args::write_atomic(&path, &vrm)?;
         return Ok(json!({"path": path, "bytes": vrm.len(), "vrm": report}));
+    }
+    if format == "bvh" {
+        let clip = a.get("clip").and_then(Value::as_u64).map(|c| c as usize);
+        let unit = a.get("unit").and_then(Value::as_str).unwrap_or("m");
+        let order = a.get("order").and_then(Value::as_str).unwrap_or("ZXY");
+        let fps = a.get("fps").and_then(Value::as_f64).map(|f| f as f32);
+        let (text, report) = frg_io::to_bvh(&s.doc, clip, unit, order, fps).map_err(fail)?;
+        args::write_atomic(&path, text.as_bytes())?;
+        return Ok(json!({"path": path, "bytes": text.len(), "bvh": report}));
+    }
+    if format == "fbx" {
+        let axis = match a.get("axis").and_then(Value::as_str).unwrap_or("y_up") {
+            "y_up" => frg_io::FbxAxis::YUp,
+            "z_up" => frg_io::FbxAxis::ZUp,
+            other => return Err(CommandError::new("bad_args", format!("axis must be y_up or z_up, not {other}"))),
+        };
+        let unit = match a.get("unit").and_then(Value::as_str).unwrap_or("m") {
+            "m" => frg_io::FbxUnit::Metre,
+            "cm" => frg_io::FbxUnit::Centimetre,
+            other => return Err(CommandError::new("bad_args", format!("unit must be m or cm, not {other}"))),
+        };
+        let opts = frg_io::FbxOptions { axis, unit, forward: a.get("forward").and_then(Value::as_str).map(str::to_string), embed_anim: a.get("embed_anim").and_then(Value::as_bool).unwrap_or(true) };
+        let (fbx, report) = frg_io::to_fbx(&s.doc, &opts).map_err(fail)?;
+        args::write_atomic(&path, &fbx)?;
+        return Ok(json!({"path": path, "bytes": fbx.len(), "fbx": report}));
     }
     let bytes = if format == "glb" {
         let glb = frg_io::to_glb(&s.doc).map_err(fail)?;
@@ -156,7 +190,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "file_export",
             group: Group::File,
             label: "Export Model",
-            description: "Write the document as GLB 2.0, glTF with a .bin, or VRM 1.0, keeping the skeleton, skin weights, hierarchy and morph targets. VRM needs the required humanoid bones (see vrm.state) and writes VRMC_vrm with meta, humanoid, expressions and look-at, plus VRMC_springBone when springs exist.",
+            description: "Write the document as GLB 2.0, glTF with a .bin, or VRM 1.0, keeping the skeleton, skin weights, hierarchy and morph targets. VRM needs the required humanoid bones (see vrm.state) and writes VRMC_vrm with meta, humanoid, expressions and look-at, plus VRMC_springBone when springs exist; vrm_version 0 writes the VRM 0.x extension instead. Format bvh writes the skeleton and one clip (clip, unit, order, fps) as a Biovision file. Format fbx writes binary FBX 7.4 with the mesh, skin clusters, blend shapes, materials and every clip as an animation stack (axis y_up or z_up, unit m or cm, forward, embed_anim); the report lists counts and the axes written.",
             keys: &["Mod+Shift+E"],
             hints: WRITE,
             schema: export_schema,

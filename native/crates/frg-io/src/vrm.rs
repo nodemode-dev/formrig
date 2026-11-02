@@ -836,3 +836,404 @@ pub fn to_vrm(doc: &mut Document) -> Result<(Vec<u8>, Value), String> {
     });
     Ok((glb, report))
 }
+
+const V0_PRESETS: [(&str, &str); 17] = [
+    ("happy", "joy"),
+    ("angry", "angry"),
+    ("sad", "sorrow"),
+    ("relaxed", "fun"),
+    ("aa", "a"),
+    ("ih", "i"),
+    ("ou", "u"),
+    ("ee", "e"),
+    ("oh", "o"),
+    ("blink", "blink"),
+    ("blinkLeft", "blink_l"),
+    ("blinkRight", "blink_r"),
+    ("lookUp", "lookup"),
+    ("lookDown", "lookdown"),
+    ("lookLeft", "lookleft"),
+    ("lookRight", "lookright"),
+    ("neutral", "neutral"),
+];
+
+fn v0_bone(slot: &str) -> String {
+    for side in ["left", "right"] {
+        match slot.strip_prefix(side) {
+            Some("ThumbMetacarpal") => return format!("{side}ThumbProximal"),
+            Some("ThumbProximal") => return format!("{side}ThumbIntermediate"),
+            _ => {}
+        }
+    }
+    slot.to_string()
+}
+
+fn capital(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+fn r6d(x: f64) -> f64 {
+    (x * 1e6).round() / 1e6
+}
+
+fn unity(v: [f64; 3], flip: bool) -> Value {
+    let (x, z) = if flip { (-v[0], v[2]) } else { (v[0], -v[2]) };
+    json!({"x": r6d(x) + 0.0, "y": r6d(v[1]) + 0.0, "z": r6d(z) + 0.0})
+}
+
+fn turn_vec(v: &mut [f32; 3]) {
+    v[0] = -v[0];
+    v[2] = -v[2];
+}
+
+fn turn(doc: &mut Document) {
+    for n in doc.nodes.iter_mut() {
+        turn_vec(&mut n.translation);
+        n.rotation[0] = -n.rotation[0];
+        n.rotation[2] = -n.rotation[2];
+    }
+    for m in doc.meshes.iter_mut() {
+        m.positions.iter_mut().for_each(turn_vec);
+        m.normals.iter_mut().for_each(turn_vec);
+        for morph in m.morphs.iter_mut() {
+            morph.positions.iter_mut().for_each(turn_vec);
+            morph.normals.iter_mut().for_each(turn_vec);
+        }
+    }
+    if let Some(sk) = doc.skeleton.as_mut() {
+        for j in sk.joints.iter_mut() {
+            for c in 0..4 {
+                for r in 0..4 {
+                    if (c == 0 || c == 2) != (r == 0 || r == 2) {
+                        j.inverse_bind[c * 4 + r] = -j.inverse_bind[c * 4 + r];
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn subtree_len(doc: &Document, root: usize) -> usize {
+    let mut count = 0;
+    let mut stack = vec![root];
+    while let Some(n) = stack.pop() {
+        count += 1;
+        if let Some(node) = doc.nodes.get(n) {
+            stack.extend(node.children.iter().copied());
+        }
+        if count > doc.nodes.len() {
+            break;
+        }
+    }
+    count
+}
+
+fn spheres(shape: &Value) -> Vec<([f64; 3], f64)> {
+    if let Some(s) = shape.get("sphere") {
+        return vec![(triple(s.get("offset")).unwrap_or([0.0; 3]), finite(s.get("radius")).unwrap_or(0.0))];
+    }
+    let Some(c) = shape.get("capsule") else { return Vec::new() };
+    let a = triple(c.get("offset")).unwrap_or([0.0; 3]);
+    let b = triple(c.get("tail")).unwrap_or([0.0; 3]);
+    let r = finite(c.get("radius")).unwrap_or(0.0);
+    let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
+    let n = ((len / r.max(1e-4)).ceil() as usize + 1).clamp(2, 8);
+    (0..n)
+        .map(|k| {
+            let s = k as f64 / (n - 1) as f64;
+            ([a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s], r)
+        })
+        .collect()
+}
+
+fn meta0(m: &Value) -> Value {
+    let get = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or("");
+    let authors: Vec<&str> = m.get("authors").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    let on = |k: &str| m.get(k).and_then(Value::as_bool).unwrap_or(false);
+    let allowed = match get("avatarPermission") {
+        "everyone" => "Everyone",
+        "onlySeparatelyLicensedPerson" => "ExplicitlyLicensedPerson",
+        _ => "OnlyAuthor",
+    };
+    let yes = |b: bool| if b { "Allow" } else { "Disallow" };
+    let mut out = Map::new();
+    out.insert("title".into(), json!(get("name")));
+    out.insert("author".into(), json!(authors.join(", ")));
+    out.insert("allowedUserName".into(), json!(allowed));
+    out.insert("violentUssageName".into(), json!(yes(on("allowExcessivelyViolentUsage"))));
+    out.insert("sexualUssageName".into(), json!(yes(on("allowExcessivelySexualUsage"))));
+    out.insert("commercialUssageName".into(), json!(yes(get("commercialUsage") != "personalNonProfit")));
+    out.insert("otherPermissionUrl".into(), json!(""));
+    out.insert("texture".into(), json!(-1));
+    if on("allowRedistribution") {
+        out.insert("licenseName".into(), json!("Other"));
+        let other = get("otherLicenseUrl");
+        out.insert("otherLicenseUrl".into(), json!(if other.is_empty() { get("licenseUrl") } else { other }));
+    } else {
+        out.insert("licenseName".into(), json!("Redistribution_Prohibited"));
+    }
+    for (from, to) in [("version", "version"), ("contactInformation", "contactInformation")] {
+        if !get(from).is_empty() {
+            out.insert(to.into(), json!(get(from)));
+        }
+    }
+    let refs: Vec<&str> = m.get("references").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    if !refs.is_empty() {
+        out.insert("reference".into(), json!(refs.join(", ")));
+    }
+    Value::Object(out)
+}
+
+fn degree_map(look: &Value, key: &str) -> Value {
+    let r = look.get(key);
+    json!({
+        "curve": [0, 0, 0, 1, 1, 1, 1, 0],
+        "xRange": finite(r.and_then(|x| x.get("inputMaxValue"))).unwrap_or(90.0),
+        "yRange": finite(r.and_then(|x| x.get("outputScale"))).unwrap_or(10.0),
+    })
+}
+
+pub fn to_vrm0(doc: &Document) -> Result<(Vec<u8>, Value), String> {
+    let c = compile(doc);
+    let mut errors = c.analysis.errors.clone();
+    if errors.is_empty() {
+        for need in ["chest", "neck"] {
+            if !c.analysis.bones.contains_key(need) {
+                errors.push(format!("VRM 0.x requires a {need} bone and the skeleton has none"));
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("; "));
+    }
+    let sk = doc.skeleton.as_ref().ok_or_else(|| "the document has no skeleton".to_string())?;
+    let world = doc.world_matrices();
+    let at = |slot: &str| c.analysis.bones.get(slot).and_then(|j| joint_pos(doc, &world, *j));
+    let flip = match (at("leftUpperArm"), at("rightUpperArm")) {
+        (Some(l), Some(r)) => l.x >= r.x,
+        _ => true,
+    };
+    let mut work = doc.clone();
+    work.clips.clear();
+    if flip {
+        turn(&mut work);
+    }
+    let (mut root, bin) = gltf_out::build(&work, None)?;
+    let node_mesh: Vec<Option<usize>> = root
+        .get("nodes")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().map(|n| n.get("mesh").and_then(Value::as_u64).map(|m| m as usize)).collect())
+        .unwrap_or_default();
+    let mut notes: Vec<String> = Vec::new();
+    let empty: Vec<Value> = Vec::new();
+
+    let mut groups: Vec<Value> = Vec::new();
+    let mut overrides = false;
+    if let Some(e) = c.vrm.get("expressions") {
+        for (section, custom) in [("preset", false), ("custom", true)] {
+            let Some(map) = e.get(section).and_then(Value::as_object) else { continue };
+            for (key, def) in map {
+                let found = if custom { None } else { V0_PRESETS.iter().find(|(k, _)| k == key).map(|(_, p)| p.to_string()) };
+                let (name, preset) = match found {
+                    Some(p) => (capital(&p), p),
+                    None => (key.clone(), "unknown".to_string()),
+                };
+                let mut seen = HashSet::new();
+                let mut binds: Vec<Value> = Vec::new();
+                for b in def.get("morphTargetBinds").and_then(Value::as_array).unwrap_or(&empty) {
+                    let (Some(node), Some(index)) = (b.get("node").and_then(Value::as_u64), b.get("index").and_then(Value::as_u64)) else { continue };
+                    let Some(mesh) = node_mesh.get(node as usize).copied().flatten() else { continue };
+                    if seen.insert((mesh, index)) {
+                        let w = finite(b.get("weight")).unwrap_or(0.0).clamp(0.0, 1.0) * 100.0;
+                        binds.push(json!({"mesh": mesh, "index": index, "weight": r6d(w)}));
+                    }
+                }
+                for k in ["overrideBlink", "overrideLookAt", "overrideMouth"] {
+                    if def.get(k).and_then(Value::as_str).is_some_and(|m| m != "none") {
+                        overrides = true;
+                    }
+                }
+                groups.push(json!({
+                    "name": name,
+                    "presetName": preset,
+                    "binds": binds,
+                    "isBinary": def.get("isBinary").and_then(Value::as_bool).unwrap_or(false),
+                    "materialValues": [],
+                }));
+            }
+        }
+    }
+    if overrides {
+        notes.push("expression override modes exist only in VRM 1.0 and were left out".into());
+    }
+
+    let mut collider_groups: Vec<Value> = Vec::new();
+    let mut bone_groups: Vec<Value> = Vec::new();
+    if let Some(sp) = &c.spring {
+        let colliders = sp.get("colliders").and_then(Value::as_array).unwrap_or(&empty);
+        let mut group_map: Vec<Vec<usize>> = Vec::new();
+        let mut capsules = 0usize;
+        for g in sp.get("colliderGroups").and_then(Value::as_array).unwrap_or(&empty) {
+            let mut by_node: Vec<(u64, Vec<Value>)> = Vec::new();
+            for ci in g.get("colliders").and_then(Value::as_array).unwrap_or(&empty).iter().filter_map(Value::as_u64) {
+                let Some(col) = colliders.get(ci as usize) else { continue };
+                let Some(node) = col.get("node").and_then(Value::as_u64) else { continue };
+                let shape = col.get("shape").cloned().unwrap_or(Value::Null);
+                if shape.get("capsule").is_some() {
+                    capsules += 1;
+                }
+                let at = match by_node.iter().position(|(n, _)| *n == node) {
+                    Some(p) => p,
+                    None => {
+                        by_node.push((node, Vec::new()));
+                        by_node.len() - 1
+                    }
+                };
+                for (o, r) in spheres(&shape) {
+                    by_node[at].1.push(json!({"offset": unity(o, flip), "radius": r6d(r)}));
+                }
+            }
+            let mut idx = Vec::new();
+            for (node, cols) in by_node {
+                collider_groups.push(json!({"node": node, "colliders": cols}));
+                idx.push(collider_groups.len() - 1);
+            }
+            group_map.push(idx);
+        }
+        if capsules > 0 {
+            notes.push(format!("{capsules} capsule collider(s) were written as rows of spheres, VRM 0.x has spheres only"));
+        }
+        for s in sp.get("springs").and_then(Value::as_array).unwrap_or(&empty) {
+            let joints = s.get("joints").and_then(Value::as_array).unwrap_or(&empty);
+            let Some(first) = joints.first().and_then(|j| j.get("node")).and_then(Value::as_u64) else { continue };
+            let last = joints.last().and_then(|j| j.get("node")).and_then(Value::as_u64).unwrap_or(first);
+            let used = &joints[..joints.len().saturating_sub(1).max(1)];
+            let mean = |key: &str| used.iter().filter_map(|j| finite(j.get(key))).sum::<f64>() / used.len() as f64;
+            let dir = triple(joints[0].get("gravityDir")).unwrap_or([0.0, -1.0, 0.0]);
+            let name = s.get("name").and_then(Value::as_str).unwrap_or("spring");
+            let hits: Vec<usize> = s
+                .get("colliderGroups")
+                .and_then(Value::as_array)
+                .unwrap_or(&empty)
+                .iter()
+                .filter_map(Value::as_u64)
+                .filter_map(|g| group_map.get(g as usize))
+                .flatten()
+                .copied()
+                .collect();
+            let covered = path_up(doc, last as usize, first as usize).len();
+            let below = subtree_len(doc, first as usize);
+            if below > covered {
+                notes.push(format!("spring {name}: VRM 0.x sways everything under the root, so {} more node(s) outside the chain will move too", below - covered));
+            }
+            let mut g = Map::new();
+            g.insert("comment".into(), json!(name));
+            g.insert("stiffiness".into(), json!(r6d(mean("stiffness"))));
+            g.insert("gravityPower".into(), json!(r6d(mean("gravityPower"))));
+            g.insert("gravityDir".into(), unity(dir, flip));
+            g.insert("dragForce".into(), json!(r6d(mean("dragForce"))));
+            g.insert("hitRadius".into(), json!(r6d(mean("hitRadius"))));
+            if let Some(center) = s.get("center").and_then(Value::as_u64) {
+                g.insert("center".into(), json!(center));
+            }
+            g.insert("bones".into(), json!([first]));
+            g.insert("colliderGroups".into(), json!(hits));
+            bone_groups.push(Value::Object(g));
+        }
+    }
+
+    let mut human: Vec<Value> = Vec::new();
+    for (slot, j) in &c.analysis.bones {
+        if let Some(joint) = sk.joints.get(*j) {
+            human.push(json!({"bone": v0_bone(slot), "node": joint.node, "useDefaultValues": true}));
+        }
+    }
+    let look = c.vrm.get("lookAt").cloned().unwrap_or(Value::Null);
+    let mut first_person = Map::new();
+    if let Some(head) = c.analysis.bones.get("head").and_then(|j| sk.joints.get(*j)) {
+        first_person.insert("firstPersonBone".into(), json!(head.node));
+    }
+    let offset = triple(look.get("offsetFromHeadBone")).unwrap_or([0.0, 0.06, 0.0]);
+    first_person.insert("firstPersonBoneOffset".into(), unity(offset, flip));
+    let mut annotations: Vec<Value> = Vec::new();
+    let mut seen_mesh = HashSet::new();
+    let flags = [("auto", "Auto"), ("both", "Both"), ("thirdPersonOnly", "ThirdPersonOnly"), ("firstPersonOnly", "FirstPersonOnly")];
+    for a in c.vrm.get("firstPerson").and_then(|f| f.get("meshAnnotations")).and_then(Value::as_array).unwrap_or(&empty) {
+        let Some(mesh) = a.get("node").and_then(Value::as_u64).and_then(|n| node_mesh.get(n as usize).copied().flatten()) else { continue };
+        let kind = a.get("type").and_then(Value::as_str).unwrap_or("auto");
+        let flag = flags.iter().find(|(k, _)| *k == kind).map_or("Auto", |(_, v)| *v);
+        if seen_mesh.insert(mesh) {
+            annotations.push(json!({"mesh": mesh, "firstPersonFlag": flag}));
+        }
+    }
+    first_person.insert("meshAnnotations".into(), Value::Array(annotations));
+    first_person.insert("lookAtTypeName".into(), json!(if look.get("type").and_then(Value::as_str) == Some("expression") { "BlendShape" } else { "Bone" }));
+    for (from, to) in [
+        ("rangeMapHorizontalInner", "lookAtHorizontalInner"),
+        ("rangeMapHorizontalOuter", "lookAtHorizontalOuter"),
+        ("rangeMapVerticalDown", "lookAtVerticalDown"),
+        ("rangeMapVerticalUp", "lookAtVerticalUp"),
+    ] {
+        first_person.insert(to.into(), degree_map(&look, from));
+    }
+
+    let materials: Vec<Value> = work
+        .materials
+        .iter()
+        .map(|m| {
+            json!({
+                "name": m.name,
+                "shader": "VRM_USE_GLTFSHADER",
+                "renderQueue": if m.base_color[3] < 1.0 { 3000 } else { 2000 },
+                "floatProperties": {},
+                "vectorProperties": {},
+                "textureProperties": {},
+                "keywordMap": {},
+                "tagMap": {},
+            })
+        })
+        .collect();
+
+    let mut ext = Map::new();
+    ext.insert("exporterVersion".into(), json!(format!("FormRig-{}", frg_core::ENGINE_VERSION)));
+    ext.insert("meta".into(), meta0(&c.vrm["meta"]));
+    ext.insert(
+        "humanoid".into(),
+        json!({"humanBones": human, "armStretch": 0.05, "legStretch": 0.05, "upperArmTwist": 0.5, "lowerArmTwist": 0.5, "upperLegTwist": 0.5, "lowerLegTwist": 0.5, "feetSpacing": 0, "hasTranslationDoF": false}),
+    );
+    ext.insert("firstPerson".into(), Value::Object(first_person));
+    ext.insert("blendShapeMaster".into(), json!({"blendShapeGroups": groups}));
+    ext.insert("secondaryAnimation".into(), json!({"boneGroups": bone_groups, "colliderGroups": collider_groups}));
+    ext.insert("materialProperties".into(), Value::Array(materials));
+
+    let Some(obj) = root.as_object_mut() else { return Err("the glTF root is not an object".into()) };
+    obj.insert("extensionsUsed".into(), json!(["VRM"]));
+    obj.insert("extensions".into(), json!({"VRM": Value::Object(ext)}));
+    let mut carried = Map::new();
+    for k in CARRIED {
+        if let Some(v) = doc.ext.get(k) {
+            carried.insert(k.into(), v.clone());
+        }
+    }
+    if carried.is_empty() {
+        obj.remove("extras");
+    } else {
+        obj.insert("extras".into(), json!({"formrig": carried}));
+    }
+    let glb = gltf_out::pack(&root, bin)?;
+    let mut warnings: Vec<String> = c.analysis.warnings.iter().filter(|w| !w.contains("VRM 1.0 characters face +Z")).cloned().collect();
+    if flip {
+        warnings.push("the model was turned 180 degrees about Y, because VRM 0.x characters face -Z".into());
+    }
+    warnings.extend(notes);
+    let report = json!({
+        "version": "0",
+        "humanoid": c.analysis.bones.len(),
+        "turned": flip,
+        "expressions": c.expressions,
+        "spring": {"colliderGroups": collider_groups.len(), "boneGroups": bone_groups.len(), "source": c.springs},
+        "warnings": warnings,
+    });
+    Ok((glb, report))
+}
