@@ -29,6 +29,9 @@ frg-raster = { path = "crates/frg-raster" }
 frg-morph = { path = "crates/frg-morph" }
 frg-spring = { path = "crates/frg-spring" }
 frg-lipsync = { path = "crates/frg-lipsync" }
+frg-convert = { path = "crates/frg-convert" }
+frg-retarget = { path = "crates/frg-retarget" }
+frg-export = { path = "crates/frg-export" }
 glam = "0.34"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

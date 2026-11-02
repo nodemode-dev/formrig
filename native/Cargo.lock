@@ -116,8 +116,10 @@ dependencies = [
  "frg-analyze",
  "frg-anim",
  "frg-control",
+ "frg-convert",
  "frg-core",
  "frg-drive",
+ "frg-export",
  "frg-face",
  "frg-facefit",
  "frg-helpers",
@@ -126,6 +128,7 @@ dependencies = [
  "frg-morph",
  "frg-quality",
  "frg-raster",
+ "frg-retarget",
  "frg-rig",
  "frg-skin",
  "frg-spring",
@@ -148,6 +151,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-convert"
+version = "0.5.0"
+dependencies = [
+ "frg-core",
+ "frg-rig",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-core"
 version = "0.5.0"
 dependencies = [
@@ -161,6 +175,17 @@ version = "0.5.0"
 dependencies = [
  "frg-anim",
  "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-export"
+version = "0.5.0"
+dependencies = [
+ "frg-core",
+ "frg-io",
  "glam",
  "serde",
  "serde_json",
@@ -260,6 +285,18 @@ version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-face",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-retarget"
+version = "0.5.0"
+dependencies = [
+ "frg-anim",
+ "frg-core",
+ "frg-rig",
  "glam",
  "serde",
  "serde_json",
