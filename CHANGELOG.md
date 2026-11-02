@@ -2,6 +2,16 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.5.0 · 2026-11-02
+
+- Face: the new Face tab finds the face parts (skin, eyeballs, teeth, tongue, hair), places 41 face landmarks geometrically or with the optional MediaPipe add-on (downloaded only when you accept its licence), lets you drag them in the viewport, and builds a face rig in three tiers (jaw and eyes; plus lids, tongue and teeth; plus lip, brow, cheek and nostril joints) with a look-at target.
+- Face shapes: Generate fits a bundled face template (ICT-FaceKit Light, MIT) to the head and writes the 52 ARKit blendshapes, extension and viseme shapes, the 18 VRM expression presets and the 15 visemes, in about 23 seconds on an MPFB2 head. Blinks close the lids and the lips seal. Every shape has a live slider and can be scaled, mirrored, smoothed, reset, renamed, duplicated or sculpted in the viewport, and custom expressions can be built and baked.
+- Secondary motion: spring chains from joints or straight from a hair part, colliders placed on the body automatically, live preview while posing or playing, and a VRChat PhysBones parameter map.
+- Lip sync: import a WAV and FormRig makes a viseme track on the face, with the audio kept in step with the clip strip. Basic needs nothing extra; Rhubarb Lip Sync is an optional add-on; Audio2Face-3D has a slot.
+- VRM 1.0 export with humanoid bones, expressions, look-at, spring bones and the licence fields from the new Export pane.
+- CMU motion capture: FormRig reads ASF/AMC files, and five CMU clips (walk, run, jump, chicken dance, wave) join the library with the site's terms and acknowledgement.
+- Every new interface string is translated in all 29 languages.
+
 ## 0.4.0 · 2026-11-02
 
 - Controls: Build controls adds an animator's control rig to a bound character without touching its skeleton: IK and FK arms and legs with snapping between them (the hand stays put to well under a millimetre), soft IK and stretch, foot roll, bank and toe controls, finger curl, spread and fist, a spline spine, spaces and pinning. Pose mode shows the control shapes in the viewport with move and rotate handles, a click-to-select body picker, and Key pose writes the pose into a clip. A pose solves in about a millisecond.

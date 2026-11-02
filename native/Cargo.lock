@@ -95,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "frg-analyze"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "glam",
@@ -103,7 +103,7 @@ dependencies = [
 
 [[package]]
 name = "frg-anim"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "glam",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "frg-commands"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-analyze",
  "frg-anim",
@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "frg-control"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-anim",
  "frg-core",
@@ -149,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "frg-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "glam",
  "serde_json",
@@ -157,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "frg-drive"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-anim",
  "frg-core",
@@ -168,7 +168,7 @@ dependencies = [
 
 [[package]]
 name = "frg-face"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -179,7 +179,7 @@ dependencies = [
 
 [[package]]
 name = "frg-facefit"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-face",
@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "frg-helpers"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "frg-io"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-anim",
  "frg-core",
@@ -214,7 +214,7 @@ dependencies = [
 
 [[package]]
 name = "frg-lipsync"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-facefit",
@@ -224,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "frg-morph"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "glam",
@@ -234,7 +234,7 @@ dependencies = [
 
 [[package]]
 name = "frg-py"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-commands",
  "frg-core",
@@ -246,7 +246,7 @@ dependencies = [
 
 [[package]]
 name = "frg-quality"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "frg-raster"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-face",
@@ -267,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "frg-rig"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "glam",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "frg-skin"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-analyze",
  "frg-core",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "frg-spring"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -297,7 +297,7 @@ dependencies = [
 
 [[package]]
 name = "frg-weights"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "glam",
