@@ -52,7 +52,7 @@ fn clip_props() -> Value {
 fn build_schema() -> Value {
     json!({
         "type": "object",
-        "properties": {"options": {"type": "object", "description": "fingers (bool, default true: curl, spread and fist), finger_controls (bool, default true: FK control per finger joint), ik (bool, default true), spine (\"spline\" or \"fk\")."}},
+        "properties": {"options": {"type": "object", "description": "fingers (bool, default true: curl, spread and fist), finger_controls (bool, default true: FK control per finger joint), ik (bool, default true), spine (\"spline\" or \"fk\"), eyes (bool, default true: an eye target and aim when eye joints exist), spline_chains (bool, default true: tail, tentacle and neck chains of 4 or more joints in creature templates get spline IK with curve controls), digitigrade (\"auto\", \"on\" or \"off\", default auto: legs with a hock, and quadruped and bird legs, use the three bone solver)."}},
         "required": [],
         "additionalProperties": false
     })
@@ -121,6 +121,9 @@ fn build(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
                 ("finger_controls", Value::Bool(b)) => options.finger_controls = *b,
                 ("ik", Value::Bool(b)) => options.ik = *b,
                 ("spine", Value::String(m)) if m == "spline" || m == "fk" => options.spine = m.clone(),
+                ("eyes", Value::Bool(b)) => options.eyes = *b,
+                ("spline_chains", Value::Bool(b)) => options.spline_chains = *b,
+                ("digitigrade", Value::String(m)) if matches!(m.as_str(), "auto" | "on" | "off") => options.digitigrade = m.clone(),
                 _ => return Err(bad(format!("unknown or invalid option {k}"))),
             }
         }
@@ -235,8 +238,178 @@ fn remove(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
     Ok(json!({"removed": true}))
 }
 
+fn limb_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "limb": {"type": "string", "description": "Limb id from control.state."},
+            "settings": {"type": "object", "description": "Any subset of: solver (two_bone, leg3, spline or fk), coupling_k (0 to 2, hock flexion per degree of stifle flexion), bias ([b1, b2], 0 to 4), hock_min and hock_max (degrees of hock flexion), soft_reach (0.5 to 1, share of full reach where easing starts), stretch (0 to 1), fit (fixed, stretch or blend), stretch_amount (0 to 1, blend), curve (bezier, catmull_rom or bspline), even_divisions (bool), twist_start and twist_end (degrees), twist_ease (linear, ease_in, ease_out or ease_in_out)."}
+        },
+        "required": ["limb", "settings"],
+        "additionalProperties": false
+    })
+}
+
+fn eyes_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "convergence": {"type": "number", "description": "0 gives parallel gaze, 1 aims each eye at the target from its own position."},
+            "ranges": {"type": "object", "description": "Degrees from straight ahead: inner, outer, up, down (0 to 90). Written to the VRM look at range maps."},
+            "head_follow": {"type": "number", "description": "0 to 1: how far the head turns toward the target before the eyes."},
+            "distance": {"type": "number", "description": "Rest distance of the eye target in front of the face, metres."},
+            "enabled": {"type": "boolean"}
+        },
+        "required": [],
+        "additionalProperties": false
+    })
+}
+
+fn piston_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "body": {"type": "string", "description": "Joint name of the cylinder part."},
+            "rod": {"type": "string", "description": "Joint name of the rod part."},
+            "name": {"type": "string", "description": "Piston name; derived from the body joint when absent."},
+            "mode": {"type": "string", "enum": ["fixed", "stretch"], "description": "fixed turns both parts toward each other; stretch also scales the cylinder along its axis."},
+            "stroke_min": {"type": "number", "description": "Shortest anchor distance, metres."},
+            "stroke_max": {"type": "number", "description": "Longest anchor distance, metres."},
+            "max_aim": {"type": "number", "description": "Largest swing from the mounted pose, degrees."}
+        },
+        "required": ["body", "rod"],
+        "additionalProperties": false
+    })
+}
+
+fn piston_remove_schema() -> Value {
+    json!({"type": "object", "properties": {"name": {"type": "string", "description": "Piston name from control.state."}}, "required": ["name"], "additionalProperties": false})
+}
+
+fn fit_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "limb": {"type": "string", "description": "Limb id of a leg with a hock."},
+            "clip": {"type": "integer", "description": "Clip index to fit from."}
+        },
+        "required": ["limb", "clip"],
+        "additionalProperties": false
+    })
+}
+
+fn limb(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let id = name_of(a, "limb")?.to_string();
+    let settings = a.get("settings").filter(|v| v.is_object()).ok_or_else(|| bad("settings must be an object"))?;
+    let mut rig = rig_of(s)?;
+    frg_control::set_limb(&mut rig, &id, settings).map_err(failed)?;
+    commit(s, "Limb Settings", &rig);
+    Ok(rig.limb(&id).map(frg_control::limb_json).unwrap_or(Value::Null))
+}
+
+fn eyes(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let mut rig = rig_of(s)?;
+    let rec = frg_control::set_eyes(&mut rig, a).map_err(failed)?;
+    commit(s, "Eye Aim", &rig);
+    Ok(serde_json::to_value(rec).unwrap_or(Value::Null))
+}
+
+fn piston(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let amount = |k: &str| -> Result<Option<f32>, CommandError> {
+        match a.get(k) {
+            None | Some(Value::Null) => Ok(None),
+            Some(v) => v.as_f64().filter(|f| f.is_finite()).map(|f| Some(f as f32)).ok_or_else(|| bad(format!("{k} must be a number"))),
+        }
+    };
+    let args = frg_control::PistonArgs {
+        name: a.get("name").and_then(Value::as_str).map(str::to_string).filter(|n| !n.is_empty()),
+        body: name_of(a, "body")?.to_string(),
+        rod: name_of(a, "rod")?.to_string(),
+        mode: a.get("mode").and_then(Value::as_str).map(str::to_string),
+        stroke_min: amount("stroke_min")?,
+        stroke_max: amount("stroke_max")?,
+        max_aim: amount("max_aim")?,
+    };
+    let mut rig = rig_of(s)?;
+    let rec = frg_control::set_piston(&s.doc, &mut rig, &args).map_err(failed)?;
+    commit(s, "Piston", &rig);
+    Ok(serde_json::to_value(rec).unwrap_or(Value::Null))
+}
+
+fn piston_remove(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let name = name_of(a, "name")?.to_string();
+    let mut rig = rig_of(s)?;
+    frg_control::remove_piston(&mut rig, &name).map_err(failed)?;
+    commit(s, "Remove Piston", &rig);
+    Ok(json!({"removed": name}))
+}
+
+fn fit_coupling(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let id = name_of(a, "limb")?.to_string();
+    let clip = a.get("clip").and_then(Value::as_u64).ok_or_else(|| bad("clip must be a clip index"))? as usize;
+    let mut rig = rig_of(s)?;
+    let fit = frg_control::fit_coupling(&s.doc, &mut rig, &id, clip).map_err(failed)?;
+    commit(s, "Fit Coupling", &rig);
+    Ok(json!({"limb": id, "k": fit.k, "unclamped_k": fit.raw, "rms_hock_error_deg": fit.rms_deg, "samples": fit.samples, "stifle_range_deg": fit.stifle_range, "hock_range_deg": fit.hock_range}))
+}
+
 pub(crate) fn commands() -> Vec<Command> {
     vec![
+        Command {
+            id: "control.limb",
+            mcp: "control_limb",
+            group: Group::Control,
+            label: "Limb Solver Settings",
+            description: "Set the solver and its settings for one limb: two bone, three bone digitigrade (coupling, bias, hock limits, soft reach, stretch), spline (fit, curve, even divisions, twist with easing) or forward kinematics. Any subset of the settings; returns the limb record with its current settings. Switching a tail, tentacle or neck between spline and forward kinematics swaps its controls.",
+            keys: &[],
+            hints: WRITE,
+            schema: limb_schema,
+            run: limb,
+        },
+        Command {
+            id: "control.eyes",
+            mcp: "control_eyes",
+            group: Group::Control,
+            label: "Eye Aim",
+            description: "Set the eye aim: convergence, the four limits in degrees (inner, outer, up, down), how far the head follows, the rest distance of the eye target and whether the aim is on. Each eye swings toward the eye target control inside its limits; the limits are also written to the VRM look at ranges. Returns the eye aim record.",
+            keys: &[],
+            hints: WRITE,
+            schema: eyes_schema,
+            run: eyes,
+        },
+        Command {
+            id: "control.piston",
+            mcp: "control_piston",
+            group: Group::Control,
+            label: "Add or Update Piston",
+            description: "Add a piston from a body joint and a rod joint, or update the one that has them: both parts turn toward each other's pivot without rolling, with a swing limit; fixed keeps their size, stretch scales the cylinder along its axis within the stroke range. Returns the piston record.",
+            keys: &[],
+            hints: WRITE,
+            schema: piston_schema,
+            run: piston,
+        },
+        Command {
+            id: "control.piston_remove",
+            mcp: "control_piston_remove",
+            group: Group::Control,
+            label: "Remove Piston",
+            description: "Remove a piston and its control. The joints are untouched.",
+            keys: &[],
+            hints: crate::DESTROY,
+            schema: piston_remove_schema,
+            run: piston_remove,
+        },
+        Command {
+            id: "control.fit_coupling",
+            mcp: "control_fit_coupling",
+            group: Group::Control,
+            label: "Fit Hock Coupling",
+            description: "Fit the hock coupling of a leg from a clip: the least squares slope of hock flexion against stifle flexion, clamped to 0.25 to 1.5, stored on the limb. Returns k, the unclamped slope and the RMS hock error in degrees.",
+            keys: &[],
+            hints: WRITE,
+            schema: fit_schema,
+            run: fit_coupling,
+        },
         Command {
             id: "control.build",
             mcp: "control_build",
@@ -253,7 +426,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "control_state",
             group: Group::Control,
             label: "Control State",
-            description: "The control rig: controls with name, kind, shape, colour token, side, layer, limb, joint, space and spaces, size, default gizmo, stored t and r and attributes with value, range and default; the layers and the limb records.",
+            description: "The control rig: controls with name, kind, shape, colour token, side, layer, limb, joint, space and spaces, size, default gizmo, stored t and r and attributes with value, range and default; the layers and the limb records with their solver and settings; the eye aim record and the pistons. New control kinds: eye_target (where the eyes look), spline_ctl (curve controls of a spline limb, with limb and index) and piston.",
             keys: &[],
             hints: READ,
             schema: none_schema,

@@ -451,6 +451,19 @@ fn look_at(doc: &Document, bones: &BTreeMap<String, usize>, presets: &HashSet<St
         _ => "expression",
     };
     let scale = if kind == "bone" { 10.0 } else { 1.0 };
+    let mut l = l;
+    if let (true, Some(r), Some(map)) = (kind == "bone", doc.ext.get("control").and_then(|c| c.get("eyes")).and_then(|e| e.get("ranges")), Some(&mut l)) {
+        if !map.is_object() {
+            *map = json!({});
+        }
+        for (key, name) in [("rangeMapHorizontalInner", "inner"), ("rangeMapHorizontalOuter", "outer"), ("rangeMapVerticalDown", "down"), ("rangeMapVerticalUp", "up")] {
+            if let Some(deg) = finite(r.get(name)).filter(|d| (0.0..=180.0).contains(d)) {
+                if map.get(key).is_none() {
+                    map[key] = json!({"inputMaxValue": deg, "outputScale": deg});
+                }
+            }
+        }
+    }
     let head = bones.get("head").and_then(|j| joint_pos(doc, world, *j));
     let eye_mid = if eyes {
         match (bones.get("leftEye").and_then(|j| joint_pos(doc, world, *j)), bones.get("rightEye").and_then(|j| joint_pos(doc, world, *j))) {

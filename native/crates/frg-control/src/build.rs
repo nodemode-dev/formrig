@@ -2,8 +2,9 @@ use std::collections::HashSet;
 
 use frg_core::{Document, Side};
 use frg_rig::{Limb, LimbKind};
+use glam::{Mat4, Vec3};
 
-use crate::model::{Attr, Control, FingerRec, Layer, LimbRec, Options, Rig};
+use crate::model::{Attr, Control, EyeRanges, EyeRec, FingerRec, Layer, LimbRec, Options, PistonRec, Rig, Settings};
 
 pub struct Build {
     pub rig: Rig,
@@ -145,6 +146,8 @@ fn finger_name(limb: &Limb, n: usize) -> String {
 pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result<Build, String> {
     let sk = doc.skeleton.as_ref().filter(|s| !s.joints.is_empty()).ok_or("the document has no skeleton to build controls on")?;
     let limbs = frg_rig::limbs(doc);
+    let template = doc.rig.template.map(|t| t.kind);
+    let world = doc.world_matrices();
     let name = |i: usize| sk.joints[i].name.clone();
     let mut warnings = Vec::new();
     let mut taken: HashSet<String> = HashSet::new();
@@ -204,7 +207,7 @@ pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result
         let id = unique(&mut taken, format!("{}{}", base_id(l), suffix(l.side)));
         let sfx = suffix(l.side);
         let joints: Vec<String> = l.joints.iter().map(|j| name(*j)).collect();
-        let mut rec = LimbRec { id: id.clone(), kind: kind_name(l.kind).into(), side: side_name(l.side).into(), name: l.name.clone(), joints: joints.clone(), fingers: Vec::new(), toes: None, tip: None };
+        let mut rec = LimbRec { id: id.clone(), kind: kind_name(l.kind).into(), side: side_name(l.side).into(), name: l.name.clone(), joints: joints.clone(), fingers: Vec::new(), toes: None, tip: None, solver: String::new(), settings: Settings::default() };
         match l.kind {
             LimbKind::Spine => {
                 if let Some(h) = l.joints.first() {
@@ -235,6 +238,11 @@ pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result
                         c.attrs.push(attr("follow", 1.0, 0.0, 1.0, false, false));
                     }
                     controls.push(c);
+                }
+                if options.spline_chains && frg_rig::uses_spline(l, template) {
+                    rec.solver = "spline".into();
+                    rec.settings.curve = default_curve(spline_count(joints.len())).into();
+                    controls.extend(spline_controls(&rec, &mut taken));
                 }
             }
             LimbKind::Head => {
@@ -337,20 +345,12 @@ pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result
                 }
             }
             LimbKind::Tail | LimbKind::Tentacle => {
-                let count = joints.len().min(3);
-                let labels: &[&str] = match count {
-                    1 => &["base"],
-                    2 => &["base", "tip"],
-                    _ => &["base", "mid", "tip"],
-                };
-                for (k, lab) in labels.iter().enumerate() {
-                    let u = if count == 1 { 0.0 } else { k as f32 / (count - 1) as f32 };
-                    let at = ((u * (joints.len() - 1) as f32).round() as usize).min(joints.len() - 1);
-                    let n = unique(&mut taken, format!("{id}_{lab}"));
-                    let mut c = control(Spec { name: &n, kind: "chain", shape: "circle", layer: "body", limb: &id, joint: &joints[at], side: l.side, size: 1.0, gizmo: "rotate" });
-                    c.index = k as u32;
-                    c.of = count as u32;
-                    controls.push(c);
+                if options.spline_chains && frg_rig::uses_spline(l, template) {
+                    rec.solver = "spline".into();
+                    rec.settings.curve = default_curve(spline_count(joints.len())).into();
+                    controls.extend(spline_controls(&rec, &mut taken));
+                } else {
+                    controls.extend(chain_controls(&rec, &mut taken));
                 }
             }
             _ => {
@@ -367,6 +367,14 @@ pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result
                 }
             }
         }
+        if matches!(l.kind, LimbKind::Leg | LimbKind::HindLeg) && options.ik && frg_rig::uses_leg3(l, template, &options.digitigrade) {
+            rec.solver = "leg3".into();
+            let at = |i: usize| world.get(sk.joints[l.joints[i]].node).map_or(Vec3::ZERO, |m| m.w_axis.truncate());
+            let n = l.joints.len();
+            let lengths = [(at(1) - at(0)).length(), (at(2) - at(1)).length(), (at(n - 1) - at(2)).length()];
+            rec.settings.coupling_k = frg_rig::coupling_preset(template, lengths);
+        }
+        rec.solver = rec.solver_name().to_string();
         recs.push(rec);
     }
 
@@ -383,8 +391,30 @@ pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result
         warnings.push("no spine was recognised, so there is no hips or chest control".into());
     }
     let layers = ["body", "arms", "legs", "fingers", "face", "tweaks"].iter().map(|n| Layer { name: n.to_string(), visible: true }).collect();
-    let mut rig = Rig { version: 1, options, layers, limbs: recs, controls };
+    let eyes = if options.eyes { eye_record(doc, &limbs, &world) } else { None };
+    if eyes.is_some() {
+        controls.push(eye_control(&mut taken));
+    }
+    let mut rig = Rig { version: 1, options, layers, limbs: recs, controls, eyes, pistons: Vec::new() };
     if let Some(old) = previous {
+        for l in rig.limbs.iter_mut() {
+            if let Some(o) = old.limb(&l.id) {
+                l.settings = o.settings.clone();
+            }
+        }
+        if let (Some(e), Some(o)) = (rig.eyes.as_mut(), old.eyes.as_ref()) {
+            e.enabled = o.enabled;
+            e.convergence = o.convergence;
+            e.ranges = o.ranges.clone();
+            e.head_follow = o.head_follow;
+            e.distance = o.distance;
+        }
+        for p in old.pistons.iter().filter(|p| sk.joints.iter().any(|j| j.name == p.body) && sk.joints.iter().any(|j| j.name == p.rod)) {
+            rig.pistons.push(p.clone());
+            if let Some(c) = old.control(&p.name) {
+                rig.controls.push(c.clone());
+            }
+        }
         for c in rig.controls.iter_mut() {
             if let Some(o) = old.control(&c.name) {
                 c.t = o.t;
@@ -406,4 +436,97 @@ pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result
         }
     }
     Ok(Build { rig, warnings })
+}
+
+pub(crate) fn spline_count(joints: usize) -> usize {
+    match joints {
+        0..=7 => 4,
+        8..=12 => 5,
+        _ => 6,
+    }
+}
+
+pub(crate) fn default_curve(count: usize) -> &'static str {
+    if count == 4 {
+        "bezier"
+    } else {
+        "catmull_rom"
+    }
+}
+
+fn side_of(rec: &LimbRec) -> Side {
+    Side::parse(&rec.side)
+}
+
+pub(crate) fn spline_controls(rec: &LimbRec, taken: &mut HashSet<String>) -> Vec<Control> {
+    let count = spline_count(rec.joints.len());
+    (0..count)
+        .map(|k| {
+            let n = unique(taken, format!("{}_curve_{}", rec.id, k + 1));
+            let mut c = control(Spec { name: &n, kind: "spline_ctl", shape: "sphere", layer: "body", limb: &rec.id, joint: &rec.joints[0], side: side_of(rec), size: 0.9, gizmo: "translate" });
+            c.index = k as u32;
+            c.of = count as u32;
+            c
+        })
+        .collect()
+}
+
+pub(crate) fn chain_controls(rec: &LimbRec, taken: &mut HashSet<String>) -> Vec<Control> {
+    let joints = &rec.joints;
+    let count = joints.len().min(3);
+    let labels: &[&str] = match count {
+        1 => &["base"],
+        2 => &["base", "tip"],
+        _ => &["base", "mid", "tip"],
+    };
+    let mut out = Vec::new();
+    for (k, lab) in labels.iter().enumerate() {
+        let u = if count == 1 { 0.0 } else { k as f32 / (count - 1) as f32 };
+        let at = ((u * (joints.len() - 1) as f32).round() as usize).min(joints.len() - 1);
+        let n = unique(taken, format!("{}_{lab}", rec.id));
+        let mut c = control(Spec { name: &n, kind: "chain", shape: "circle", layer: "body", limb: &rec.id, joint: &joints[at], side: side_of(rec), size: 1.0, gizmo: "rotate" });
+        c.index = k as u32;
+        c.of = count as u32;
+        out.push(c);
+    }
+    out
+}
+
+pub(crate) fn eye_control(taken: &mut HashSet<String>) -> Control {
+    let n = unique(taken, "eye_target".into());
+    let mut c = control(Spec { name: &n, kind: "eye_target", shape: "target", layer: "face", limb: "", joint: "", side: Side::Center, size: 1.2, gizmo: "translate" });
+    spaces(&mut c, &["master", "head", "chest", "world"], "master");
+    c
+}
+
+pub(crate) fn piston_control(name: &str, body: &str) -> Control {
+    control(Spec { name, kind: "piston", shape: "piston", layer: "body", limb: "", joint: body, side: Side::Center, size: 1.0, gizmo: "none" })
+}
+
+pub(crate) fn piston_rec(name: &str, body: &str, rod: &str, rest: f32) -> PistonRec {
+    PistonRec { name: name.into(), body: body.into(), rod: rod.into(), mode: "fixed".into(), stroke_min: rest * 0.5, stroke_max: rest * 1.5, max_aim: 35.0 }
+}
+
+fn eye_record(doc: &Document, limbs: &[Limb], world: &[Mat4]) -> Option<EyeRec> {
+    let sk = doc.skeleton.as_ref()?;
+    let eye = |side: Side| limbs.iter().find(|l| l.kind == LimbKind::Eye && l.side == side).and_then(|l| l.joints.first().copied());
+    let (left, right) = (eye(Side::Left), eye(Side::Right));
+    let any = left.or(right)?;
+    let pos = |j: usize| world.get(sk.joints[j].node).map_or(Vec3::ZERO, |m| m.w_axis.truncate());
+    let head = limbs.iter().find(|l| l.kind == LimbKind::Head).and_then(|l| l.joints.first().copied()).or(sk.joints[any].parent);
+    let distance = match (left, right) {
+        (Some(a), Some(b)) => 16.0 * (pos(a) - pos(b)).length(),
+        _ => doc.bounds().map_or(1.0, |b| 0.6 * (b.max[1] - b.min[1])),
+    };
+    let name = |j: Option<usize>| j.map(|j| sk.joints[j].name.clone()).unwrap_or_default();
+    Some(EyeRec {
+        enabled: true,
+        convergence: 1.0,
+        ranges: EyeRanges { inner: 20.0, outer: 30.0, up: 20.0, down: 25.0 },
+        head_follow: 0.0,
+        distance: distance.max(1e-3),
+        left: name(left),
+        right: name(right),
+        head: name(head),
+    })
 }

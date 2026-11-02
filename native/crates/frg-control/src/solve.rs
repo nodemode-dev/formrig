@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 
 use frg_core::{Clip, Document};
-use glam::{Mat4, Quat, Vec3};
+use glam::{DVec3, Mat4, Quat, Vec3};
 
 use crate::fingers::{self, Finger};
 use crate::foot::{self, Roll};
 use crate::ik::{self, Params};
+use crate::{aim, leg3, piston, spline};
 use crate::model::{Control, LimbRec, Rig};
 use crate::pose::{motion, quat_of, rigid, rot_of, Pose};
 use crate::spine;
@@ -212,6 +213,10 @@ impl<'a> Run<'a> {
         self.follow();
         self.hands();
         self.limbs(hips, chain.last().copied());
+        self.splines();
+        self.pistons();
+        let fwd = self.body_forward(hips, chain.last().copied());
+        self.eyes(fwd);
     }
 
     fn apply_fk(&mut self) {
@@ -221,7 +226,7 @@ impl<'a> Run<'a> {
                 self.cur.q[n] = (self.base.q[n] * self.v.r(c)).normalize();
             }
         }
-        for limb in rig.limbs.iter().filter(|l| l.kind == "tail" || l.kind == "tentacle") {
+        for limb in rig.limbs.iter().filter(|l| (l.kind == "tail" || l.kind == "tentacle") && l.solver_name() != "spline") {
             let nodes: Vec<usize> = limb.joints.iter().filter_map(|n| self.node(n)).collect();
             let rots: Vec<(f32, Quat)> = rig
                 .of_limb(&limb.id, "chain")
@@ -341,7 +346,7 @@ impl<'a> Run<'a> {
                 }
                 None => x.transform_point3(pole_b),
             };
-            if w <= 1e-3 {
+            if w <= 1e-3 || limb.solver_name() == "fk" {
                 continue;
             }
             let mut touched: Vec<usize> = nodes.clone();
@@ -352,7 +357,20 @@ impl<'a> Run<'a> {
                 self.cur.t[n] = self.base.t[n];
             }
             self.cur.fk();
-            ik::two_bone(self.cur, &nodes, target, end_rot, pole_t, Params { stretch: attr.stretch, soft: attr.soft });
+            let st = &limb.settings;
+            let three = limb.solver_name() == "leg3" && nodes.len() >= 4;
+            let par3 = leg3::Params {
+                b: [st.bias[0] as f64, (st.bias[1] * st.coupling_k) as f64],
+                hock_min: st.hock_min as f64,
+                hock_max: st.hock_max as f64,
+                soft: st.soft_reach as f64,
+                stretch: st.stretch as f64,
+                plain_stretch: attr.stretch as f64,
+                plain_soft: attr.soft as f64,
+            };
+            if !three || leg3::solve(self.cur, &nodes, target, end_rot, pole_t, &par3).is_none() {
+                ik::two_bone(self.cur, &nodes, target, end_rot, pole_t, Params { stretch: attr.stretch, soft: attr.soft });
+            }
             if let (Some(tn), Some(g)) = (toes, &geom) {
                 let tw = rot_of(&(x * tm)) * self.base.wq[tn];
                 let bend = Quat::from_axis_angle(rot_of(&x) * g.side, attr.toe_bend.to_radians());
@@ -368,6 +386,133 @@ impl<'a> Run<'a> {
                 }
                 self.cur.fk();
             }
+        }
+    }
+
+    fn splines(&mut self) {
+        let rig = self.rig;
+        for limb in rig.limbs.iter().filter(|l| l.solver_name() == "spline") {
+            let nodes: Vec<usize> = limb.joints.iter().filter_map(|n| self.node(n)).collect();
+            let mut ctl: Vec<&Control> = rig.of_limb(&limb.id, "spline_ctl").collect();
+            ctl.sort_by_key(|c| c.index);
+            if nodes.len() < 3 || ctl.len() < 3 {
+                continue;
+            }
+            let kind = spline::kind_of(&limb.settings.curve);
+            let joints: Vec<DVec3> = nodes.iter().map(|n| self.cur.pos(*n).as_dvec3()).collect();
+            let Some(old) = spline::fit(kind, &joints, ctl.len()) else { continue };
+            let mrot = self.cur.parent[nodes[0]].map(|p| self.cur.wq[p] * self.base.wq[p].inverse()).unwrap_or(Quat::IDENTITY);
+            let mut new = old.clone();
+            let mut moved = false;
+            for (k, c) in ctl.iter().enumerate() {
+                let t = self.v.t(c);
+                moved |= t.length() > 1e-9;
+                let off = (mrot * t).as_dvec3();
+                new[k] += off;
+                let at = |v: DVec3| Mat4::from_rotation_translation(mrot, v.as_vec3());
+                self.outs.push(CtlOut { name: c.name.clone(), world: at(old[k] + off), frame: at(old[k]) });
+            }
+            let st = &limb.settings;
+            if moved || st.twist_start != 0.0 || st.twist_end != 0.0 {
+                spline::solve(self.cur, &nodes, &old, &new, st);
+            }
+        }
+    }
+
+    fn pistons(&mut self) {
+        let rig = self.rig;
+        for rec in &rig.pistons {
+            let (Some(b), Some(r)) = (self.node(&rec.body), self.node(&rec.rod)) else { continue };
+            piston::solve(self.cur, self.base, b, r, rec);
+            if let Some(c) = rig.controls.iter().find(|c| c.kind == "piston" && c.name == rec.name) {
+                self.outs.push(CtlOut { name: c.name.clone(), world: rigid(self.cur.pos(b), self.cur.wq[b]), frame: rigid(self.base.pos(b), self.base.wq[b]) });
+            }
+        }
+    }
+
+    fn eyes(&mut self, fwd: Vec3) {
+        let rig = self.rig;
+        let Some(rec) = rig.eyes.as_ref() else { return };
+        let Some(tc) = rig.controls.iter().find(|c| c.kind == "eye_target") else { return };
+        let mut eyes: Vec<(usize, bool)> = Vec::new();
+        if let Some(n) = self.node(&rec.left) {
+            eyes.push((n, true));
+        }
+        if let Some(n) = self.node(&rec.right) {
+            eyes.push((n, false));
+        }
+        if eyes.is_empty() {
+            return;
+        }
+        let mid_of = |p: &Pose| eyes.iter().map(|e| p.pos(e.0)).sum::<Vec3>() / eyes.len() as f32;
+        let space = self.v.space(tc).to_string();
+        let sm = self.space_m(&space, "");
+        let (p, _, _) = self.anchored(tc, eyes[0].0, mid_of(self.base) + fwd * rec.distance);
+        let target = sm.transform_point3(p + self.v.t(tc));
+        self.outs.push(CtlOut { name: tc.name.clone(), world: sm * Mat4::from_translation(p + self.v.t(tc)), frame: sm * Mat4::from_translation(p) });
+        self.detail.insert(tc.name.clone(), Detail { space_m: sm, p, base_pos: p, base_rot: Quat::IDENTITY, foot: Mat4::IDENTITY });
+        if !rec.enabled {
+            return;
+        }
+        let rest = Pose::new(self.doc);
+        let head = self.node(&rec.head);
+        let l0 = Vec3::Y.cross(fwd).try_normalize().unwrap_or(Vec3::X);
+        let u0 = fwd.cross(l0);
+        let basis_of = |cur: &Pose| {
+            let rel = head.map_or(Quat::IDENTITY, |h| cur.wq[h] * rest.wq[h].inverse());
+            aim::Basis { l: rel * l0, u: rel * u0, f: rel * fwd }
+        };
+        let neutral = sm.transform_point3(p);
+        if (target - neutral).length_squared() < 1e-14 {
+            return;
+        }
+        let mut basis = basis_of(self.cur);
+        if let (Some(h), true) = (head, rec.head_follow > 1e-4) {
+            let follow = |to: Vec3, mid: Vec3, b: &aim::Basis| {
+                let dir = (to - mid).normalize_or_zero();
+                if dir == Vec3::ZERO {
+                    return Vec3::ZERO;
+                }
+                let (yaw, pitch) = aim::angles(dir, b);
+                aim::direction(aim::soft(yaw, 50.0) * rec.head_follow, aim::soft(pitch, 30.0) * rec.head_follow, b)
+            };
+            let mid = mid_of(self.cur);
+            let (from, to) = (follow(neutral, mid, &basis), follow(target, mid, &basis));
+            if from != Vec3::ZERO && to != Vec3::ZERO {
+                let r = (Quat::from_rotation_arc(from, to) * self.cur.wq[h]).normalize();
+                self.cur.set_world_rot(h, r);
+                self.cur.fk();
+                basis = basis_of(self.cur);
+            }
+        }
+        let mid = mid_of(self.cur);
+        let span = if eyes.len() == 2 { (self.cur.pos(eyes[0].0) - self.cur.pos(eyes[1].0)).length() } else { 0.04 * rec.distance };
+        let min_dist = 2.5 * span;
+        let neutral_now = head.map_or(neutral, |h| {
+            let rel = self.cur.wq[h] * self.base.wq[h].inverse();
+            self.cur.pos(h) + rel * (neutral - self.base.pos(h))
+        });
+        for (n, left) in eyes {
+            let g0 = aim::gaze(self.cur.pos(n), mid, neutral_now, rec.convergence, min_dist);
+            let g1 = aim::gaze(self.cur.pos(n), mid, target, rec.convergence, min_dist);
+            if g0 == Vec3::ZERO || g1 == Vec3::ZERO {
+                continue;
+            }
+            let (d0, _, _) = aim::limit(g0, &basis, left, &rec.ranges);
+            let (d1, _, _) = aim::limit(g1, &basis, left, &rec.ranges);
+            if d0 == Vec3::ZERO || d1 == Vec3::ZERO {
+                continue;
+            }
+            let mut r = (Quat::from_rotation_arc(d0, d1) * self.cur.wq[n]).normalize();
+            let now = (r * (rest.wq[n].inverse() * fwd)).normalize_or_zero();
+            if now != Vec3::ZERO {
+                let (capped, _, _) = aim::limit(now, &basis, left, &rec.ranges);
+                if capped != Vec3::ZERO {
+                    r = (Quat::from_rotation_arc(now, capped) * r).normalize();
+                }
+            }
+            self.cur.set_world_rot(n, r);
+            self.cur.fk();
         }
     }
 

@@ -79,7 +79,11 @@ impl Control {
     }
 
     pub fn is_placed(&self) -> bool {
-        matches!(self.kind.as_str(), "root" | "hips" | "chest" | "ik" | "pole")
+        matches!(self.kind.as_str(), "root" | "hips" | "chest" | "ik" | "pole" | "eye_target")
+    }
+
+    pub fn is_point(&self) -> bool {
+        matches!(self.kind.as_str(), "pole" | "eye_target")
     }
 }
 
@@ -103,6 +107,139 @@ pub struct LimbRec {
     pub toes: Option<String>,
     #[serde(default)]
     pub tip: Option<String>,
+    #[serde(default)]
+    pub solver: String,
+    #[serde(default)]
+    pub settings: Settings,
+}
+
+impl LimbRec {
+    pub fn solver_name(&self) -> &str {
+        if !self.solver.is_empty() {
+            return &self.solver;
+        }
+        match self.kind.as_str() {
+            "arm" | "leg" | "foreleg" | "hindleg" => "two_bone",
+            _ => "fk",
+        }
+    }
+
+    pub fn is_chain(&self) -> bool {
+        matches!(self.kind.as_str(), "tail" | "tentacle" | "neck")
+    }
+}
+
+fn half() -> f32 {
+    0.97
+}
+
+fn coupling() -> f32 {
+    1.0
+}
+
+fn bias() -> [f32; 2] {
+    [1.0, 1.0]
+}
+
+fn hock_lo() -> f32 {
+    5.0
+}
+
+fn hock_hi() -> f32 {
+    165.0
+}
+
+fn fixed() -> String {
+    "fixed".into()
+}
+
+fn bezier() -> String {
+    "bezier".into()
+}
+
+fn linear() -> String {
+    "linear".into()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Settings {
+    #[serde(default = "coupling")]
+    pub coupling_k: f32,
+    #[serde(default = "bias")]
+    pub bias: [f32; 2],
+    #[serde(default = "hock_lo")]
+    pub hock_min: f32,
+    #[serde(default = "hock_hi")]
+    pub hock_max: f32,
+    #[serde(default = "half")]
+    pub soft_reach: f32,
+    #[serde(default)]
+    pub stretch: f32,
+    #[serde(default = "fixed")]
+    pub fit: String,
+    #[serde(default)]
+    pub stretch_amount: f32,
+    #[serde(default = "bezier")]
+    pub curve: String,
+    #[serde(default)]
+    pub even_divisions: bool,
+    #[serde(default)]
+    pub twist_start: f32,
+    #[serde(default)]
+    pub twist_end: f32,
+    #[serde(default = "linear")]
+    pub twist_ease: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            coupling_k: coupling(),
+            bias: bias(),
+            hock_min: hock_lo(),
+            hock_max: hock_hi(),
+            soft_reach: half(),
+            stretch: 0.0,
+            fit: fixed(),
+            stretch_amount: 0.0,
+            curve: bezier(),
+            even_divisions: false,
+            twist_start: 0.0,
+            twist_end: 0.0,
+            twist_ease: linear(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EyeRanges {
+    pub inner: f32,
+    pub outer: f32,
+    pub up: f32,
+    pub down: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EyeRec {
+    pub enabled: bool,
+    pub convergence: f32,
+    pub ranges: EyeRanges,
+    pub head_follow: f32,
+    pub distance: f32,
+    pub left: String,
+    pub right: String,
+    pub head: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PistonRec {
+    pub name: String,
+    pub body: String,
+    pub rod: String,
+    pub mode: String,
+    pub stroke_min: f32,
+    pub stroke_max: f32,
+    pub max_aim: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -121,11 +258,21 @@ pub struct Options {
     pub ik: bool,
     #[serde(default)]
     pub spine: String,
+    #[serde(default = "yes")]
+    pub eyes: bool,
+    #[serde(default = "yes")]
+    pub spline_chains: bool,
+    #[serde(default = "auto")]
+    pub digitigrade: String,
+}
+
+fn auto() -> String {
+    "auto".into()
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { fingers: true, finger_controls: true, ik: true, spine: "spline".into() }
+        Options { fingers: true, finger_controls: true, ik: true, spine: "spline".into(), eyes: true, spline_chains: true, digitigrade: auto() }
     }
 }
 
@@ -141,6 +288,10 @@ pub struct Rig {
     pub limbs: Vec<LimbRec>,
     #[serde(default)]
     pub controls: Vec<Control>,
+    #[serde(default)]
+    pub eyes: Option<EyeRec>,
+    #[serde(default)]
+    pub pistons: Vec<PistonRec>,
 }
 
 impl Rig {

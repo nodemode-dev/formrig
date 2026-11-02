@@ -10,7 +10,7 @@ mod templates;
 
 pub use apply::{build, joint_extras, JointExtra};
 pub use edit::{joint_add, joint_move, joint_remove, joint_rename, joint_reparent, mirror_joints, roll};
-pub use limbs::{digitigrade, limbs, Limb, LimbKind};
+pub use limbs::{coupling_preset, digitigrade, limbs, uses_leg3, uses_spline, Limb, LimbKind};
 pub use orient::RollMode;
 pub use templates::{apply_template, mirror_point, normalize, symmetry};
 

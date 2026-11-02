@@ -16,10 +16,21 @@ fn attr_json(a: &model::Attr) -> Value {
 pub fn control_json(c: &Control) -> Value {
     json!({
         "name": c.name, "kind": c.kind, "shape": c.shape, "color": c.color, "side": c.side, "layer": c.layer,
-        "limb": c.limb, "joint": c.joint, "size": c.size, "gizmo": c.gizmo, "space": c.space, "spaces": c.spaces,
+        "limb": c.limb, "joint": c.joint, "index": c.index, "of": c.of, "size": c.size, "gizmo": c.gizmo, "space": c.space, "spaces": c.spaces,
         "default_space": c.default_space, "t": c.t, "r": c.r, "pinned": c.anchor.is_some(),
         "attrs": c.attrs.iter().map(attr_json).collect::<Vec<_>>(),
     })
+}
+
+fn piston_extra(rig: &Rig, c: &Control) -> Value {
+    let mut v = control_json(c);
+    if c.kind == "piston" {
+        if let Some(p) = rig.pistons.iter().find(|p| p.name == c.name) {
+            v["rod"] = json!(p.rod);
+            v["mode"] = json!(p.mode);
+        }
+    }
+    v
 }
 
 pub fn state(doc: &Document) -> Value {
@@ -29,8 +40,10 @@ pub fn state(doc: &Document) -> Value {
             "exists": !rig.controls.is_empty(),
             "options": rig.options,
             "layers": rig.layers,
-            "limbs": rig.limbs,
-            "controls": rig.controls.iter().map(control_json).collect::<Vec<_>>(),
+            "limbs": rig.limbs.iter().map(crate::advanced::limb_json).collect::<Vec<_>>(),
+            "eyes": rig.eyes,
+            "pistons": rig.pistons,
+            "controls": rig.controls.iter().map(|c| piston_extra(&rig, c)).collect::<Vec<_>>(),
         }),
     }
 }
@@ -108,7 +121,7 @@ pub fn set_space(doc: &Document, rig: &mut Rig, name: &str, space: &str, clip: O
     let d = before.detail.get(name).ok_or("the control has no solved state")?.clone();
     let t_old = Vec3::from(c.t);
     let r_old = quat_of(c.r);
-    let pole = c.kind == "pole";
+    let pole = c.is_point();
     let world_old = d.space_m.transform_point3(d.p + t_old);
     let x_old = motion(d.space_m, d.p, t_old, r_old);
     let mut trial = rig.clone();

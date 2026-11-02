@@ -205,6 +205,31 @@ fn label(side: Side, base: &str) -> String {
     }
 }
 
+pub fn uses_leg3(limb: &Limb, template: Option<frg_core::TemplateKind>, mode: &str) -> bool {
+    use frg_core::TemplateKind::{Bird, Quadruped};
+    if !matches!(limb.kind, LimbKind::Leg | LimbKind::HindLeg) || limb.joints.len() < 4 {
+        return false;
+    }
+    match mode {
+        "off" => false,
+        "on" => true,
+        _ => digitigrade(limb) || (matches!(template, Some(Quadruped | Bird)) && !limb.name.chars().any(|c| c.is_ascii_digit())),
+    }
+}
+
+pub fn uses_spline(limb: &Limb, template: Option<frg_core::TemplateKind>) -> bool {
+    use frg_core::TemplateKind::{Bird, Multileg, Quadruped, Tentacle};
+    matches!(limb.kind, LimbKind::Tail | LimbKind::Tentacle | LimbKind::Neck) && limb.joints.len() >= 4 && matches!(template, Some(Quadruped | Bird | Multileg | Tentacle))
+}
+
+pub fn coupling_preset(template: Option<frg_core::TemplateKind>, lengths: [f32; 3]) -> f32 {
+    match template {
+        Some(frg_core::TemplateKind::Bird) => 1.0,
+        _ if lengths[0] > 1e-9 && lengths[2] / lengths[0] >= 0.7 => 1.0,
+        _ => 0.75,
+    }
+}
+
 pub fn digitigrade(limb: &Limb) -> bool {
     matches!(limb.kind, LimbKind::Leg | LimbKind::HindLeg) && limb.joints.len() == 4 && !limb.name.chars().any(|c| c.is_ascii_digit())
 }
