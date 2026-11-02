@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshChain, placeholder } from './chain';
 import { DqBuffer } from './dq';
 import { patchFragment, patchVertex } from './glsl';
-import { fetchPack, type PackData } from './pack';
+import { fetchPack, toSkinSpace, type PackData } from './pack';
 import { buildRamp } from './ramp';
 import { deformStore, HEAT_LIMIT, type DeformMethod, type DeformSettings, type ViewState } from './store';
 
@@ -65,8 +65,7 @@ export class MeshDeform {
       uRamp: { value: RAMP },
       uDqTex: { value: this.dq.texture },
       uDmPos: tex(),
-      uDmT: tex(),
-      uDmN: tex(),
+      uDmR: tex(),
       uHeatTex: tex(),
     };
     this.weld = zeros(geo, 'aWeld', 1, this.count);
@@ -121,10 +120,9 @@ export class MeshDeform {
       sw[i * 4] = wgt.getX(i); sw[i * 4 + 1] = wgt.getY(i); sw[i * 4 + 2] = wgt.getZ(i); sw[i * 4 + 3] = wgt.getW(i);
     }
     this.chain = new MeshChain(this.host.renderer, { count: n, pos: p, nrm: q, idx: si, wgt: sw });
-    const [a, b, c] = this.chain.frameTextures;
+    const [a, b] = this.chain.frameTextures;
     (this.uniforms.uDmPos as THREE.IUniform).value = a;
-    (this.uniforms.uDmT as THREE.IUniform).value = b;
-    (this.uniforms.uDmN as THREE.IUniform).value = c;
+    (this.uniforms.uDmR as THREE.IUniform).value = b;
     (this.uniforms.uHeatTex as THREE.IUniform).value = this.chain.heat;
     return this.chain;
   }
@@ -173,13 +171,12 @@ export class MeshDeform {
   private apply(pack: PackData, key: string): void {
     const chain = this.chain;
     if (!chain) return;
-    const scale = new THREE.Vector3().setFromMatrixScale(this.mesh.bindMatrix).x;
-    const scaled = scale === 1 ? pack.delta : pack.delta.map((d) => d * scale);
-    chain.setPack(pack, scaled);
+    const skin = toSkinSpace(pack, this.mesh.bindMatrix);
+    chain.setPack(pack, skin);
     const w = this.weld.array as Float32Array;
     for (let i = 0; i < this.count; i++) w[i] = pack.rep[i] as number;
-    (this.delta.array as Float32Array).set(scaled);
-    (this.local.array as Float32Array).set(pack.normal);
+    (this.delta.array as Float32Array).set(skin.delta);
+    (this.local.array as Float32Array).set(skin.normal);
     this.weld.needsUpdate = true;
     this.delta.needsUpdate = true;
     this.local.needsUpdate = true;
@@ -211,8 +208,6 @@ export class MeshDeform {
       hasScale: scaled > 0 ? 1 : 0,
       dm,
       heat: view.heat,
-      iterations: pack.iterations,
-      step: pack.step,
       boneTexture: skeleton.boneTexture as THREE.Texture,
       dqTexture: this.dq.texture,
     });
@@ -220,7 +215,7 @@ export class MeshDeform {
     this.ranHeat = view.heat;
   }
 
-  probe(method: DeformMethod, s: DeformSettings): { positions: Float32Array; normals: Float32Array } | null {
+  probe(method: DeformMethod): { positions: Float32Array; normals: Float32Array } | null {
     const chain = this.build();
     if (!chain || (method === 'delta_mush' && !chain.pack)) return null;
     const skeleton = this.mesh.skeleton;
@@ -232,8 +227,6 @@ export class MeshDeform {
       hasScale: scaled > 0 ? 1 : 0,
       dm: method === 'delta_mush',
       heat: false,
-      iterations: chain.pack?.iterations ?? s.iterations,
-      step: chain.pack?.step ?? s.step,
       boneTexture: skeleton.boneTexture as THREE.Texture,
       dqTexture: this.dq.texture,
     });

@@ -46,11 +46,17 @@ fn mesh_arg(s: &Session, a: &Value) -> Result<usize, CommandError> {
 }
 
 fn settings(a: &Value) -> Result<(usize, f32), CommandError> {
-    let iterations = a.get("iterations").and_then(Value::as_u64).unwrap_or(10);
+    let iterations = match a.get("iterations").filter(|v| !v.is_null()) {
+        None => 10,
+        Some(v) => v.as_u64().ok_or_else(|| bad("iterations must be between 1 and 60"))?,
+    };
     if !(1..=60).contains(&iterations) {
         return Err(bad("iterations must be between 1 and 60"));
     }
-    let step = a.get("step").and_then(Value::as_f64).unwrap_or(0.5);
+    let step = match a.get("step").filter(|v| !v.is_null()) {
+        None => 0.5,
+        Some(v) => v.as_f64().ok_or_else(|| bad("step must be above 0 and at most 1"))?,
+    };
     if !(step > 0.0 && step <= 1.0) {
         return Err(bad("step must be above 0 and at most 1"));
     }
@@ -74,22 +80,26 @@ fn pack(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mi = mesh_arg(s, a)?;
     let (iterations, step) = settings(a)?;
     let mesh = &s.doc.meshes[mi];
-    let p = frg_drive::preview::pack(mesh, iterations, step);
+    let joints = frg_drive::Skel::new(&s.doc).map_or(usize::MAX, |k| k.len());
+    let p = frg_drive::preview::pack(mesh, joints, iterations, step);
     Ok(json!({
         "mesh": mi,
         "vertices": mesh.positions.len(),
         "welds": p.welds,
         "iterations": iterations,
         "step": step,
-        "encoding": "base64 little endian; u32 for rep, nbr_off, nbr, tri_off, tri; f32 for smoothed, delta, normal",
+        "encoding": "base64 little endian; u32 for rep, nbr_off, nbr, tri_off, tri; f32 for smoothed, delta, normal, omega; tri_off and tri are empty",
         "rep": u32s(&p.rep),
         "nbr_off": u32s(&p.nbr_off),
         "nbr": u32s(&p.nbr),
-        "tri_off": u32s(&p.tri_off),
-        "tri": u32s(&p.tri),
+        "tri_off": u32s(&[]),
+        "tri": u32s(&[]),
         "smoothed": f32s(&p.smoothed),
         "delta": f32s(&p.delta),
         "normal": f32s(&p.normal),
+        "omega_keep": p.keep,
+        "omega_rows": p.rows,
+        "omega": f32s(&p.omega),
     }))
 }
 
@@ -104,7 +114,7 @@ fn evaluate_schema() -> Value {
             "clip": {"type": "integer", "description": "Clip index sampled as the base pose."},
             "time": {"type": "number", "description": "Seconds into the clip."},
             "joints": {"type": "object", "description": "Joint index to {r: [x, y, z, w]}: a direct local rotation applied after the control rig."},
-            "compare": {"type": "boolean", "description": "With delta_mush at step 0.5, also report the largest distance to the bake routine."}
+            "compare": {"type": "boolean", "description": "With delta_mush, also report the largest distance to the bake routine, which keeps every bone of a vertex."}
         },
         "required": ["mesh", "method"],
         "additionalProperties": false
@@ -163,7 +173,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "deform_preview_pack",
             group: Group::Drive,
             label: "Deform Preview Pack",
-            description: "Return what the window needs to preview delta mush on the graphics card: the welded vertex map, neighbour lists, incident triangles, rest-smoothed positions and the rest detail of every vertex in its local frame, built by the same routine as the bake. Arrays are base64 little endian. Read only.",
+            description: "Return what the window needs to preview delta mush on the graphics card: the welded vertex map, neighbour lists, rest-smoothed positions, the rest detail of every vertex, and for each welded vertex the smoothing matrices of its strongest bones (omega, 11 numbers per bone: bone index and 10 matrix numbers), built by the same routine as the bake. Arrays are base64 little endian. Read only.",
             keys: &[],
             hints: READ,
             schema: pack_schema,

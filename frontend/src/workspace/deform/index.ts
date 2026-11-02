@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshChain, placeholder } from './chain';
 import { MeshDeform, type MeshHost } from './mesh';
+import { toSkinSpace, type PackData } from './pack';
 import { deformStore, type DeformMethod, type ViewState } from './store';
 
 export { deformStore } from './store';
@@ -63,18 +64,18 @@ export class DeformPreview implements MeshHost {
       const chain = new MeshChain(this.renderer, geo);
       const bones = new THREE.DataTexture(new Float32Array(64).map((_, i) => (i % 5 === 0 ? 1 : 0)), 4, 4, THREE.RGBAFormat, THREE.FloatType);
       bones.needsUpdate = true;
-      chain.setPack({
+      const fake: PackData = {
         mesh: 0, vertices: 3, welds: 3, iterations: 1, step: 0.5,
         rep: new Uint32Array([0, 1, 2]),
         nbrOff: new Uint32Array([0, 2, 4, 6]),
         nbr: new Uint32Array([1, 2, 0, 2, 0, 1]),
-        triOff: new Uint32Array([0, 1, 2, 3]),
-        tri: new Uint32Array([0, 1, 2, 0, 1, 2, 0, 1, 2]),
         smoothed: new Float32Array(9), delta: new Float32Array(9), normal: new Float32Array(9),
-      });
+        keep: 1, omega: new Float32Array(33),
+      };
+      chain.setPack(fake, toSkinSpace(fake, new THREE.Matrix4()));
       const dq = placeholder();
       for (const skinMode of [0, 1] as const) {
-        chain.run({ skinMode, hasScale: 0, dm: true, heat: true, iterations: 1, step: 0.5, boneTexture: bones, dqTexture: dq });
+        for (const dm of [false, true]) chain.run({ skinMode, hasScale: 0, dm, heat: true, boneTexture: bones, dqTexture: dq });
       }
       bones.dispose();
       dq.dispose();
@@ -119,7 +120,7 @@ export class DeformPreview implements MeshHost {
   }
 
   probe(index: number, method: DeformMethod): { positions: Float32Array; normals: Float32Array } | null {
-    return this.meshes.find((m) => m.index === index)?.probe(method, deformStore.settings) ?? null;
+    return this.meshes.find((m) => m.index === index)?.probe(method) ?? null;
   }
 
   prepareAll(): Promise<void[]> {

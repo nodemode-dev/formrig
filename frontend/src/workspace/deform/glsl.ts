@@ -4,6 +4,8 @@ import { RAMP_STEPS } from './ramp';
 export const DQ_WIDTH = 768;
 export const DQ_PER_ROW = 256;
 export const DATA_WIDTH = 512;
+export const OMEGA_WIDTH = 2048;
+const SWEEPS = 5;
 
 const COMMON = /* glsl */`
 vec4 dfQmul( vec4 a, vec4 b ) {
@@ -77,6 +79,56 @@ mat4 dfBone( highp sampler2D tex, const in float i ) {
 }
 `;
 
+const HORN = /* glsl */`
+vec4 dfHorn( vec3 c0, vec3 c1, vec3 c2 ) {
+	float a[ 16 ] = float[ 16 ](
+		c0.x + c1.y + c2.z, c1.z - c2.y, c2.x - c0.z, c0.y - c1.x,
+		c1.z - c2.y, c0.x - c1.y - c2.z, c0.y + c1.x, c2.x + c0.z,
+		c2.x - c0.z, c0.y + c1.x, - c0.x + c1.y - c2.z, c1.z + c2.y,
+		c0.y - c1.x, c2.x + c0.z, c1.z + c2.y, - c0.x - c1.y + c2.z );
+	float mx = 0.0;
+	for ( int i = 0; i < 16; i ++ ) mx = max( mx, abs( a[ i ] ) );
+	if ( mx < 1e-30 ) return vec4( 0.0, 0.0, 0.0, 1.0 );
+	for ( int i = 0; i < 16; i ++ ) a[ i ] /= mx;
+	float v[ 16 ] = float[ 16 ]( 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 );
+	for ( int sweep = 0; sweep < ${SWEEPS}; sweep ++ ) {
+		for ( int p = 0; p < 3; p ++ ) {
+			for ( int q = p + 1; q < 4; q ++ ) {
+				float apq = a[ p * 4 + q ];
+				if ( abs( apq ) < 1e-12 ) continue;
+				float tau = ( a[ q * 4 + q ] - a[ p * 4 + p ] ) / ( 2.0 * apq );
+				float t = ( tau >= 0.0 ? 1.0 : - 1.0 ) / ( abs( tau ) + sqrt( 1.0 + tau * tau ) );
+				float c = 1.0 / sqrt( 1.0 + t * t );
+				float s = t * c;
+				for ( int k = 0; k < 4; k ++ ) {
+					float x = a[ k * 4 + p ];
+					float y = a[ k * 4 + q ];
+					a[ k * 4 + p ] = c * x - s * y;
+					a[ k * 4 + q ] = s * x + c * y;
+				}
+				for ( int k = 0; k < 4; k ++ ) {
+					float x = a[ p * 4 + k ];
+					float y = a[ q * 4 + k ];
+					a[ p * 4 + k ] = c * x - s * y;
+					a[ q * 4 + k ] = s * x + c * y;
+				}
+				for ( int k = 0; k < 4; k ++ ) {
+					float x = v[ k * 4 + p ];
+					float y = v[ k * 4 + q ];
+					v[ k * 4 + p ] = c * x - s * y;
+					v[ k * 4 + q ] = s * x + c * y;
+				}
+			}
+		}
+	}
+	int best = 0;
+	for ( int k = 1; k < 4; k ++ ) {
+		if ( a[ k * 5 ] > a[ best * 5 ] ) best = k;
+	}
+	return normalize( vec4( v[ 4 + best ], v[ 8 + best ], v[ 12 + best ], v[ best ] ) );
+}
+`;
+
 const PARS = /* glsl */`
 varying float vHeat;
 
@@ -87,8 +139,7 @@ varying float vHeat;
 	uniform float uHeatOn;
 	uniform highp sampler2D uDqTex;
 	uniform highp sampler2D uDmPos;
-	uniform highp sampler2D uDmT;
-	uniform highp sampler2D uDmN;
+	uniform highp sampler2D uDmR;
 	uniform highp sampler2D uHeatTex;
 	attribute float aWeld;
 	attribute vec3 aDelta;
@@ -123,14 +174,12 @@ const BASE = /* glsl */`
 	vec3 dfT = vec3( 0.0 );
 	float dfScaled = 0.0;
 	vec3 dfP = vec3( 0.0 );
-	vec3 dfTan = vec3( 1.0, 0.0, 0.0 );
-	vec3 dfNor = vec3( 0.0, 1.0, 0.0 );
+	vec4 dfRq = vec4( 0.0, 0.0, 0.0, 1.0 );
 	if ( uDeformMode > 0.5 && uDeformMode < 1.5 ) {
 		dfDqBlend( uDqTex, skinIndex, skinWeight, dfQ, dfT, dfScaled );
 	} else if ( uDeformMode > 1.5 ) {
 		dfP = texelFetch( uDmPos, dfWeld( uDmPos ), 0 ).xyz;
-		dfTan = texelFetch( uDmT, dfWeld( uDmT ), 0 ).xyz;
-		dfNor = texelFetch( uDmN, dfWeld( uDmN ), 0 ).xyz;
+		dfRq = texelFetch( uDmR, dfWeld( uDmR ), 0 );
 	}
 	vHeat = uHeatOn > 0.5 ? texelFetch( uHeatTex, dfWeld( uHeatTex ), 0 ).x : 0.0;
 
@@ -159,7 +208,7 @@ const NORMAL = /* glsl */`
 			objectTangent = dfLinear ? mix( dqTn, objectTangent, dfScaled ) : dqTn;
 		#endif
 	} else if ( uDeformMode > 1.5 ) {
-		objectNormal = ( bindMatrixInverse * vec4( dfTan * aNLocal.x + cross( dfNor, dfTan ) * aNLocal.y + dfNor * aNLocal.z, 0.0 ) ).xyz;
+		objectNormal = ( bindMatrixInverse * vec4( dfQrot( dfRq, aNLocal ), 0.0 ) ).xyz;
 	}
 
 #endif
@@ -176,7 +225,7 @@ const POSITION = /* glsl */`
 		vec3 dqP = ( bindMatrixInverse * vec4( dfQrot( dfQ, ( bindMatrix * vec4( dfRest, 1.0 ) ).xyz ) + dfT, 1.0 ) ).xyz;
 		transformed = dfLinear ? mix( dqP, transformed, dfScaled ) : dqP;
 	} else if ( uDeformMode > 1.5 ) {
-		transformed = ( bindMatrixInverse * vec4( dfP + dfTan * aDelta.x + cross( dfNor, dfTan ) * aDelta.y + dfNor * aDelta.z, 1.0 ) ).xyz;
+		transformed = ( bindMatrixInverse * vec4( dfP + dfQrot( dfRq, aDelta ), 1.0 ) ).xyz;
 	}
 
 #endif
@@ -311,91 +360,77 @@ void main() {
 }
 `;
 
-export const PASS_SMOOTH = /* glsl */`${HEAD}
-uniform sampler2D tSrc;
-uniform sampler2D tNbr;
-uniform sampler2D tList;
-uniform float uStep;
-${INDEX}
-layout( location = 0 ) out highp vec4 oOut;
-
-void main() {
-	int id = dfId();
-	if ( float( id ) >= uCount ) {
-		oOut = vec4( 0.0 );
-		return;
-	}
-	vec4 cur = dfGet( tSrc, id );
-	vec4 nb = dfGet( tNbr, id );
-	int off = int( nb.x + 0.5 );
-	int cnt = int( nb.y + 0.5 );
-	if ( cnt == 0 ) {
-		oOut = cur;
-		return;
-	}
-	vec3 sum = vec3( 0.0 );
-	for ( int k = 0; k < cnt; k ++ ) {
-		sum += dfGet( tSrc, dfNeighbour( tList, off + k ) ).xyz;
-	}
-	vec3 mean = sum / float( cnt );
-	oOut = vec4( cur.xyz * ( 1.0 - uStep ) + mean * uStep, 1.0 );
-}
-`;
-
-export const PASS_FRAME = /* glsl */`${HEAD}
-uniform sampler2D tSrc;
-uniform sampler2D tNbr;
-uniform sampler2D tList;
-uniform sampler2D tTri;
+export const PASS_DDM = /* glsl */`${HEAD}
+uniform sampler2D tOmega;
+uniform sampler2D tSm;
 uniform sampler2D tDelta;
+uniform sampler2D boneTexture;
+uniform float uKeep;
 ${INDEX}
-layout( location = 0 ) out highp vec4 oSp;
-layout( location = 1 ) out highp vec4 oT;
-layout( location = 2 ) out highp vec4 oN;
-layout( location = 3 ) out highp vec4 oFinal;
+${COMMON}
+${BONE}
+${HORN}
+layout( location = 0 ) out highp vec4 oQ;
+layout( location = 1 ) out highp vec4 oR;
+layout( location = 2 ) out highp vec4 oFinal;
 
-vec3 dfOrtho( vec3 n ) {
-	float sgn = n.z >= 0.0 ? 1.0 : - 1.0;
-	float a = - 1.0 / ( sgn + n.z );
-	float b = n.x * n.y * a;
-	return vec3( b, sgn + n.y * n.y * a, - n.y );
+vec4 dfOmega( int k ) {
+	int w = textureSize( tOmega, 0 ).x;
+	return texelFetch( tOmega, ivec2( k % w, k / w ), 0 );
 }
 
 void main() {
 	int id = dfId();
 	if ( float( id ) >= uCount ) {
-		oSp = vec4( 0.0 );
-		oT = vec4( 1.0, 0.0, 0.0, 0.0 );
-		oN = vec4( 0.0, 1.0, 0.0, 0.0 );
+		oQ = vec4( 0.0 );
+		oR = vec4( 0.0, 0.0, 0.0, 1.0 );
 		oFinal = vec4( 0.0 );
 		return;
 	}
-	vec3 s = dfGet( tSrc, id ).xyz;
-	vec4 nb = dfGet( tNbr, id );
-	int off = int( nb.x + 0.5 );
-	int cnt = int( nb.y + 0.5 );
-	int toff = int( nb.z + 0.5 );
-	int tcnt = int( nb.w + 0.5 );
-	vec3 acc = vec3( 0.0 );
-	for ( int k = 0; k < tcnt; k ++ ) {
-		vec3 e = dfGet( tTri, toff + k ).xyz;
-		vec3 pa = dfGet( tSrc, int( e.x + 0.5 ) ).xyz;
-		vec3 pb = dfGet( tSrc, int( e.y + 0.5 ) ).xyz;
-		vec3 pc = dfGet( tSrc, int( e.z + 0.5 ) ).xyz;
-		acc += cross( pb - pa, pc - pa );
-	}
-	float nl = length( acc );
-	vec3 n = nl > 0.0 ? acc / nl : vec3( 0.0, 1.0, 0.0 );
-	vec3 edge = cnt > 0 ? dfGet( tSrc, dfNeighbour( tList, off ) ).xyz - s : vec3( 1.0, 0.0, 0.0 );
-	vec3 tv = edge - n * dot( n, edge );
-	float tl = length( tv );
-	vec3 tg = tl > 0.0 ? tv / tl : dfOrtho( n );
-	vec3 bg = cross( n, tg );
+	vec3 p = dfGet( tSm, id ).xyz;
 	vec3 d = dfGet( tDelta, id ).xyz;
-	oSp = vec4( s, 1.0 );
-	oT = vec4( tg, 0.0 );
-	oN = vec4( n, 0.0 );
-	oFinal = vec4( s + tg * d.x + bg * d.y + n * d.z, 1.0 );
+	int keep = int( uKeep + 0.5 );
+	vec3 c0 = vec3( 0.0 );
+	vec3 c1 = vec3( 0.0 );
+	vec3 c2 = vec3( 0.0 );
+	vec3 q = vec3( 0.0 );
+	float used = 0.0;
+	for ( int k = 0; k < keep; k ++ ) {
+		int base = ( id * keep + k ) * 3;
+		vec4 t2 = dfOmega( base + 2 );
+		if ( t2.z == 0.0 ) continue;
+		vec4 t0 = dfOmega( base );
+		vec4 t1 = dfOmega( base + 1 );
+		mat4 m = dfBone( boneTexture, t0.x );
+		vec3 x = m[ 0 ].xyz;
+		vec3 y = m[ 1 ].xyz;
+		vec3 z = m[ 2 ].xyz;
+		vec3 t = m[ 3 ].xyz + x * p.x + y * p.y + z * p.z;
+		float a11 = t0.y;
+		float a12 = t0.z;
+		float a13 = t0.w;
+		float a22 = t1.x;
+		float a23 = t1.y;
+		float a33 = t1.z;
+		float b1 = t1.w;
+		float b2 = t2.x;
+		float b3 = t2.y;
+		c0 += x * a11 + y * a12 + z * a13 + t * b1;
+		c1 += x * a12 + y * a22 + z * a23 + t * b2;
+		c2 += x * a13 + y * a23 + z * a33 + t * b3;
+		q += x * b1 + y * b2 + z * b3 + t * t2.z;
+		used += 1.0;
+	}
+	if ( used < 0.5 ) {
+		oQ = vec4( p, 1.0 );
+		oR = vec4( 0.0, 0.0, 0.0, 1.0 );
+		oFinal = vec4( p + d, 1.0 );
+		return;
+	}
+	vec4 r = dfHorn( c0, c1, c2 );
+	oQ = vec4( q, 1.0 );
+	oR = r;
+	oFinal = vec4( q + dfQrot( r, d ), 1.0 );
 }
 `;
 
@@ -435,12 +470,12 @@ void main() {
 
 export const PASS_RESOLVE = /* glsl */`${HEAD}
 uniform sampler2D tRep;
-uniform sampler2D tSp;
-uniform sampler2D tT;
-uniform sampler2D tN;
+uniform sampler2D tQ;
+uniform sampler2D tR;
 uniform sampler2D tDelta;
 uniform sampler2D tNLocal;
 ${INDEX}
+${COMMON}
 layout( location = 0 ) out highp vec4 oPos;
 layout( location = 1 ) out highp vec4 oNrm;
 
@@ -452,13 +487,9 @@ void main() {
 		return;
 	}
 	int rep = int( dfGet( tRep, id ).x + 0.5 );
-	vec3 sp = dfGet( tSp, rep ).xyz;
-	vec3 t = dfGet( tT, rep ).xyz;
-	vec3 n = dfGet( tN, rep ).xyz;
-	vec3 b = cross( n, t );
-	vec3 d = dfGet( tDelta, id ).xyz;
-	vec3 nl = dfGet( tNLocal, id ).xyz;
-	oPos = vec4( sp + t * d.x + b * d.y + n * d.z, 1.0 );
-	oNrm = vec4( t * nl.x + b * nl.y + n * nl.z, 0.0 );
+	vec3 q = dfGet( tQ, rep ).xyz;
+	vec4 r = dfGet( tR, rep );
+	oPos = vec4( q + dfQrot( r, dfGet( tDelta, id ).xyz ), 1.0 );
+	oNrm = vec4( dfQrot( r, dfGet( tNLocal, id ).xyz ), 0.0 );
 }
 `;

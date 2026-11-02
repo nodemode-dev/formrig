@@ -109,7 +109,6 @@ pub fn dqs(doc: &Document, locals: &[Mat4]) -> Vec<Vec<[f32; 3]>> {
 pub struct Topo {
     pub rep: Vec<usize>,
     pub adj: Vec<Vec<usize>>,
-    pub tris: Vec<[usize; 3]>,
 }
 
 pub fn topo(mesh: &Mesh) -> Topo {
@@ -127,10 +126,8 @@ pub fn topo(mesh: &Mesh) -> Topo {
         rep[i] = *seen.entry(key).or_insert(i);
     }
     let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
-    let mut tris = Vec::with_capacity(mesh.indices.len() / 3);
     for t in mesh.indices.as_chunks::<3>().0 {
         let r = [rep[t[0] as usize], rep[t[1] as usize], rep[t[2] as usize]];
-        tris.push(r);
         for k in 0..3 {
             let (a, b) = (r[k], r[(k + 1) % 3]);
             if a != b {
@@ -143,68 +140,21 @@ pub fn topo(mesh: &Mesh) -> Topo {
         a.sort_unstable();
         a.dedup();
     }
-    Topo { rep, adj, tris }
+    Topo { rep, adj }
 }
 
-fn smooth(t: &Topo, p: &[Vec3], iterations: usize) -> Vec<Vec3> {
-    let mut cur: Vec<Vec3> = t.rep.iter().map(|r| p[*r]).collect();
-    let mut next = cur.clone();
-    for _ in 0..iterations {
-        for (i, nb) in t.adj.iter().enumerate() {
-            if nb.is_empty() {
-                continue;
-            }
-            let mean = nb.iter().map(|k| cur[*k]).sum::<Vec3>() / nb.len() as f32;
-            next[i] = cur[i] * 0.5 + mean * 0.5;
-        }
-        std::mem::swap(&mut cur, &mut next);
-    }
-    cur
-}
-
-fn frames(t: &Topo, s: &[Vec3]) -> Vec<[Vec3; 3]> {
-    let mut nrm = vec![Vec3::ZERO; s.len()];
-    for tri in &t.tris {
-        let n = (s[tri[1]] - s[tri[0]]).cross(s[tri[2]] - s[tri[0]]);
-        for k in tri {
-            nrm[*k] += n;
-        }
-    }
-    (0..s.len())
-        .map(|i| {
-            let n = nrm[i].try_normalize().unwrap_or(Vec3::Y);
-            let e = t.adj[i].first().map_or(Vec3::X, |k| s[*k] - s[i]);
-            let tan = (e - n * n.dot(e)).try_normalize().unwrap_or_else(|| n.any_orthonormal_vector());
-            [tan, n.cross(tan), n]
-        })
-        .collect()
-}
-
-pub fn delta_mush(doc: &Document, posed: &[Vec<[f32; 3]>], iterations: usize) -> Vec<Vec<[f32; 3]>> {
+pub fn delta_mush(doc: &Document, locals: &[Mat4], iterations: usize, step: f32) -> Vec<Vec<[f32; 3]>> {
+    let linear = lbs(doc, locals);
+    let Some(skin) = Skel::new(doc).map(|s| s.skin(locals)) else { return linear };
     doc.meshes
         .iter()
-        .enumerate()
-        .map(|(mi, mesh)| {
-            let Some(pose) = posed.get(mi).filter(|p| p.len() == mesh.positions.len()) else { return Vec::new() };
+        .zip(linear)
+        .map(|(mesh, pose)| {
             if !mesh.skinned() || iterations == 0 {
-                return pose.clone();
+                return pose;
             }
-            let t = topo(mesh);
             let rest: Vec<Vec3> = mesh.positions.iter().map(|p| Vec3::from(*p)).collect();
-            let sr = smooth(&t, &rest, iterations);
-            let fr = frames(&t, &sr);
-            let cur: Vec<Vec3> = pose.iter().map(|p| Vec3::from(*p)).collect();
-            let sp = smooth(&t, &cur, iterations);
-            let fp = frames(&t, &sp);
-            (0..rest.len())
-                .map(|i| {
-                    let r = t.rep[i];
-                    let d = rest[i] - sr[r];
-                    let (a, b) = (&fr[r], &fp[r]);
-                    let local = Vec3::new(d.dot(a[0]), d.dot(a[1]), d.dot(a[2]));
-                    (sp[r] + b[0] * local.x + b[1] * local.y + b[2] * local.z).to_array()
-                })
-                .collect()
+            crate::ddm::build(mesh, skin.len(), iterations, step, usize::MAX).solve(&rest, &[], &skin).0
         })
         .collect()
 }

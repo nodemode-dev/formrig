@@ -159,7 +159,7 @@ pub fn generate(doc: &mut Document, spec: &Spec) -> Result<Generated, String> {
     let linear = lbs(doc, &locals);
     let reference = match spec.method.as_str() {
         "dqs" => dqs(doc, &locals),
-        "deltamush" => delta_mush(doc, &linear, spec.iterations.max(1)),
+        "deltamush" => delta_mush(doc, &locals, spec.iterations.max(1), 0.5),
         "volume" => volume(doc, &skel, &locals, &linear, j)?,
         other => return Err(format!("method must be dqs, deltamush or volume, got {other}")),
     };

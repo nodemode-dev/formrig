@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { DATA_WIDTH, PASS_FRAME, PASS_HEAT, PASS_RESOLVE, PASS_SKIN, PASS_SMOOTH, PASS_VERTEX } from './glsl';
-import type { PackData } from './pack';
+import { DATA_WIDTH, OMEGA_WIDTH, PASS_DDM, PASS_HEAT, PASS_RESOLVE, PASS_SKIN, PASS_VERTEX } from './glsl';
+import type { PackData, SkinPack } from './pack';
 
 export interface ChainGeometry {
   count: number;
@@ -15,8 +15,6 @@ export interface RunOptions {
   hasScale: 0 | 1;
   dm: boolean;
   heat: boolean;
-  iterations: number;
-  step: number;
   boneTexture: THREE.Texture;
   dqTexture: THREE.Texture;
 }
@@ -84,19 +82,19 @@ export class MeshChain {
   private readonly packTextures: THREE.DataTexture[] = [];
   private nbr: THREE.Texture;
   private list: THREE.Texture;
-  private tri: THREE.Texture;
   private delta: THREE.Texture;
   private nlocal: THREE.Texture;
+  private smooth: THREE.Texture;
+  private omega: THREE.Texture;
   private rep: THREE.Texture;
+  private keep = 0;
   private readonly hold = placeholder();
   private readonly rtA: THREE.WebGLRenderTarget;
-  private readonly rtS: THREE.WebGLRenderTarget[];
-  private readonly rtC: THREE.WebGLRenderTarget;
+  private readonly rtM: THREE.WebGLRenderTarget;
   private readonly rtD: THREE.WebGLRenderTarget;
   private rtE: THREE.WebGLRenderTarget | null = null;
   private readonly matA: THREE.RawShaderMaterial;
-  private readonly matB: THREE.RawShaderMaterial;
-  private readonly matC: THREE.RawShaderMaterial;
+  private readonly matM: THREE.RawShaderMaterial;
   private readonly matD: THREE.RawShaderMaterial;
   private matE: THREE.RawShaderMaterial | null = null;
   pack: PackData | null = null;
@@ -114,15 +112,13 @@ export class MeshChain {
     this.idx = texel(geo.idx, 4, 0);
     this.wgt = texel(geo.wgt, 4, 0);
     this.statics.push(this.pos, this.nrm, this.idx, this.wgt);
-    this.nbr = this.list = this.tri = this.delta = this.nlocal = this.rep = this.hold;
+    this.nbr = this.list = this.delta = this.nlocal = this.smooth = this.omega = this.rep = this.hold;
     this.rtA = target(DATA_WIDTH, this.height, 2);
-    this.rtS = [target(DATA_WIDTH, this.height, 1), target(DATA_WIDTH, this.height, 1)];
-    this.rtC = target(DATA_WIDTH, this.height, 4);
+    this.rtM = target(DATA_WIDTH, this.height, 3);
     this.rtD = target(DATA_WIDTH, this.height, 1);
     const size = { uCount: u(n), uWidth: u(DATA_WIDTH) };
     this.matA = pass(PASS_SKIN, { ...size, tPos: u(this.pos), tNrm: u(this.nrm), tIdx: u(this.idx), tWgt: u(this.wgt), boneTexture: u<THREE.Texture>(this.hold), uDqTex: u<THREE.Texture>(this.hold), uMode: u(0), uHasScale: u(0) });
-    this.matB = pass(PASS_SMOOTH, { ...size, tSrc: u<THREE.Texture>(this.hold), tNbr: u<THREE.Texture>(this.hold), tList: u<THREE.Texture>(this.hold), uStep: u(0.5) });
-    this.matC = pass(PASS_FRAME, { ...size, tSrc: u<THREE.Texture>(this.hold), tNbr: u<THREE.Texture>(this.hold), tList: u<THREE.Texture>(this.hold), tTri: u<THREE.Texture>(this.hold), tDelta: u<THREE.Texture>(this.hold) });
+    this.matM = pass(PASS_DDM, { ...size, tOmega: u<THREE.Texture>(this.hold), tSm: u<THREE.Texture>(this.hold), tDelta: u<THREE.Texture>(this.hold), boneTexture: u<THREE.Texture>(this.hold), uKeep: u(1) });
     this.matD = pass(PASS_HEAT, { ...size, tPose: u<THREE.Texture>(this.hold), tPos: u(this.pos), tNbr: u<THREE.Texture>(this.hold), tList: u<THREE.Texture>(this.hold) });
   }
 
@@ -134,37 +130,39 @@ export class MeshChain {
     return this.rtA.textures[0] as THREE.Texture;
   }
 
-  get frameTextures(): [THREE.Texture, THREE.Texture, THREE.Texture] {
-    return [this.rtC.textures[0] as THREE.Texture, this.rtC.textures[1] as THREE.Texture, this.rtC.textures[2] as THREE.Texture];
+  get frameTextures(): [THREE.Texture, THREE.Texture] {
+    return [this.rtM.textures[0] as THREE.Texture, this.rtM.textures[1] as THREE.Texture];
   }
 
   get heat(): THREE.Texture {
     return this.rtD.texture;
   }
 
-  setPack(pack: PackData, delta: Float32Array = pack.delta): void {
+  setPack(pack: PackData, skin: SkinPack): void {
     for (const t of this.packTextures) t.dispose();
     this.packTextures.length = 0;
     const n = this.geo.count;
     const keep = (t: THREE.DataTexture): THREE.DataTexture => { this.packTextures.push(t); return t; };
+    const vec3 = (src: Float32Array): THREE.DataTexture => keep(packed(n, (o) => { for (let i = 0; i < n; i++) { o[i * 4] = src[i * 3] as number; o[i * 4 + 1] = src[i * 3 + 1] as number; o[i * 4 + 2] = src[i * 3 + 2] as number; } }));
     this.nbr = keep(packed(n, (o) => {
       for (let i = 0; i < n; i++) {
         const a = pack.nbrOff[i] as number;
-        const b = pack.nbrOff[i + 1] as number;
-        const c = pack.triOff[i] as number;
-        const d = pack.triOff[i + 1] as number;
-        o[i * 4] = a; o[i * 4 + 1] = b - a; o[i * 4 + 2] = c; o[i * 4 + 3] = d - c;
+        o[i * 4] = a; o[i * 4 + 1] = (pack.nbrOff[i + 1] as number) - a;
       }
     }));
     this.list = keep(packed(Math.ceil(pack.nbr.length / 4), (o) => { for (let i = 0; i < pack.nbr.length; i++) o[i] = pack.nbr[i] as number; }));
-    this.tri = keep(packed(pack.tri.length / 3, (o) => {
-      for (let i = 0; i < pack.tri.length / 3; i++) {
-        o[i * 4] = pack.tri[i * 3] as number; o[i * 4 + 1] = pack.tri[i * 3 + 1] as number; o[i * 4 + 2] = pack.tri[i * 3 + 2] as number;
-      }
-    }));
-    this.delta = keep(packed(n, (o) => { for (let i = 0; i < n; i++) { o[i * 4] = delta[i * 3] as number; o[i * 4 + 1] = delta[i * 3 + 1] as number; o[i * 4 + 2] = delta[i * 3 + 2] as number; } }));
-    this.nlocal = keep(packed(n, (o) => { for (let i = 0; i < n; i++) { o[i * 4] = pack.normal[i * 3] as number; o[i * 4 + 1] = pack.normal[i * 3 + 1] as number; o[i * 4 + 2] = pack.normal[i * 3 + 2] as number; } }));
+    this.delta = vec3(skin.delta);
+    this.nlocal = vec3(skin.normal);
+    this.smooth = vec3(skin.smoothed);
+    const omega = new THREE.DataTexture(skin.omega, OMEGA_WIDTH, skin.omegaHeight, THREE.RGBAFormat, THREE.FloatType);
+    omega.minFilter = THREE.NearestFilter;
+    omega.magFilter = THREE.NearestFilter;
+    omega.generateMipmaps = false;
+    omega.unpackAlignment = 1;
+    omega.needsUpdate = true;
+    this.omega = keep(omega);
     this.rep = keep(packed(n, (o) => { for (let i = 0; i < n; i++) o[i * 4] = pack.rep[i] as number; }));
+    this.keep = pack.keep;
     this.pack = pack;
     this.version++;
   }
@@ -180,36 +178,27 @@ export class MeshChain {
     const prevTarget = r.getRenderTarget();
     const prevClear = r.autoClear;
     r.autoClear = false;
-    const a = this.matA.uniforms;
-    (a.boneTexture as THREE.IUniform).value = o.boneTexture;
-    (a.uDqTex as THREE.IUniform).value = o.dqTexture;
-    (a.uMode as THREE.IUniform).value = o.skinMode;
-    (a.uHasScale as THREE.IUniform).value = o.hasScale;
-    this.draw(this.matA, this.rtA);
     const pack = this.pack;
-    if (pack && o.dm) {
-      let src: THREE.Texture = this.rtA.textures[0] as THREE.Texture;
-      const b = this.matB.uniforms;
-      (b.tNbr as THREE.IUniform).value = this.nbr;
-      (b.tList as THREE.IUniform).value = this.list;
-      (b.uStep as THREE.IUniform).value = o.step;
-      for (let i = 0; i < o.iterations; i++) {
-        const out = this.rtS[i % 2] as THREE.WebGLRenderTarget;
-        (b.tSrc as THREE.IUniform).value = src;
-        this.draw(this.matB, out);
-        src = out.texture;
-      }
-      const c = this.matC.uniforms;
-      (c.tSrc as THREE.IUniform).value = src;
-      (c.tNbr as THREE.IUniform).value = this.nbr;
-      (c.tList as THREE.IUniform).value = this.list;
-      (c.tTri as THREE.IUniform).value = this.tri;
-      (c.tDelta as THREE.IUniform).value = this.delta;
-      this.draw(this.matC, this.rtC);
+    const mush = pack !== null && o.dm;
+    if (mush) {
+      const m = this.matM.uniforms;
+      (m.tOmega as THREE.IUniform).value = this.omega;
+      (m.tSm as THREE.IUniform).value = this.smooth;
+      (m.tDelta as THREE.IUniform).value = this.delta;
+      (m.boneTexture as THREE.IUniform).value = o.boneTexture;
+      (m.uKeep as THREE.IUniform).value = this.keep;
+      this.draw(this.matM, this.rtM);
+    } else {
+      const a = this.matA.uniforms;
+      (a.boneTexture as THREE.IUniform).value = o.boneTexture;
+      (a.uDqTex as THREE.IUniform).value = o.dqTexture;
+      (a.uMode as THREE.IUniform).value = o.skinMode;
+      (a.uHasScale as THREE.IUniform).value = o.hasScale;
+      this.draw(this.matA, this.rtA);
     }
     if (pack && o.heat) {
       const d = this.matD.uniforms;
-      (d.tPose as THREE.IUniform).value = o.dm ? this.rtC.textures[3] : this.rtA.textures[0];
+      (d.tPose as THREE.IUniform).value = mush ? this.rtM.textures[2] : this.rtA.textures[0];
       (d.tNbr as THREE.IUniform).value = this.nbr;
       (d.tList as THREE.IUniform).value = this.list;
       this.draw(this.matD, this.rtD);
@@ -234,13 +223,12 @@ export class MeshChain {
     if (!this.pack) return null;
     if (!this.rtE) {
       this.rtE = target(DATA_WIDTH, this.height, 2);
-      this.matE = pass(PASS_RESOLVE, { uCount: u(this.geo.count), uWidth: u(DATA_WIDTH), tRep: u<THREE.Texture>(this.hold), tSp: u<THREE.Texture>(this.hold), tT: u<THREE.Texture>(this.hold), tN: u<THREE.Texture>(this.hold), tDelta: u<THREE.Texture>(this.hold), tNLocal: u<THREE.Texture>(this.hold) });
+      this.matE = pass(PASS_RESOLVE, { uCount: u(this.geo.count), uWidth: u(DATA_WIDTH), tRep: u<THREE.Texture>(this.hold), tQ: u<THREE.Texture>(this.hold), tR: u<THREE.Texture>(this.hold), tDelta: u<THREE.Texture>(this.hold), tNLocal: u<THREE.Texture>(this.hold) });
     }
     const e = (this.matE as THREE.RawShaderMaterial).uniforms;
     (e.tRep as THREE.IUniform).value = this.rep;
-    (e.tSp as THREE.IUniform).value = this.rtC.textures[0];
-    (e.tT as THREE.IUniform).value = this.rtC.textures[1];
-    (e.tN as THREE.IUniform).value = this.rtC.textures[2];
+    (e.tQ as THREE.IUniform).value = this.rtM.textures[0];
+    (e.tR as THREE.IUniform).value = this.rtM.textures[1];
     (e.tDelta as THREE.IUniform).value = this.delta;
     (e.tNLocal as THREE.IUniform).value = this.nlocal;
     const prev = this.renderer.getRenderTarget();
@@ -262,7 +250,7 @@ export class MeshChain {
 
   dispose(): void {
     for (const t of [...this.statics, ...this.packTextures, this.hold]) t.dispose();
-    for (const rt of [this.rtA, ...this.rtS, this.rtC, this.rtD, ...(this.rtE ? [this.rtE] : [])]) rt.dispose();
-    for (const m of [this.matA, this.matB, this.matC, this.matD, ...(this.matE ? [this.matE] : [])]) m.dispose();
+    for (const rt of [this.rtA, this.rtM, this.rtD, ...(this.rtE ? [this.rtE] : [])]) rt.dispose();
+    for (const m of [this.matA, this.matM, this.matD, ...(this.matE ? [this.matE] : [])]) m.dispose();
   }
 }

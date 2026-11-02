@@ -1,5 +1,6 @@
 mod bake;
 mod corrective;
+mod ddm;
 mod eval;
 mod model;
 pub mod preview;
