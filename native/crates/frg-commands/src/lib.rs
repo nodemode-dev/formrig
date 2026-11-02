@@ -3,15 +3,21 @@ mod args;
 mod control_cmds;
 mod doc_cmds;
 mod drive_cmds;
+mod face_ai_cmds;
+mod face_cmds;
+mod face_shape_cmds;
 mod file_cmds;
 mod helpers_cmds;
 mod history;
 mod history_cmds;
+mod lipsync_cmds;
 mod mesh_cmds;
+mod morph_cmds;
 mod pose_cmds;
 mod quality_cmds;
 mod rig_cmds;
 mod skin_cmds;
+mod spring_cmds;
 mod system_cmds;
 mod weights_cmds;
 
@@ -35,6 +41,8 @@ pub enum Group {
     Anim,
     Control,
     Drive,
+    Face,
+    Motion,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Default)]
@@ -126,6 +134,12 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(pose_cmds::commands());
     all.extend(drive_cmds::commands());
     all.extend(helpers_cmds::commands());
+    all.extend(face_cmds::commands());
+    all.extend(face_shape_cmds::commands());
+    all.extend(face_ai_cmds::commands());
+    all.extend(morph_cmds::commands());
+    all.extend(spring_cmds::commands());
+    all.extend(lipsync_cmds::commands());
     all
 });
 

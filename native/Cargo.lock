@@ -118,11 +118,17 @@ dependencies = [
  "frg-control",
  "frg-core",
  "frg-drive",
+ "frg-face",
+ "frg-facefit",
  "frg-helpers",
  "frg-io",
+ "frg-lipsync",
+ "frg-morph",
  "frg-quality",
+ "frg-raster",
  "frg-rig",
  "frg-skin",
+ "frg-spring",
  "frg-weights",
  "glam",
  "serde",
@@ -161,6 +167,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-face"
+version = "0.4.0"
+dependencies = [
+ "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-facefit"
+version = "0.4.0"
+dependencies = [
+ "frg-core",
+ "frg-face",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-helpers"
 version = "0.4.0"
 dependencies = [
@@ -181,6 +208,25 @@ dependencies = [
  "serde_json",
  "ufbx",
  "zip",
+]
+
+[[package]]
+name = "frg-lipsync"
+version = "0.4.0"
+dependencies = [
+ "frg-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-morph"
+version = "0.4.0"
+dependencies = [
+ "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -206,6 +252,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-raster"
+version = "0.4.0"
+dependencies = [
+ "frg-core",
+ "frg-face",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-rig"
 version = "0.4.0"
 dependencies = [
@@ -220,6 +277,17 @@ dependencies = [
  "frg-analyze",
  "frg-core",
  "glam",
+]
+
+[[package]]
+name = "frg-spring"
+version = "0.4.0"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "glam",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
