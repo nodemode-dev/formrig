@@ -146,6 +146,14 @@ pub fn set_chain(doc: &mut Document, a: &SetChain) -> Result<Value, String> {
     }
     if let Some(n) = a.new_name.filter(|n| *n != a.name) {
         spring.name = n.to_string();
+        for j in cfg.jiggle.iter_mut().filter(|j| j.name == a.name) {
+            j.name = n.to_string();
+        }
+        for g in cfg.grids.iter_mut() {
+            for c in g.chains.iter_mut().filter(|c| *c == a.name) {
+                *c = n.to_string();
+            }
+        }
         if let Some(rec) = doc.ext.get_mut(BUILD_KEY).and_then(Value::as_object_mut) {
             if let Some(v) = rec.remove(a.name) {
                 rec.insert(n.to_string(), v);
@@ -161,6 +169,11 @@ pub fn remove_chain(doc: &mut Document, name: &str, keep_joints: bool) -> Result
     let mut cfg = model::load(doc);
     let at = cfg.springs.iter().position(|s| s.name == name).ok_or_else(|| format!("there is no spring named {name}"))?;
     cfg.springs.remove(at);
+    cfg.jiggle.retain(|j| j.name != name);
+    for g in cfg.grids.iter_mut() {
+        g.chains.retain(|c| c != name);
+    }
+    cfg.grids.retain(|g| g.chains.len() >= 2);
     let mut record = doc.ext.get(BUILD_KEY).and_then(|v| v.as_object().cloned()).unwrap_or_default();
     let built = record.remove(name);
     let mut dropped = 0usize;

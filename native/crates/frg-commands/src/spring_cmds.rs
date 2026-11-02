@@ -286,13 +286,160 @@ fn step(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let names: Vec<&str> = doc.skeleton.as_ref().map(|k| k.joints.iter().map(|j| j.name.as_str()).collect()).unwrap_or_default();
     let joints: Vec<Value> = driven
         .iter()
-        .map(|d| json!({"index": d.joint, "name": names.get(d.joint).copied().unwrap_or(""), "local": d.local.to_cols_array().iter().map(|x| six(*x)).collect::<Vec<_>>(), "angle": six(d.angle)}))
+        .map(|d| json!({"index": d.joint, "name": names.get(d.joint).copied().unwrap_or(""), "local": d.local.to_cols_array().iter().map(|x| six(*x)).collect::<Vec<_>>(), "angle": six(d.angle), "stretch": six(d.stretch)}))
         .collect();
     Ok(json!({"joints": joints, "dt": dt, "steps": spring.steps()}))
 }
 
 fn physbones(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
     frg_spring::physbones(&s.doc).map_err(failed)
+}
+
+fn grid_add_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "chains": {"type": "array", "items": {"type": "string"}, "description": "Spring chain names in ring order. Equal levels of neighbouring chains are linked sideways."},
+            "loop": {"type": "boolean", "description": "Also link the last chain to the first (a skirt). Default false."},
+            "stiffness": {"type": "number", "description": "Sideways link stiffness, 0 to 1. Default 0.8."},
+            "iterations": {"type": "integer", "description": "Solver passes per level, 1 to 16. Default 4."}
+        },
+        "required": ["name", "chains"],
+        "additionalProperties": false
+    })
+}
+
+fn grid_add(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let name = text(a, "name").ok_or_else(|| bad("name must be a grid name"))?;
+    let chains: Vec<String> = a.get("chains").and_then(Value::as_array).ok_or_else(|| bad("chains must be an array of chain names"))?.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+    let closed = a.get("loop").and_then(Value::as_bool).unwrap_or(false);
+    let stiffness = number(a, "stiffness", 0.0, 1.0)?.unwrap_or(0.8);
+    let iterations = number(a, "iterations", 1.0, 16.0)?.unwrap_or(4.0) as u32;
+    mutate(s, "Add spring grid", |doc| frg_spring::add_grid(doc, name, &chains, closed, stiffness, iterations))
+}
+
+fn grid_from_part_schema() -> Value {
+    schema_with(
+        json!({
+            "mesh": {"type": "integer", "description": "Mesh index."},
+            "component": {"type": "integer", "description": "Component index as skin.parts numbers them."},
+            "columns": {"type": "integer", "description": "Chains around the part, 3 to 48. Default 12."},
+            "rows": {"type": "integer", "description": "Segments down each chain, 2 to 24. Default 5."},
+            "name": {"type": "string", "description": "Grid name and chain name prefix. Default skirt."},
+            "parent": {"type": "string", "description": "Joint the chains hang from. Default the joint carrying most of the part's weight."},
+            "loop": {"type": "boolean", "description": "Link the last column to the first. Default true."},
+            "gridStiffness": {"type": "number", "description": "Sideways link stiffness, 0 to 1. Default 0.8."}
+        }),
+        &["mesh"],
+    )
+}
+
+fn grid_from_part(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let mesh = a.get("mesh").and_then(Value::as_u64).ok_or_else(|| bad("mesh must be a mesh index"))? as usize;
+    let opts = frg_spring::GridOpts {
+        mesh,
+        component: a.get("component").and_then(Value::as_u64).map(|c| c as usize),
+        columns: number(a, "columns", 3.0, 48.0)?.unwrap_or(12.0) as usize,
+        rows: number(a, "rows", 2.0, 24.0)?.unwrap_or(5.0) as usize,
+        name: text(a, "name"),
+        parent: text(a, "parent"),
+        closed: a.get("loop").and_then(Value::as_bool).unwrap_or(true),
+        stiffness: number(a, "gridStiffness", 0.0, 1.0)?,
+        tune: tuning(a)?,
+    };
+    mutate(s, "Spring grid from part", |doc| frg_spring::grid_from_part(doc, &opts))
+}
+
+fn grid_remove_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "keepChains": {"type": "boolean", "description": "Keep the chains and joints the grid made. Default false: they are removed and their weights go back to the parent joint."}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+    })
+}
+
+fn grid_remove(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let name = text(a, "name").ok_or_else(|| bad("name must be a grid name"))?;
+    let keep = a.get("keepChains").and_then(Value::as_bool).unwrap_or(false);
+    mutate(s, "Remove spring grid", |doc| frg_spring::remove_grid(doc, name, keep))
+}
+
+fn grid_fit_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "apply": {"type": "boolean", "description": "Write the fitted stiffness and dragForce onto the column chains. Default false: report only."},
+            "seconds": {"type": "number", "description": "Length of the standard motion (sway, turn, hop). Default 4."}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+    })
+}
+
+fn grid_fit(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let name = text(a, "name").ok_or_else(|| bad("name must be a grid name"))?;
+    let apply = a.get("apply").and_then(Value::as_bool).unwrap_or(false);
+    let seconds = number(a, "seconds", 1.0, 20.0)?.unwrap_or(4.0) as f32;
+    if apply {
+        return mutate(s, "Fit spring grid", |doc| frg_spring::fit_grid(doc, name, true, seconds));
+    }
+    let mut doc = s.doc.clone();
+    frg_spring::fit_grid(&mut doc, name, false, seconds).map_err(failed)
+}
+
+fn jiggle_add_schema() -> Value {
+    schema_with(
+        json!({
+            "joint": {"type": "string", "description": "Joint that jiggles (a chest, belly or cheek joint)."},
+            "preset": {"type": "string", "enum": frg_spring::JIGGLE_PRESETS, "description": "breast, belly, cheek or custom: starting stiffness, drag, gravity and stretch limits. Default custom."},
+            "name": {"type": "string"},
+            "length": {"type": "number", "description": "Length in metres of the tail joint added when the joint has no child."},
+            "direction": {"type": "array", "items": {"type": "number"}, "description": "Direction of that tail joint, default continuing the bone from its parent."},
+            "maxStretch": {"type": "number", "description": "Longest stretch as a fraction of the bone length."},
+            "maxSquish": {"type": "number", "description": "Largest squash as a fraction of the bone length, below 1."}
+        }),
+        &["joint"],
+    )
+}
+
+fn jiggle_add(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let joint = text(a, "joint").ok_or_else(|| bad("joint must be a joint name"))?;
+    let direction = match a.get("direction") {
+        None | Some(Value::Null) => None,
+        Some(v) => {
+            let list: Vec<f32> = v.as_array().map(|l| l.iter().filter_map(Value::as_f64).map(|x| x as f32).collect()).unwrap_or_default();
+            if list.len() != 3 || list.iter().any(|x| !x.is_finite()) {
+                return Err(bad("direction must be 3 numbers"));
+            }
+            Some([list[0], list[1], list[2]])
+        }
+    };
+    let opts = frg_spring::JiggleOpts {
+        joint,
+        preset: text(a, "preset").unwrap_or("custom"),
+        name: text(a, "name"),
+        length: number(a, "length", 0.001, 10.0)?.map(|x| x as f32),
+        direction,
+        max_stretch: number(a, "maxStretch", 0.0, 10.0)?,
+        max_squish: number(a, "maxSquish", 0.0, 0.99)?,
+        tune: tuning(a)?,
+    };
+    mutate(s, "Add jiggle chain", |doc| frg_spring::add_jiggle(doc, &opts))
+}
+
+fn jiggle_remove_schema() -> Value {
+    json!({"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false})
+}
+
+fn jiggle_remove(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let name = text(a, "name").ok_or_else(|| bad("name must be a jiggle chain name"))?;
+    mutate(s, "Remove jiggle chain", |doc| frg_spring::remove_jiggle(doc, name))
 }
 
 pub(crate) fn commands() -> Vec<Command> {
@@ -351,6 +498,72 @@ pub(crate) fn commands() -> Vec<Command> {
             hints: WRITE,
             schema: chain_remove_schema,
             run: chain_remove,
+        },
+        Command {
+            id: "spring.grid.add",
+            mcp: "spring_grid_add",
+            group: Group::Motion,
+            label: "Add Spring Grid",
+            description: "Links existing spring chains sideways: at every level the joint tips of neighbouring chains keep their rest distance (position based distance constraints, solved level by level, optionally closing the ring for a skirt). The chains stay separate springs, so a VRM export writes one chain per column. Undoable.",
+            keys: &[],
+            hints: WRITE,
+            schema: grid_add_schema,
+            run: grid_add,
+        },
+        Command {
+            id: "spring.grid.from_part",
+            mcp: "spring_grid_from_part",
+            group: Group::Motion,
+            label: "Spring Grid From Part",
+            description: "Builds a skirt like grid on a mesh part: columns chains of rows plus one joints around its vertical axis, hung from the joint that carries the part, binds the part to them (two columns by two rows, four influences, rigid at the waist), adds one spring per column and the sideways grid. Undoable.",
+            keys: &[],
+            hints: WRITE,
+            schema: grid_from_part_schema,
+            run: grid_from_part,
+        },
+        Command {
+            id: "spring.grid.remove",
+            mcp: "spring_grid_remove",
+            group: Group::Motion,
+            label: "Remove Spring Grid",
+            description: "Removes a grid and, unless keepChains is set, the chains and joints that spring.grid.from_part made, giving their weights back to the parent joint. Undoable.",
+            keys: &[],
+            hints: WRITE,
+            schema: grid_remove_schema,
+            run: grid_remove,
+        },
+        Command {
+            id: "spring.grid.fit",
+            mcp: "spring_grid_fit",
+            group: Group::Motion,
+            label: "Fit Spring Grid For VRM",
+            description: "Runs a standard motion (sway, turn, hop) on the grid, then finds the stiffness and dragForce at which each column, run alone as a VRM chain, follows the grid's tip path, and reports the RMS tip error per column as a share of the chain length (flagged above 10 percent) with the warning that VRM drops the sideways links. Read only unless apply is true.",
+            keys: &[],
+            hints: WRITE,
+            schema: grid_fit_schema,
+            run: grid_fit,
+        },
+        Command {
+            id: "spring.jiggle.add",
+            mcp: "spring_jiggle_add",
+            group: Group::Motion,
+            label: "Add Jiggle Chain",
+            description: "Makes a one bone jiggle chain on a joint (breast, belly, cheek or custom preset): a short low stiffness chain with high drag, some gravity and a stretch and squash range in fractions of the bone length. A tail joint is added when the joint has no child. VRM export keeps it as a one joint rotational spring (stretch dropped); PhysBones gets Max Stretch and Max Squish. Undoable.",
+            keys: &[],
+            hints: WRITE,
+            schema: jiggle_add_schema,
+            run: jiggle_add,
+        },
+        Command {
+            id: "spring.jiggle.remove",
+            mcp: "spring_jiggle_remove",
+            group: Group::Motion,
+            label: "Remove Jiggle Chain",
+            description: "Removes a jiggle chain and the tail joint it added. Undoable.",
+            keys: &[],
+            hints: WRITE,
+            schema: jiggle_remove_schema,
+            run: jiggle_remove,
         },
         Command {
             id: "spring.collider.add",

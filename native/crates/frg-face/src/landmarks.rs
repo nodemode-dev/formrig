@@ -94,7 +94,99 @@ fn extreme(pts: &[Vec3], left: bool, mut keep: impl FnMut(&Vec3) -> bool) -> Opt
 
 pub type Found = Vec<(String, [f32; 3], f32)>;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stylized {
+    Auto,
+    Off,
+    Force,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Options {
+    pub stylized: Stylized,
+    pub min_confidence: f32,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { stylized: Stylized::Auto, min_confidence: 0.3 }
+    }
+}
+
+struct Styl {
+    seam_y: f32,
+    half: f32,
+    up_y: f32,
+    lo_y: f32,
+    tip_y: f32,
+    base_y: f32,
+    chin_y: f32,
+    source: &'static str,
+    confidence: f32,
+    lips: bool,
+    nose_deviation: f32,
+    nose_flagged: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn stylized(doc: &Document, z: &crate::parts::Zone, pts: &[Vec3], prof: &Profile, x0: f32, eye_y: f32, ipd: f32, nose: Option<f32>) -> Styl {
+    let mut ys: Vec<f32> = pts.iter().map(|p| p.y).collect();
+    ys.sort_by(f32::total_cmp);
+    let bottom = ys[(ys.len() as f32 * 0.02) as usize];
+    let h = (eye_y - bottom).max(1e-4);
+    let (mut lo_x, mut hi_x) = (f32::INFINITY, f32::NEG_INFINITY);
+    for p in pts {
+        lo_x = lo_x.min(p.x);
+        hi_x = hi_x.max(p.x);
+    }
+    let width = hi_x - lo_x;
+    let cue = scan(doc, z).into_iter().find(|c| {
+        let named = ["mouth", "lip", "teeth", "tooth", "tongue"].iter().any(|w| c.label.contains(w));
+        named && c.count >= 8 && (c.centroid.x - x0).abs() <= 0.3 * width && c.centroid.y < eye_y && c.centroid.y > bottom - 0.1 * h
+    });
+    let (seam_y, half, mut lo_y, mut up_y, source, mut confidence, mut lips) = match cue {
+        Some(c) => {
+            let lip_word = c.label.contains("lip") || c.label.contains("mouth");
+            ((c.min.y + c.max.y) * 0.5, ((c.max.x - c.min.x) * 0.5).max(0.1 * ipd), c.min.y, c.max.y, "material", 0.85, lip_word)
+        }
+        None => {
+            let seam = eye_y - 0.58 * h;
+            let (mut a, mut b) = (f32::INFINITY, f32::NEG_INFINITY);
+            for p in pts.iter().filter(|p| (p.y - seam).abs() <= 0.06 * h) {
+                a = a.min(p.x);
+                b = b.max(p.x);
+            }
+            let at_height = if b > a { b - a } else { width };
+            let mouth_w = (0.8 * ipd).clamp(0.15 * at_height, 0.85 * at_height);
+            (seam, 0.5 * mouth_w, seam - 0.03 * h, seam + 0.03 * h, "proportion", 0.5, false)
+        }
+    };
+    if source == "proportion" {
+        let band = prof.arg(seam_y - 0.35 * ipd, seam_y + 0.35 * ipd, true).map(|a| a.1);
+        let floor = prof.arg(seam_y - 0.35 * ipd, seam_y + 0.35 * ipd, false).map(|a| a.1);
+        if let (Some(a), Some(b)) = (band, floor) {
+            lips = a - b >= 0.06 * ipd;
+        }
+        if lips {
+            up_y = seam_y + 0.08 * h;
+            lo_y = seam_y - 0.08 * h;
+        }
+    }
+    let nose_y = nose.unwrap_or((eye_y + seam_y) * 0.5);
+    let deviation = (nose_y - (eye_y + seam_y) * 0.5).abs() / ipd;
+    let flagged = nose.is_some() && deviation > 0.5;
+    if flagged {
+        confidence *= 0.6;
+    }
+    let chin_y = bottom + 0.02 * h;
+    Styl { seam_y, half, up_y, lo_y, tip_y: nose_y, base_y: nose_y - 0.12 * h, chin_y, source, confidence, lips, nose_deviation: deviation, nose_flagged: flagged }
+}
+
 pub fn geometric(doc: &Document) -> Result<(Found, Value), String> {
+    geometric_with(doc, &Options::default())
+}
+
+pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), String> {
     let region = head_region(doc).ok_or("no face skin part is set: run face.parts first")?;
     let hy = zone(doc).map_or(f32::INFINITY, |z| z.hy);
     let mut skin: Vec<Vec3> = Vec::new();
@@ -174,13 +266,29 @@ pub fn geometric(doc: &Document) -> Result<(Found, Value), String> {
     let (eye_y, rad) = match (eye_l, eye_r) {
         (Some((a, ra)), Some((b, rb))) => ((a.y + b.y) * 0.5, (ra + rb) * 0.5),
         _ => {
-            let (tip_y, _) = prof.arg(top_skin - 0.78 * hh, top_skin - 0.40 * hh, true).ok_or("no nose found")?;
-            (tip_y + 0.62 * ipd, 0.19 * ipd)
+            match prof.arg(top_skin - 0.78 * hh, top_skin - 0.40 * hh, true) {
+                Some((tip_y, _)) => (tip_y + 0.62 * ipd, 0.19 * ipd),
+                None if matches!(opts.stylized, Stylized::Force) => {
+                    let low = use_pts.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
+                    (low + 0.55 * (top_skin - low), 0.19 * ipd)
+                }
+                None => return Err("no nose found".into()),
+            }
         }
     };
-    let (tip_y, tip_z) = prof.arg(eye_y - 1.0 * ipd, eye_y - 0.2 * ipd, true).ok_or("no nose tip found")?;
+    let (tip_y, tip_z) = match prof.arg(eye_y - 1.0 * ipd, eye_y - 0.2 * ipd, true) {
+        Some(t) => t,
+        None if matches!(opts.stylized, Stylized::Force) => (eye_y - 0.5 * ipd, maxz),
+        None => return Err("no nose tip found".into()),
+    };
     let (base_y, base_z) = prof.arg(tip_y - 0.32 * ipd, tip_y - 0.08 * ipd, false).unwrap_or((tip_y - 0.3 * ipd, tip_z));
-    if !have_eyes && !(0.1 * ipd..=0.6 * ipd).contains(&(tip_z - base_z)) {
+    let relief = tip_z - base_z;
+    let use_styl = match opts.stylized {
+        Stylized::Force => true,
+        Stylized::Off => false,
+        Stylized::Auto => (!have_eyes && !(0.1 * ipd..=0.6 * ipd).contains(&relief)) || relief < 0.05 * ipd,
+    };
+    if !use_styl && !have_eyes && !(0.1 * ipd..=0.6 * ipd).contains(&(tip_z - base_z)) {
         return Err(format!("this head has no face to find: no eyeball parts and the nose profile stands out {:.1} mm from its base (a face needs 10 to 60 percent of the eye distance, {:.1} to {:.1} mm)", (tip_z - base_z) * 1000.0, ipd * 100.0, ipd * 600.0));
     }
     let (up_y, up_z) = prof.arg(base_y - 0.32 * ipd, base_y - 0.04 * ipd, true).unwrap_or((base_y - 0.25 * ipd, base_z));
@@ -201,6 +309,38 @@ pub fn geometric(doc: &Document) -> Result<(Found, Value), String> {
     }
     let chin_y = low.y_of(at);
     let chin_p = Vec3::new(x0, chin_y, low.z[at]);
+    let mut mouth_half = 0.40 * ipd;
+    let mut mouth_conf = 0.7f32;
+    let mut mouth = json!({"source": "profile", "lipsPresent": true, "confidence": 0.7, "needs_manual": false, "stylized": false});
+    let (tip_y, tip_z, base_y, base_z, up_y, up_z, lo_y, lo_z, seam_y, seam_z, chin_p) = if use_styl {
+        let st = stylized(doc, &z, use_pts, &prof, x0, eye_y, ipd, if relief >= 0.05 * ipd { Some(tip_y) } else { None });
+        if st.confidence < opts.min_confidence {
+            return Err(format!("mouth_manual: the mouth of this head could not be placed with enough confidence ({:.2}, needs {:.2}); place mouth_l, mouth_r and lip_lower_mid by hand with face.landmark.set", st.confidence, opts.min_confidence));
+        }
+        let zat = |y: f32, r: f32| front(use_pts, x0, y, r).unwrap_or(maxz);
+        let (sz, uz, lz) = (zat(st.seam_y, 0.1 * ipd), zat(st.up_y, 0.1 * ipd), zat(st.lo_y, 0.1 * ipd));
+        let (tz, bz) = (zat(st.tip_y, 0.1 * ipd), zat(st.base_y, 0.1 * ipd));
+        mouth_half = st.half;
+        mouth_conf = st.confidence;
+        let corner = |sgn: f32| {
+            let x = x0 + sgn * st.half;
+            Vec3::new(x, st.seam_y, front(use_pts, x, st.seam_y, 0.1 * ipd).unwrap_or(maxz))
+        };
+        mouth = json!({
+            "source": st.source,
+            "lipsPresent": st.lips,
+            "confidence": st.confidence,
+            "needs_manual": false,
+            "stylized": true,
+            "corners": [corner(1.0).to_array(), corner(-1.0).to_array()],
+            "lower_mid": [x0, st.lo_y, lz],
+            "width": st.half * 2.0,
+            "nose_check": {"deviation_iod": st.nose_deviation, "flagged": st.nose_flagged},
+        });
+        (st.tip_y, tz, st.base_y, bz, st.up_y, uz, st.lo_y, lz, st.seam_y, sz, Vec3::new(x0, st.chin_y, front(use_pts, x0, st.chin_y, 0.1 * ipd).unwrap_or(maxz)))
+    } else {
+        (tip_y, tip_z, base_y, base_z, up_y, up_z, lo_y, lo_z, seam_y, seam_z, chin_p)
+    };
     let surf = |x: f32, y: f32, r: f32| front(use_pts, x, y, r).unwrap_or(maxz);
     let nasion_y = eye_y + 0.05 * ipd;
     let nose_bridge_z = surf(x0, nasion_y, 0.08 * ipd);
@@ -235,13 +375,14 @@ pub fn geometric(doc: &Document) -> Result<(Found, Value), String> {
         let nx = x0 + sgn * 0.24 * ipd;
         let ny = base_y + 0.3 * (tip_y - base_y);
         put(&format!("nostril_{side}"), Vec3::new(nx, ny, surf(nx, ny, 0.08 * ipd)), c_prop);
-        let half = 0.40 * ipd;
-        put(&format!("mouth_{side}"), Vec3::new(x0 + sgn * half, seam_y, surf(x0 + sgn * half, seam_y, 0.08 * ipd)), c_prop);
+        let half = mouth_half;
+        let c_mouth = if use_styl { mouth_conf } else { c_prop };
+        put(&format!("mouth_{side}"), Vec3::new(x0 + sgn * half, seam_y, surf(x0 + sgn * half, seam_y, 0.08 * ipd)), c_mouth);
         let lx = x0 + sgn * 0.5 * half;
         let uy = seam_y + 0.35 * (up_y - seam_y);
         let ly = seam_y - 0.35 * (seam_y - lo_y);
-        put(&format!("lip_upper_{side}"), Vec3::new(lx, uy, surf(lx, uy, 0.06 * ipd)), c_prop);
-        put(&format!("lip_lower_{side}"), Vec3::new(lx, ly, surf(lx, ly, 0.06 * ipd)), c_prop);
+        put(&format!("lip_upper_{side}"), Vec3::new(lx, uy, surf(lx, uy, 0.06 * ipd)), c_mouth);
+        put(&format!("lip_lower_{side}"), Vec3::new(lx, ly, surf(lx, ly, 0.06 * ipd)), c_mouth);
         let ear = extreme(use_pts, sgn > 0.0, |p| p.y >= base_y - 0.1 * ipd && p.y <= eye_y + 0.1 * ipd && p.z <= maxz - 0.45 * (maxz - minz) && p.z >= maxz - 0.8 * (maxz - minz));
         if let Some(e) = ear {
             put(&format!("ear_{side}"), e, c_prop);
@@ -254,31 +395,44 @@ pub fn geometric(doc: &Document) -> Result<(Found, Value), String> {
             put(&format!("jaw_{side}"), j, c_prop);
         }
     }
-    put("nose_tip", Vec3::new(x0, tip_y, tip_z), c_prof);
-    put("nose_base", Vec3::new(x0, base_y, base_z), c_prof);
-    put("nose_bridge", Vec3::new(x0, nasion_y, nose_bridge_z), c_prof);
-    put("mouth_center", Vec3::new(x0, seam_y, seam_z), c_prof);
+    let c_nose = if use_styl { 0.4 } else { c_prof };
+    put("nose_tip", Vec3::new(x0, tip_y, tip_z), c_nose);
+    put("nose_base", Vec3::new(x0, base_y, base_z), c_nose);
+    put("nose_bridge", Vec3::new(x0, nasion_y, nose_bridge_z), c_nose);
+    put("mouth_center", Vec3::new(x0, seam_y, seam_z), mouth_conf);
     let uy = seam_y + 0.35 * (up_y - seam_y);
     let ly = seam_y - 0.35 * (seam_y - lo_y);
-    put("lip_upper_mid", Vec3::new(x0, uy, prof.at(uy)), c_prof);
-    put("lip_lower_mid", Vec3::new(x0, ly, prof.at(ly)), c_prof);
-    put("chin", chin_p, c_prof);
+    let lip_z = |y: f32| if use_styl { surf(x0, y, 0.06 * ipd) } else { prof.at(y) };
+    put("lip_upper_mid", Vec3::new(x0, uy, lip_z(uy)), mouth_conf);
+    put("lip_lower_mid", Vec3::new(x0, ly, lip_z(ly)), mouth_conf);
+    put("chin", chin_p, if use_styl { c_prop.min(mouth_conf) } else { c_prof });
     let fy = eye_y + 0.25 * ((top_skin - eye_y).max(0.0));
     put("forehead", Vec3::new(x0, fy, prof.at(fy)), c_prof);
     let top_p = cover.iter().copied().filter(|p| (p.x - x0).abs() <= 0.2 * ipd).max_by(|a, b| a.y.total_cmp(&b.y)).unwrap_or(Vec3::new(x0, top_cover, minz + 0.5 * (maxz - minz)));
     put("head_top", top_p, c_prof);
     let have: Vec<String> = out.iter().map(|o| o.0.clone()).collect();
     let missing: Vec<&str> = LANDMARKS.iter().copied().filter(|n| !have.iter().any(|h| h == n)).collect();
-    let report = json!({"eyes": if have_eyes { "eyeball parts" } else { "proportions" }, "ipd": ipd, "midline_x": x0, "missing": missing, "nose_relief_mm": (tip_z - base_z) * 1000.0, "lip_groove_mm": (up_z.min(lo_z) - seam_z) * 1000.0, "chin_sulcus_mm": (cf_z - sul_z) * 1000.0});
+    let report = json!({"mouth": mouth, "eyes": if have_eyes { "eyeball parts" } else { "proportions" }, "ipd": ipd, "midline_x": x0, "missing": missing, "nose_relief_mm": (tip_z - base_z) * 1000.0, "lip_groove_mm": (up_z.min(lo_z) - seam_z) * 1000.0, "chin_sulcus_mm": (cf_z - sul_z) * 1000.0});
     Ok((out, report))
 }
 
 pub fn apply_geometric(doc: &mut Document) -> Result<Value, String> {
-    let (pts, mut report) = geometric(doc)?;
+    apply_with(doc, &Options::default())
+}
+
+pub fn apply_with(doc: &mut Document, opts: &Options) -> Result<Value, String> {
+    let (pts, mut report) = geometric_with(doc, opts)?;
     let refs: Vec<(String, [f32; 3], f32, &str)> = pts.iter().map(|(n, p, c)| (n.clone(), *p, *c, "geometric")).collect();
     set_landmarks(doc, &refs);
     doc.dirty = true;
-    let s = state(doc);
+    let mut s = state(doc);
+    if report["mouth"]["stylized"].as_bool() == Some(true) {
+        s.mouth = Some(report["mouth"].clone());
+        store(doc, &s);
+    } else if s.mouth.is_some() {
+        s.mouth = None;
+        store(doc, &s);
+    }
     report["landmarks"] = json!(s.landmarks.iter().map(|(k, v)| (k.clone(), json!({"p": v.p, "confidence": v.confidence, "source": v.source}))).collect::<serde_json::Map<String, Value>>());
     Ok(report)
 }

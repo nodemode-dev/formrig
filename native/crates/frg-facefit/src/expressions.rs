@@ -116,6 +116,39 @@ pub fn defaults(doc: &Document, meshes: &[usize], maps: &Mappings) -> Vec<Expres
     out
 }
 
+pub fn apply_hybrid(list: &mut [Expression], doc: &Document, meshes: &[usize], maps: &Mappings, joint: &str, sign: f32, angle_degrees: f32) {
+    for e in list.iter_mut() {
+        let weights = match e.kind.as_str() {
+            "preset" => e.preset.as_deref().and_then(|p| maps.preset(p)),
+            "viseme" => maps.visemes.keys().find(|k| format!("viseme_{}", viseme_label(maps, k)) == e.name).and_then(|k| maps.visemes.get(k)),
+            _ => None,
+        };
+        let Some(w) = weights.and_then(|w| w.get(crate::hybrid::CHANNEL)).copied().filter(|w| *w > 0.0) else { continue };
+        for mi in meshes {
+            if doc.meshes.get(*mi).is_some_and(|m| m.morphs.iter().any(|x| x.name == crate::hybrid::RESIDUAL)) {
+                e.morphs.retain(|b| !(b.mesh == *mi && b.name == crate::hybrid::RESIDUAL));
+                e.morphs.push(MorphBind { mesh: *mi, name: crate::hybrid::RESIDUAL.to_string(), weight: w });
+            }
+        }
+        let q = glam::Quat::from_axis_angle(glam::Vec3::X, sign * (angle_degrees * w).to_radians());
+        let bind = JointBind { joint: joint.to_string(), r: Some([q.x, q.y, q.z, q.w]), t: None };
+        match e.joints.as_mut() {
+            Some(list) => list.push(bind),
+            None => e.joints = Some(vec![bind]),
+        }
+    }
+}
+
+pub fn bind_look(list: &mut [Expression], doc: &Document, meshes: &[usize]) {
+    for e in list.iter_mut().filter(|e| e.kind == "preset" && crate::look::NAMES.contains(&e.name.as_str())) {
+        let name = e.name.clone();
+        let found: Vec<MorphBind> = meshes.iter().filter(|mi| doc.meshes.get(**mi).is_some_and(|m| m.morphs.iter().any(|x| x.name == name))).map(|mi| MorphBind { mesh: *mi, name: name.clone(), weight: 1.0 }).collect();
+        if !found.is_empty() {
+            e.morphs = found;
+        }
+    }
+}
+
 pub fn merge(existing: Vec<Expression>, fresh: Vec<Expression>) -> Vec<Expression> {
     let mut out: Vec<Expression> = existing.into_iter().filter(|e| e.kind == "custom" || e.kind == "unified").collect();
     let mut all = fresh;

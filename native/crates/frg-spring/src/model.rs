@@ -84,6 +84,38 @@ pub struct Spring {
     pub joints: Vec<JointDef>,
 }
 
+fn d_grid_k() -> f64 {
+    0.8
+}
+
+fn d_iterations() -> u32 {
+    4
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Grid {
+    pub name: String,
+    pub chains: Vec<String>,
+    #[serde(default, rename = "loop")]
+    pub closed: bool,
+    #[serde(default = "d_grid_k")]
+    pub stiffness: f64,
+    #[serde(default = "d_iterations")]
+    pub iterations: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Jiggle {
+    pub name: String,
+    pub preset: String,
+    #[serde(default)]
+    pub max_stretch: f64,
+    #[serde(default)]
+    pub max_squish: f64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
@@ -93,11 +125,15 @@ pub struct Config {
     pub collider_groups: Vec<Group>,
     #[serde(default)]
     pub springs: Vec<Spring>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grids: Vec<Grid>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jiggle: Vec<Jiggle>,
 }
 
 impl Config {
     pub fn is_empty(&self) -> bool {
-        self.colliders.is_empty() && self.collider_groups.is_empty() && self.springs.is_empty()
+        self.colliders.is_empty() && self.collider_groups.is_empty() && self.springs.is_empty() && self.grids.is_empty() && self.jiggle.is_empty()
     }
 }
 
@@ -212,6 +248,33 @@ pub fn validate(doc: &Document, cfg: &Config) -> Result<(), String> {
             if ci != idx[0] && !is_ancestor(&parent, ci, idx[0]) {
                 return Err(format!("the center {c} of spring {} must be its first joint or an ancestor of it", s.name));
             }
+        }
+    }
+    unique(cfg.grids.iter().map(|g| g.name.as_str()), "grid")?;
+    let mut in_grid: Vec<&str> = Vec::new();
+    for g in &cfg.grids {
+        if g.chains.len() < 2 {
+            return Err(format!("grid {} needs at least two chains", g.name));
+        }
+        if !(0.0..=1.0).contains(&g.stiffness) || !g.stiffness.is_finite() || !(1..=16).contains(&g.iterations) {
+            return Err(format!("grid {} needs a stiffness between 0 and 1 and 1 to 16 iterations", g.name));
+        }
+        for c in &g.chains {
+            if !cfg.springs.iter().any(|s| &s.name == c) {
+                return Err(format!("grid {} lists chain {c}, which does not exist", g.name));
+            }
+            if in_grid.contains(&c.as_str()) {
+                return Err(format!("chain {c} is in two grids"));
+            }
+            in_grid.push(c.as_str());
+        }
+    }
+    for j in &cfg.jiggle {
+        if !cfg.springs.iter().any(|s| s.name == j.name) {
+            return Err(format!("jiggle {} has no spring of that name", j.name));
+        }
+        if !(j.max_stretch.is_finite() && j.max_squish.is_finite()) || j.max_stretch < 0.0 || !(0.0..1.0).contains(&j.max_squish) {
+            return Err(format!("jiggle {} needs maxStretch of zero or more and maxSquish from 0 up to 1", j.name));
         }
     }
     for s in &cfg.springs {

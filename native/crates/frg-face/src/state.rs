@@ -88,6 +88,8 @@ pub struct FaceState {
     pub joints: Vec<String>,
     #[serde(default)]
     pub lookat: LookAt,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mouth: Option<Value>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

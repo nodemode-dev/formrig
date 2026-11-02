@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 use crate::geom::{joint_pos, mesh_world, smooth};
 use crate::joints::{blend_in, ensure_skinned, insert, move_weight, reparent_weights, rigid, weights_of};
-use crate::landmarks::{apply_geometric, midline};
+use crate::landmarks::midline;
 use crate::parts::run as classify_parts;
 use crate::state::{components, find_joint, head_region, state, store, FaceState, Part};
 
@@ -36,6 +36,10 @@ fn centroid_of(doc: &Document, mi: usize, verts: &[usize]) -> Option<(Vec3, Vec3
 }
 
 pub fn build(doc: &mut Document, tier: &str) -> Result<Value, String> {
+    build_with(doc, tier, &crate::landmarks::Options::default())
+}
+
+pub fn build_with(doc: &mut Document, tier: &str, opts: &crate::landmarks::Options) -> Result<Value, String> {
     let level = match tier {
         "core" => 0,
         "standard" => 1,
@@ -59,7 +63,7 @@ pub fn build(doc: &mut Document, tier: &str) -> Result<Value, String> {
     }
     let needed = ["eye_l_center", "eye_r_center", "mouth_center", "chin", "nose_tip", "nose_base", "mouth_l", "mouth_r"];
     if needed.iter().any(|n| !state(doc).landmarks.contains_key(*n)) {
-        apply_geometric(doc)?;
+        crate::landmarks::apply_with(doc, opts)?;
     }
     let s = state(doc);
     let g = |n: &str| lm(&s, n).ok_or_else(|| format!("landmark {n} is missing"));

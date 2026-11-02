@@ -22,7 +22,7 @@ pub struct Part {
     pub pos: Vec<Vec3>,
 }
 
-fn world_positions(doc: &Document) -> Vec<Vec<Vec3>> {
+pub(crate) fn world_positions(doc: &Document) -> Vec<Vec<Vec3>> {
     let world = doc.world_matrices();
     let mut out: Vec<Option<Vec<Vec3>>> = vec![None; doc.meshes.len()];
     for (ni, node) in doc.nodes.iter().enumerate() {

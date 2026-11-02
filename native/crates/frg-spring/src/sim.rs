@@ -29,8 +29,19 @@ struct Pair {
     stiffness: f32,
     gravity: Vec3,
     drag: f32,
+    min_len: f32,
+    max_len: f32,
+    relax: f32,
     prev: Vec3,
     cur: Vec3,
+}
+
+struct GridPlan {
+    chains: Vec<usize>,
+    links: Vec<(usize, usize)>,
+    rest: Vec<Vec<f32>>,
+    k: f32,
+    iterations: usize,
 }
 
 struct ChainPlan {
@@ -47,6 +58,7 @@ struct Plan {
     slot: Vec<usize>,
     chains: Vec<ChainPlan>,
     colliders: Vec<ColliderPlan>,
+    grids: Vec<GridPlan>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -54,6 +66,7 @@ pub struct Driven {
     pub joint: usize,
     pub local: Mat4,
     pub angle: f32,
+    pub stretch: f32,
 }
 
 #[derive(Default)]
@@ -104,6 +117,7 @@ fn build(doc: &Document, epoch: u64, old: Option<Plan>) -> Result<Plan, String> 
     let mut chains = Vec::new();
     for s in &cfg.springs {
         let joints: Vec<usize> = s.joints.iter().map(|j| index(&j.joint)).collect::<Result<_, _>>()?;
+        let jiggle = cfg.jiggle.iter().find(|j| j.name == s.name);
         let mut pairs = Vec::new();
         for (k, def) in s.joints.iter().enumerate().take(joints.len() - 1) {
             let (head, tail) = (joints[k], joints[k + 1]);
@@ -128,6 +142,9 @@ fn build(doc: &Document, epoch: u64, old: Option<Plan>) -> Result<Plan, String> 
                 stiffness: def.stiffness as f32,
                 gravity: gdir * def.gravity_power as f32,
                 drag: def.drag_force as f32,
+                min_len: length * (1.0 - jiggle.map_or(0.0, |j| j.max_squish as f32)),
+                max_len: length * (1.0 + jiggle.map_or(0.0, |j| j.max_stretch as f32)),
+                relax: if jiggle.is_some() { 0.9 } else { 1.0 },
                 prev: Vec3::ZERO,
                 cur: Vec3::ZERO,
             });
@@ -159,7 +176,24 @@ fn build(doc: &Document, epoch: u64, old: Option<Plan>) -> Result<Plan, String> 
         }
         chains.push(chain);
     }
-    Ok(Plan { epoch, skel, slot, chains, colliders })
+    let mut grids = Vec::new();
+    for g in &cfg.grids {
+        let members: Vec<usize> = g.chains.iter().filter_map(|n| chains.iter().position(|c| &c.name == n)).collect();
+        let m = members.len();
+        if m < 2 {
+            continue;
+        }
+        let mut links: Vec<(usize, usize)> = (0..m - 1).map(|i| (i, i + 1)).collect();
+        if g.closed && m >= 3 {
+            links.push((m - 1, 0));
+        }
+        let tail = |c: usize, level: usize| chains[members[c]].pairs.get(level).map(|p| rest_world[p.tail].w_axis.truncate());
+        let levels = members.iter().map(|c| chains[*c].pairs.len()).max().unwrap_or(0);
+        let rest: Vec<Vec<f32>> = links.iter().map(|(a, b)| (0..levels).map(|l| tail(*a, l).zip(tail(*b, l)).map_or(0.0, |(x, y)| x.distance(y))).collect()).collect();
+        let n_s = g.iterations.max(1) as f32;
+        grids.push(GridPlan { chains: members, links, rest, k: 1.0 - (1.0 - g.stiffness as f32).powf(1.0 / n_s), iterations: g.iterations.max(1) as usize });
+    }
+    Ok(Plan { epoch, skel, slot, chains, colliders, grids })
 }
 
 fn refresh(skel: &Skel, slot: &[usize], locals: &[Mat4], w: &mut [Mat4], dirty: &mut [bool], from: usize) {
@@ -199,6 +233,71 @@ fn push_out(hull: &Hull, world: &Mat4, point: Vec3, radius: f32) -> Option<(Vec3
     Some((dir, delta.length() - r - radius))
 }
 
+struct Pred {
+    pos: Vec3,
+    rest_world: Mat4,
+    next: Vec3,
+}
+
+fn ready(chain: &mut ChainPlan, w: &[Mat4], cinv: &Mat4) {
+    if !chain.ready {
+        for p in chain.pairs.iter_mut() {
+            let at = cinv.transform_point3(w[p.tail].w_axis.truncate());
+            p.cur = at;
+            p.prev = at;
+        }
+        chain.ready = true;
+    }
+}
+
+fn predict(p: &Pair, cm: &Mat4, w: &[Mat4], skel: &Skel, dt: f32, vel: f32) -> Pred {
+    let parent_w = skel.parent[p.head].map_or(skel.root[p.head], |q| w[q]);
+    let rest_world = parent_w * skel.rest[p.head];
+    let pos = rest_world.w_axis.truncate();
+    let cur = cm.transform_point3(p.cur);
+    let prev = cm.transform_point3(p.prev);
+    let inertia = (cur - prev) * vel * (1.0 - p.drag).powf(dt * 60.0);
+    let stiffness = dt * (rot_of(&parent_w) * p.rest_q * p.axis) * p.stiffness;
+    let external = dt * p.gravity;
+    Pred { pos, rest_world, next: cur + inertia + stiffness + external }
+}
+
+fn along(p: &Pair, pr: &Pred, v: Vec3) -> Vec3 {
+    let dir = v.try_normalize().unwrap_or(pr.rest_world.transform_vector3(p.axis).normalize_or_zero());
+    let len = p.length + (v.length().clamp(p.min_len, p.max_len) - p.length) * p.relax;
+    pr.pos + dir * len
+}
+
+fn settle(p: &Pair, pr: &Pred, from: Vec3, listed: &[usize], colliders: &[ColliderPlan], w: &[Mat4]) -> Vec3 {
+    let mut next = along(p, pr, from - pr.pos);
+    for &ci in listed {
+        let c = &colliders[ci];
+        if let Some((dir, dist)) = push_out(&c.hull, &w[c.joint], next, p.hit) {
+            if dist < 0.0 {
+                next = along(p, pr, next - dir * dist - pr.pos);
+            }
+        }
+    }
+    if !next.is_finite() {
+        next = pr.pos + pr.rest_world.transform_vector3(p.axis).normalize_or_zero() * p.length;
+    }
+    next
+}
+
+#[allow(clippy::too_many_arguments)]
+fn commit(skel: &Skel, slot: &[usize], locals: &mut [Mat4], w: &mut [Mat4], dirty: &mut [bool], p: &mut Pair, pr: &Pred, next: Vec3, cinv: &Mat4, out: &mut Vec<Driven>) {
+    p.prev = p.cur;
+    p.cur = cinv.transform_point3(next);
+    let to = pr.rest_world.inverse().transform_point3(next).normalize_or_zero();
+    let q = if to == Vec3::ZERO { p.rest_q } else { (p.rest_q * Quat::from_rotation_arc(p.axis, to)).normalize() };
+    let flexible = p.max_len > p.length || p.min_len < p.length;
+    let ratio = if flexible { (next - pr.pos).length() / p.length } else { 1.0 };
+    let scale = if flexible { p.rest_s * (Vec3::ONE + (ratio - 1.0) * p.axis.abs()) } else { p.rest_s };
+    locals[p.head] = Mat4::from_scale_rotation_translation(scale, q, p.rest_t);
+    refresh(skel, slot, locals, w, dirty, p.head);
+    out.push(Driven { joint: p.head, local: locals[p.head], angle: p.rest_q.angle_between(q).to_degrees(), stretch: ratio });
+}
+
 impl Sim {
     pub fn reset(&mut self) {
         self.plan = None;
@@ -225,7 +324,7 @@ impl Sim {
         if plan.chains.is_empty() {
             return Ok(Vec::new());
         }
-        let Plan { skel, slot, chains, colliders, .. } = plan;
+        let Plan { skel, slot, chains, colliders, grids, .. } = plan;
         let n = skel.len();
         if pose.len() != n {
             return Err(format!("locals holds {} matrices but the skeleton has {n} joints", pose.len()));
@@ -242,47 +341,65 @@ impl Sim {
         let mut w = skel.world(&locals);
         let mut dirty = vec![false; n];
         let mut out = Vec::new();
-        for chain in chains.iter_mut() {
+        let mut in_grid = vec![false; chains.len()];
+        for g in grids.iter() {
+            for c in &g.chains {
+                in_grid[*c] = true;
+            }
+        }
+        for (ci, chain) in chains.iter_mut().enumerate() {
+            if in_grid[ci] {
+                continue;
+            }
             let cm = chain.center.map_or(Mat4::IDENTITY, |c| w[c]);
             let cinv = cm.inverse();
-            if !chain.ready {
-                for p in chain.pairs.iter_mut() {
-                    let at = cinv.transform_point3(w[p.tail].w_axis.truncate());
-                    p.cur = at;
-                    p.prev = at;
-                }
-                chain.ready = true;
+            ready(chain, &w, &cinv);
+            let ChainPlan { pairs, colliders: listed, .. } = chain;
+            for p in pairs.iter_mut() {
+                let pr = predict(p, &cm, &w, skel, dt, vel);
+                let next = settle(p, &pr, pr.next, listed, colliders, &w);
+                commit(skel, slot, &mut locals, &mut w, &mut dirty, p, &pr, next, &cinv, &mut out);
             }
-            for p in chain.pairs.iter_mut() {
-                let parent_w = skel.parent[p.head].map_or(skel.root[p.head], |q| w[q]);
-                let rest_world = parent_w * skel.rest[p.head];
-                let pos = rest_world.w_axis.truncate();
-                let cur = cm.transform_point3(p.cur);
-                let prev = cm.transform_point3(p.prev);
-                let inertia = (cur - prev) * vel * (1.0 - p.drag).powf(dt * 60.0);
-                let stiffness = dt * (rot_of(&parent_w) * p.rest_q * p.axis) * p.stiffness;
-                let external = dt * p.gravity;
-                let mut next = cur + inertia + stiffness + external;
-                let along = |v: Vec3| pos + v.try_normalize().unwrap_or(rest_world.transform_vector3(p.axis).normalize_or_zero()) * p.length;
-                next = along(next - pos);
-                for &ci in &chain.colliders {
-                    let c = &colliders[ci];
-                    if let Some((dir, dist)) = push_out(&c.hull, &w[c.joint], next, p.hit) {
-                        if dist < 0.0 {
-                            next = along(next - dir * dist - pos);
+        }
+        for g in grids.iter() {
+            let m = g.chains.len();
+            let mut frames: Vec<(Mat4, Mat4)> = Vec::with_capacity(m);
+            for &ci in &g.chains {
+                let chain = &mut chains[ci];
+                let cm = chain.center.map_or(Mat4::IDENTITY, |c| w[c]);
+                let cinv = cm.inverse();
+                ready(chain, &w, &cinv);
+                frames.push((cm, cinv));
+            }
+            let levels = g.chains.iter().map(|c| chains[*c].pairs.len()).max().unwrap_or(0);
+            for level in 0..levels {
+                let preds: Vec<Option<Pred>> = g.chains.iter().enumerate().map(|(k, ci)| chains[*ci].pairs.get(level).map(|p| predict(p, &frames[k].0, &w, skel, dt, vel))).collect();
+                let mut nexts: Vec<Vec3> = preds.iter().map(|p| p.as_ref().map_or(Vec3::ZERO, |p| p.next)).collect();
+                for _ in 0..g.iterations {
+                    for (li, (a, b)) in g.links.iter().enumerate() {
+                        let (Some(_), Some(_)) = (&preds[*a], &preds[*b]) else { continue };
+                        let d = nexts[*a] - nexts[*b];
+                        let dist = d.length();
+                        if dist < 1e-9 {
+                            continue;
+                        }
+                        let corr = d / dist * ((dist - g.rest[li][level]) * 0.5 * g.k);
+                        nexts[*a] -= corr;
+                        nexts[*b] += corr;
+                    }
+                    for k in 0..m {
+                        if let Some(pr) = &preds[k] {
+                            nexts[k] = along(&chains[g.chains[k]].pairs[level], pr, nexts[k] - pr.pos);
                         }
                     }
                 }
-                if !next.is_finite() {
-                    next = pos + rest_world.transform_vector3(p.axis).normalize_or_zero() * p.length;
+                for k in 0..m {
+                    let Some(pr) = &preds[k] else { continue };
+                    let ChainPlan { pairs, colliders: listed, .. } = &mut chains[g.chains[k]];
+                    let p = &mut pairs[level];
+                    let next = settle(p, pr, nexts[k], listed, colliders, &w);
+                    commit(skel, slot, &mut locals, &mut w, &mut dirty, p, pr, next, &frames[k].1, &mut out);
                 }
-                p.prev = p.cur;
-                p.cur = cinv.transform_point3(next);
-                let to = rest_world.inverse().transform_point3(next).normalize_or_zero();
-                let q = if to == Vec3::ZERO { p.rest_q } else { (p.rest_q * Quat::from_rotation_arc(p.axis, to)).normalize() };
-                locals[p.head] = Mat4::from_scale_rotation_translation(p.rest_s, q, p.rest_t);
-                refresh(skel, slot, &locals, &mut w, &mut dirty, p.head);
-                out.push(Driven { joint: p.head, local: locals[p.head], angle: p.rest_q.angle_between(q).to_degrees() });
             }
         }
         self.steps += 1;

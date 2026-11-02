@@ -6,4 +6,6 @@ pub mod regions;
 pub mod transfer;
 pub mod shapes;
 pub mod expressions;
+pub mod hybrid;
+pub mod look;
 pub mod qa;

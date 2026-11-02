@@ -434,7 +434,7 @@ pub fn meta_set(doc: &mut Document, patch: &Value) -> Result<Value, String> {
 
 fn range(l: &Value, key: &str, max: f64, scale: f64) -> Value {
     let r = l.get(key);
-    let input = finite(r.and_then(|x| x.get("inputMaxValue"))).filter(|x| (0.0..=180.0).contains(x)).unwrap_or(max);
+    let input = finite(r.and_then(|x| x.get("inputMaxValue"))).filter(|x| (0.0..=180.0).contains(x)).unwrap_or(max).max(0.001);
     let output = finite(r.and_then(|x| x.get("outputScale"))).unwrap_or(scale);
     json!({"inputMaxValue": input, "outputScale": output})
 }
@@ -487,13 +487,14 @@ fn look_at(doc: &Document, bones: &BTreeMap<String, usize>, presets: &HashSet<St
             [0.0, r6(height * 0.038), 0.0]
         }
     });
+    let max = if kind == "bone" { 90.0 } else { doc.ext.get("face_hybrid").and_then(|h| h.get("look")).and_then(|x| finite(x.get("degrees"))).unwrap_or(20.0) };
     json!({
         "type": kind,
         "offsetFromHeadBone": offset,
-        "rangeMapHorizontalInner": range(&l, "rangeMapHorizontalInner", 90.0, scale),
-        "rangeMapHorizontalOuter": range(&l, "rangeMapHorizontalOuter", 90.0, scale),
-        "rangeMapVerticalDown": range(&l, "rangeMapVerticalDown", 90.0, scale),
-        "rangeMapVerticalUp": range(&l, "rangeMapVerticalUp", 90.0, scale),
+        "rangeMapHorizontalInner": range(&l, "rangeMapHorizontalInner", max, scale),
+        "rangeMapHorizontalOuter": range(&l, "rangeMapHorizontalOuter", max, scale),
+        "rangeMapVerticalDown": range(&l, "rangeMapVerticalDown", max, scale),
+        "rangeMapVerticalUp": range(&l, "rangeMapVerticalUp", max, scale),
     })
 }
 
@@ -524,8 +525,9 @@ struct Expressions {
     report: Value,
 }
 
-fn expressions(doc: &Document, mesh_node: &[Option<usize>], notes: &mut Vec<String>) -> Expressions {
+fn expressions(doc: &Document, mesh_node: &[Option<usize>], notes: &mut Vec<String>, drop_look: bool) -> Expressions {
     let empty = Vec::new();
+    let mut look_dropped = 0usize;
     let list = doc.ext.get("expressions").and_then(Value::as_array).unwrap_or(&empty);
     let mut preset = Map::new();
     let mut custom = Map::new();
@@ -549,6 +551,10 @@ fn expressions(doc: &Document, mesh_node: &[Option<usize>], notes: &mut Vec<Stri
             let mesh = m.get("mesh").and_then(Value::as_u64).map(|x| x as usize);
             let morph = m.get("name").and_then(Value::as_str);
             let weight = finite(m.get("weight")).unwrap_or(0.0).clamp(0.0, 1.0);
+            if drop_look && key.as_deref().is_some_and(|k| matches!(k, "lookUp" | "lookDown" | "lookLeft" | "lookRight")) && morph.is_some_and(|n| matches!(n, "lookUp" | "lookDown" | "lookLeft" | "lookRight")) {
+                look_dropped += 1;
+                continue;
+            }
             let node = mesh.and_then(|i| mesh_node.get(i).copied().flatten());
             let index = mesh.zip(morph).and_then(|(i, n)| doc.meshes.get(i)?.morphs.iter().position(|x| x.name == n));
             match (node, index) {
@@ -593,7 +599,10 @@ fn expressions(doc: &Document, mesh_node: &[Option<usize>], notes: &mut Vec<Stri
     if joints_ignored > 0 {
         notes.push(format!("{joints_ignored} expression(s) carry joint poses, which VRM expressions cannot hold; only their morphs were written"));
     }
-    let report = json!({"preset": preset.len(), "custom": custom.len(), "binds": binds_total, "dropped": dropped.len(), "notes": dropped.iter().take(MAX_NOTES).collect::<Vec<_>>()});
+    if look_dropped > 0 {
+        notes.push(format!("{look_dropped} look morph bind(s) were left out: the eye bones drive the gaze, and both would move the same eyeballs"));
+    }
+    let report = json!({"preset": preset.len(), "custom": custom.len(), "binds": binds_total, "dropped": dropped.len(), "lookMorphsDropped": look_dropped, "notes": dropped.iter().take(MAX_NOTES).collect::<Vec<_>>()});
     notes.extend(dropped.iter().take(MAX_NOTES).cloned());
     let presets: HashSet<String> = preset.keys().cloned().collect();
     let mut out = Map::new();
@@ -790,7 +799,9 @@ fn compile(doc: &Document) -> Compiled {
     let mut analysis = analyze(doc);
     let mesh_node = mesh_nodes(doc);
     let mut notes: Vec<String> = Vec::new();
-    let ex = expressions(doc, &mesh_node, &mut notes);
+    let eye_bones = analysis.bones.contains_key("leftEye") && analysis.bones.contains_key("rightEye");
+    let forced = stored(doc).get("lookAt").and_then(|l| text(l, "type")).is_some_and(|t| t == "expression");
+    let ex = expressions(doc, &mesh_node, &mut notes, eye_bones && !forced);
     let (spring, springs_report) = springs(doc, &mut notes);
     let fp = first_person(doc, &mesh_node, &mut notes);
     if strings(&stored(doc).get("meta").cloned().unwrap_or(Value::Null), "authors").is_empty() {
@@ -821,6 +832,9 @@ fn compile(doc: &Document) -> Compiled {
 }
 
 pub fn state(doc: &Document) -> Value {
+    if let Some(copy) = shape_only(doc) {
+        return state(&copy);
+    }
     let c = compile(doc);
     let mut bones = Map::new();
     if let Some(sk) = doc.skeleton.as_ref() {
@@ -843,7 +857,84 @@ pub fn state(doc: &Document) -> Value {
     })
 }
 
+fn shape_only(doc: &Document) -> Option<Document> {
+    let chan = doc.ext.get("face_hybrid")?.get("channels")?.get("jawOpen")?;
+    if chan.get("driver").and_then(Value::as_str) != Some("bone") {
+        return None;
+    }
+    let joint = chan.get("joint")?.as_str()?;
+    let sign = finite(chan.get("sign")).unwrap_or(1.0) as f32;
+    let angle = finite(chan.get("angle_degrees"))? as f32;
+    let pivot = triple(chan.get("pivot"))?;
+    let pivot = Vec3::new(pivot[0] as f32, pivot[1] as f32, pivot[2] as f32);
+    let sk = doc.skeleton.as_ref()?;
+    let jaw = sk.joints.iter().position(|j| j.name == joint)?;
+    let axis = Mat4::from_cols_array(&sk.joints[jaw].inverse_bind).inverse().x_axis.truncate().try_normalize().unwrap_or(Vec3::X);
+    let inside: Vec<bool> = (0..sk.joints.len())
+        .map(|i| {
+            let mut at = Some(i);
+            while let Some(a) = at {
+                if a == jaw {
+                    return true;
+                }
+                at = sk.joints[a].parent;
+            }
+            false
+        })
+        .collect();
+    let rot = glam::Mat3::from_axis_angle(axis * sign, angle.to_radians());
+    let mut out = doc.clone();
+    for mesh in out.meshes.iter_mut() {
+        let Some(at) = mesh.morphs.iter().position(|m| m.name == "corr_jawOpen") else { continue };
+        let skin = mesh.skin.clone();
+        let n = mesh.positions.len();
+        for v in 0..n {
+            let mut a = 0.0f32;
+            for set in &skin {
+                for k in 0..4 {
+                    if set.weights[v][k] > 0.0 && inside.get(set.joints[v][k] as usize).copied().unwrap_or(false) {
+                        a += set.weights[v][k];
+                    }
+                }
+            }
+            let a = a.min(1.0);
+            let p = Vec3::from(mesh.positions[v]);
+            let d = Vec3::from(mesh.morphs[at].positions[v]);
+            let lin = glam::Mat3::IDENTITY * (1.0 - a) + rot * a;
+            let full = a * ((rot * (p - pivot) + pivot) - p) + lin * d;
+            mesh.morphs[at].positions[v] = full.to_array();
+        }
+        mesh.morphs[at].name = "jawOpen".to_string();
+        mesh.morphs[at].normals.clear();
+    }
+    if let Some(list) = out.ext.get_mut("expressions").and_then(Value::as_array_mut) {
+        for e in list.iter_mut() {
+            if let Some(m) = e.get_mut("morphs").and_then(Value::as_array_mut) {
+                for b in m.iter_mut().filter(|b| b.get("name").and_then(Value::as_str) == Some("corr_jawOpen")) {
+                    b["name"] = json!("jawOpen");
+                }
+            }
+            if let Some(j) = e.get_mut("joints").and_then(Value::as_array_mut) {
+                j.retain(|b| b.get("joint").and_then(Value::as_str) != Some(joint));
+                if j.is_empty() {
+                    if let Some(o) = e.as_object_mut() {
+                        o.remove("joints");
+                    }
+                }
+            }
+        }
+    }
+    if let Some(h) = out.ext.get_mut("face_hybrid") {
+        h["profile"] = json!("shapes");
+        h["channels"]["jawOpen"] = json!({"driver": "shape"});
+    }
+    Some(out)
+}
+
 pub fn to_vrm(doc: &mut Document) -> Result<(Vec<u8>, Value), String> {
+    if let Some(mut copy) = shape_only(doc) {
+        return to_vrm(&mut copy);
+    }
     let c = compile(doc);
     if !c.analysis.errors.is_empty() {
         return Err(c.analysis.errors.join("; "));
@@ -1041,6 +1132,9 @@ fn degree_map(look: &Value, key: &str) -> Value {
 }
 
 pub fn to_vrm0(doc: &Document) -> Result<(Vec<u8>, Value), String> {
+    if let Some(copy) = shape_only(doc) {
+        return to_vrm0(&copy);
+    }
     let c = compile(doc);
     let mut errors = c.analysis.errors.clone();
     if errors.is_empty() {

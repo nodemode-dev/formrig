@@ -1,4 +1,6 @@
 use frg_facefit::expressions::{self, Expression, JointBind, MorphBind, PRESETS};
+use frg_facefit::hybrid;
+use frg_facefit::look;
 use frg_facefit::mappings;
 use frg_facefit::qa;
 use frg_facefit::shapes;
@@ -50,7 +52,21 @@ fn generate_schema() -> Value {
         "properties": {
             "set": {"type": "string", "enum": ["arkit", "all"], "description": "arkit: the 52 ARKit shapes. all: also the ext_ shapes and the 15 viseme_ shapes baked from the viseme table."},
             "replace": {"type": "boolean", "description": "Overwrite morphs that already have the same name. Default false."},
-            "profile": {"type": "string", "enum": ["shapes", "hybrid"], "description": "shapes writes every motion as a shape. hybrid is not implemented and writes shapes."}
+            "profile": {"type": "string", "enum": ["shapes", "hybrid"], "description": "shapes (default) writes every motion as a full shape and leaves the jaw bone at rest. hybrid needs the face rig: the jaw bone opens by a fitted angle and corr_jawOpen carries only the residual, so jawOpen itself is not written (one driver per motion). When the jaw cannot explain the shape the channel stays a full shape and the result says why."},
+            "jaw": {
+                "type": "object",
+                "properties": {
+                    "max_degrees": {"type": "number", "description": "Largest jaw angle searched. Default 40."},
+                    "min_r2": {"type": "number", "description": "Share of the jawOpen motion the jaw must explain to be used. Default 0.6."},
+                    "arc_error_limit": {"type": "number", "description": "Largest half way error against a straight blend, as a share of the mouth width. Default 0.04."},
+                    "refine_pivot": {"type": "boolean", "description": "Move the jaw pivot within 10 percent of the head depth when that explains 0.05 more. Default true."},
+                    "synthetic_degrees": {"type": "number", "description": "Check aid: adds a rigid jaw opening of this many degrees to the generated jawOpen target before the fit, to see whether the fit recovers it."}
+                },
+                "additionalProperties": false
+            },
+            "tongue": {"type": "string", "enum": ["auto", "omit", "pad"], "description": "tongueOut on a head without a tongue mesh. auto (default) leaves it out when there is no tongue part, omit always leaves it out, pad writes an empty target for tools that list all 52 names."},
+            "look": {"type": "string", "enum": ["none", "morph"], "description": "morph writes lookUp, lookDown, lookLeft and lookRight morphs that rotate the eyeballs, for VRM look-at of type expression. Needs eyeball parts. Default none."},
+            "look_degrees": {"type": "number", "description": "Eyeball rotation of a look morph at weight 1. Default 20."}
         },
         "required": [],
         "additionalProperties": false
@@ -61,20 +77,225 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let all = a.get("set").and_then(Value::as_str) == Some("all");
     let replace = a.get("replace").and_then(Value::as_bool).unwrap_or(false);
     let started = std::time::Instant::now();
+    let want_hybrid = match a.get("profile").and_then(Value::as_str) {
+        None | Some("shapes") => false,
+        Some("hybrid") => true,
+        Some(_) => return Err(bad("profile must be shapes or hybrid")),
+    };
+    let tongue_mode = match a.get("tongue").and_then(Value::as_str) {
+        None | Some("auto") => "auto",
+        Some("omit") => "omit",
+        Some("pad") => "pad",
+        Some(_) => return Err(bad("tongue must be auto, omit or pad")),
+    };
+    let want_look = match a.get("look").and_then(Value::as_str) {
+        None | Some("none") => false,
+        Some("morph") => true,
+        Some(_) => return Err(bad("look must be none or morph")),
+    };
+    let ranged = |v: Option<&Value>, lo: f64, hi: f64, what: &str| -> Result<Option<f64>, CommandError> {
+        match v.filter(|x| !x.is_null()) {
+            None => Ok(None),
+            Some(x) => x.as_f64().filter(|n| (lo..=hi).contains(n)).map(Some).ok_or_else(|| bad(format!("{what} must be a number from {lo} to {hi}"))),
+        }
+    };
+    let look_degrees = ranged(a.get("look_degrees"), 1.0, 60.0, "look_degrees")?.unwrap_or(f64::from(look::DEFAULT_DEGREES)) as f32;
+    let mut opts = hybrid::JawOptions::default();
+    let synthetic = ranged(a.get("jaw").and_then(|j| j.get("synthetic_degrees")), 0.5, 90.0, "synthetic_degrees")?.map(|x| x as f32);
+    if let Some(j) = a.get("jaw").filter(|j| j.is_object()) {
+        if let Some(x) = ranged(j.get("max_degrees"), 1.0, 90.0, "max_degrees")? {
+            opts.max_degrees = x as f32;
+        }
+        if let Some(x) = ranged(j.get("min_r2"), 0.0, 1.0, "min_r2")? {
+            opts.min_r2 = x as f32;
+        }
+        if let Some(x) = ranged(j.get("arc_error_limit"), 0.0001, 1.0, "arc_error_limit")? {
+            opts.arc_limit = x as f32;
+        }
+        if let Some(x) = j.get("refine_pivot").and_then(Value::as_bool) {
+            opts.refine_pivot = x;
+        }
+    }
     let f = transfer::ensure(&s.doc).map_err(failed)?;
     let maps = maps_of(s);
-    let set = shapes::generate(&f, all, &maps);
+    let mut set = shapes::generate(&f, all, &maps);
+    let mut warnings = f.warnings.clone();
     let mut next = s.doc.clone();
+
+    let has_tongue = frg_face::state(&next).parts.iter().any(|p| p.role == "tongue");
+    let tongue_flag = match tongue_mode {
+        "pad" => "padded",
+        "omit" => "absent",
+        _ if has_tongue => "present",
+        _ => "absent",
+    };
+    if tongue_flag == "absent" {
+        if let Some(i) = set.names.iter().position(|n| n == "tongueOut") {
+            set.names.remove(i);
+            set.deltas.remove(i);
+        }
+        if replace {
+            for mi in &f.meshes {
+                let mesh = &mut next.meshes[*mi];
+                if let Some(i) = mesh.morphs.iter().position(|m| m.name == "tongueOut" && m.positions.iter().all(|p| *p == [0.0; 3])) {
+                    mesh.morphs.remove(i);
+                    if i < mesh.morph_weights.len() {
+                        mesh.morph_weights.remove(i);
+                    }
+                }
+            }
+        }
+    } else if tongue_flag == "padded" {
+        if let Some(i) = set.names.iter().position(|n| n == "tongueOut") {
+            set.deltas[i].iter_mut().for_each(|d| *d = glam::Vec3::ZERO);
+        }
+    }
+    if frg_face::state(&next).mouth.as_ref().and_then(|m| m.get("lipsPresent")).and_then(Value::as_bool) == Some(false) {
+        let skipped: Vec<String> = set.names.iter().filter(|n| matches!(n.as_str(), "mouthFunnel" | "mouthPucker" | "mouthRollUpper" | "mouthRollLower")).cloned().collect();
+        let keep: Vec<bool> = set.names.iter().map(|n| !skipped.contains(n)).collect();
+        let mut k = 0;
+        set.deltas.retain(|_| {
+            k += 1;
+            keep[k - 1]
+        });
+        set.names.retain(|n| !skipped.contains(n));
+        if !skipped.is_empty() {
+            warnings.push(format!("no lips were found on this mouth, so {} were not generated", skipped.join(", ")));
+        }
+    }
+
+    let had_hybrid = f.meshes.iter().any(|mi| next.meshes[*mi].morphs.iter().any(|m| m.name == hybrid::RESIDUAL));
+    let had_full = f.meshes.iter().any(|mi| next.meshes[*mi].morphs.iter().any(|m| m.name == hybrid::CHANNEL));
+    let mut profile_used = if had_hybrid && !replace { "hybrid" } else { "shapes" };
+    let mut jaw_report = Value::Null;
+    let mut jaw_pair: Option<(hybrid::Setup, hybrid::JawResult)> = None;
+    if had_hybrid && !replace {
+        if let Some(i) = set.names.iter().position(|n| n == hybrid::CHANNEL) {
+            set.names.remove(i);
+            set.deltas.remove(i);
+        }
+        if !want_hybrid {
+            warnings.push("the document uses the hybrid profile: jawOpen was not written, pass replace true with profile shapes to switch back".into());
+        }
+    } else if want_hybrid {
+        if had_full && !replace {
+            warnings.push("jawOpen already exists as a full shape: pass replace true to switch the document to the hybrid profile".into());
+        } else {
+            match hybrid::setup(&next, &f) {
+                Err(e) => warnings.push(format!("hybrid profile was not used: {e}")),
+                Ok(setup) => match set.get(hybrid::CHANNEL).cloned() {
+                    None => warnings.push("hybrid profile was not used: there is no jawOpen shape".into()),
+                    Some(d) => {
+                        let d = match synthetic {
+                            Some(deg) => {
+                                let target = hybrid::synthetic(&setup, &f, &d, deg);
+                                if let Some(i) = set.names.iter().position(|n| n == hybrid::CHANNEL) {
+                                    set.deltas[i] = target.clone();
+                                }
+                                target
+                            }
+                            None => d,
+                        };
+                        let r = hybrid::fit_jaw(&setup, &f, &d, &opts);
+                        if hybrid::convert(&mut set, &r) {
+                            profile_used = "hybrid";
+                        } else if let Some(why) = &r.reason {
+                            warnings.push(format!("jawOpen stays a full shape: {why}"));
+                        }
+                        jaw_pair = Some((setup, r));
+                    }
+                },
+            }
+        }
+    }
+    if profile_used == "hybrid" {
+        for mi in &f.meshes {
+            let mesh = &mut next.meshes[*mi];
+            if mesh.morphs.iter().any(|m| m.name == hybrid::RESIDUAL) {
+                continue;
+            }
+            if let Some(m) = mesh.morphs.iter_mut().find(|m| m.name == hybrid::CHANNEL) {
+                m.name = hybrid::RESIDUAL.to_string();
+            }
+        }
+    } else if replace {
+        for mi in &f.meshes {
+            let mesh = &mut next.meshes[*mi];
+            if mesh.morphs.iter().any(|m| m.name == hybrid::CHANNEL) {
+                continue;
+            }
+            if let Some(m) = mesh.morphs.iter_mut().find(|m| m.name == hybrid::RESIDUAL) {
+                m.name = hybrid::CHANNEL.to_string();
+            }
+        }
+    }
     let written = shapes::write(&mut next, &f, &set, replace);
-    let fresh = expressions::defaults(&next, &f.meshes, &maps);
+
+    let mut look_report = Value::Null;
+    let mut look_written = false;
+    if want_look {
+        match look::write(&mut next, &f, &set, look_degrees, replace) {
+            Ok(w) => {
+                look_report = look::report(&w, look_degrees);
+                look_written = true;
+            }
+            Err(e) => warnings.push(format!("look morphs were not written: {e}")),
+        }
+    }
+
+    let mut channel_names = set.names.clone();
+    if profile_used == "hybrid" && !channel_names.iter().any(|n| n == hybrid::RESIDUAL) {
+        channel_names.push(hybrid::RESIDUAL.to_string());
+    }
+    let mut record = match (&jaw_pair, profile_used) {
+        (Some((setup, r)), "hybrid") => hybrid::manifest(setup, r, tongue_flag, &channel_names),
+        _ => match hybrid::load(&next).filter(|_| profile_used == "hybrid") {
+            Some(mut old) => {
+                old["tongue"] = json!(tongue_flag);
+                old
+            }
+            None => hybrid::manifest_shapes(&channel_names, tongue_flag),
+        },
+    };
+    let previous_look = hybrid::load(&s.doc).and_then(|v| v.get("look").cloned());
+    if look_written {
+        record["look"] = json!({"degrees": look_degrees, "morphs": look::NAMES});
+    } else if let Some(l) = previous_look {
+        record["look"] = l;
+    }
+    hybrid::store(&mut next, record.clone());
+
+    let mut fresh = expressions::defaults(&next, &f.meshes, &maps);
+    if let Some((joint, axis, angle)) = hybrid::jaw_channel(&next) {
+        expressions::apply_hybrid(&mut fresh, &next, &f.meshes, &maps, &joint, axis[0], angle);
+    }
+    if record.get("look").is_some() {
+        let all_meshes: Vec<usize> = (0..next.meshes.len()).collect();
+        expressions::bind_look(&mut fresh, &next, &all_meshes);
+    }
     let merged = expressions::merge(expressions::load(&next), fresh);
     let count = merged.len();
     expressions::store(&mut next, &merged);
     next.dirty = true;
     s.replace("Generate Face Shapes", next);
-    let mut warnings = f.warnings.clone();
-    if a.get("profile").and_then(Value::as_str) == Some("hybrid") {
-        warnings.push("hybrid profile is not implemented, shapes were written".into());
+    if let Some((_, r)) = &jaw_pair {
+        jaw_report = json!({
+            "channel": hybrid::CHANNEL,
+            "driver": if profile_used == "hybrid" { "bone" } else { "shape" },
+            "accepted": r.accepted,
+            "reason": r.reason,
+            "angle_degrees": r.angle,
+            "fit_degrees": r.fit_angle,
+            "seed_degrees": r.seed,
+            "r2": r.r2,
+            "r2_seed": r.r2_seed,
+            "pivot": r.pivot.to_array(),
+            "pivot_moved": r.pivot_moved,
+            "arc_error_mm": r.arc_error * 1000.0,
+            "arc_error_percent": r.arc_percent,
+            "max_error_mm_at_1": r.max_error * 1000.0,
+            "seconds": r.seconds,
+        });
     }
     let mut out = summary_of(s);
     out["shapes"] = json!({
@@ -85,6 +306,11 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         "notes": set.notes,
         "fit": fit_report(&f),
         "warnings": warnings,
+        "profile_used": profile_used,
+        "jaw": jaw_report,
+        "drivers": record["channels"].as_object().map(|c| c.iter().map(|(k, v)| (k.clone(), v["driver"].clone())).collect::<serde_json::Map<String, Value>>()),
+        "tongue": tongue_flag,
+        "look": look_report,
         "seconds": started.elapsed().as_secs_f32(),
     });
     Ok(out)
@@ -218,7 +444,31 @@ fn qa_run(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
             }
         }
     }
-    Ok(qa::run(&s.doc, &f, &names))
+    if !names.iter().any(|n| n == hybrid::RESIDUAL) {
+        names.push(hybrid::RESIDUAL.to_string());
+    }
+    let mut out = qa::run(&s.doc, &f, &names);
+    let record = hybrid::load(&s.doc);
+    let mut double: Vec<String> = Vec::new();
+    let has = |n: &str| s.doc.meshes.iter().any(|m| m.morphs.iter().any(|x| x.name == n));
+    if let Some((joint, _, angle)) = hybrid::jaw_channel(&s.doc) {
+        if has(hybrid::CHANNEL) && angle != 0.0 {
+            double.push(format!("{} is a full shape while the {joint} bone also opens it", hybrid::CHANNEL));
+        }
+    } else if has(hybrid::RESIDUAL) {
+        double.push(format!("{} is written but the jaw is not the driver of the document", hybrid::RESIDUAL));
+    }
+    let (skin_side, look_side) = look::eyeball_displacement(&s.doc);
+    out["drivers"] = json!({
+        "profile": record.as_ref().and_then(|r| r.get("profile")).cloned().unwrap_or(Value::Null),
+        "channels": record.as_ref().and_then(|r| r.get("channels")).cloned().unwrap_or(Value::Null),
+        "tongue": record.as_ref().and_then(|r| r.get("tongue")).cloned().unwrap_or(Value::Null),
+        "look": record.as_ref().and_then(|r| r.get("look")).cloned().unwrap_or(Value::Null),
+        "double_driven": double,
+        "eyeball_displacement_max": skin_side,
+        "look_morph_eyeball_displacement_max": look_side,
+    });
+    Ok(out)
 }
 
 pub(crate) fn commands() -> Vec<Command> {

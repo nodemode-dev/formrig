@@ -98,6 +98,12 @@ pub fn physbones(doc: &Document) -> Result<Value, String> {
             "multi_child_type": if ignore.is_empty() { "Ignore" } else { "First" },
             "ignore_transforms": ignore,
             "parameter": s.name,
+            "is_animated": !doc.clips.is_empty(),
+            "max_stretch": cfg.jiggle.iter().find(|j| j.name == s.name).map(|j| round(j.max_stretch)),
+            "max_squish": cfg.jiggle.iter().find(|j| j.name == s.name).map(|j| round(j.max_squish)),
+            "stretch_motion": cfg.jiggle.iter().find(|j| j.name == s.name).map(|_| 0.5),
+            "jiggle": cfg.jiggle.iter().find(|j| j.name == s.name).map(|j| j.preset.clone()),
+            "grid": cfg.grids.iter().find(|g| g.chains.contains(&s.name)).map(|g| g.name.clone()),
             "curves": {"pull": pull, "spring": momentum, "momentum": momentum, "stiffness": stiffness, "gravity": gravity, "radius": radius},
             "notes": notes,
         }));
@@ -117,6 +123,20 @@ pub fn physbones(doc: &Document) -> Result<Value, String> {
             }
         })
         .collect();
+    let mut components: Vec<(String, usize)> = Vec::new();
+    let mut grids: Vec<Value> = Vec::new();
+    for g in &cfg.grids {
+        let members: Vec<&model::Spring> = g.chains.iter().filter_map(|c| cfg.springs.iter().find(|s| &s.name == c)).collect();
+        let transforms: usize = members.iter().map(|s| s.joints.len()).sum();
+        let root = members.first().and_then(|s| skel.as_ref().and_then(|k| k.find(&s.joints[0].joint))).and_then(|j| parent.get(j).copied().flatten()).and_then(|p| skel.as_ref().map(|k| k.names[p].clone()));
+        components.push((g.name.clone(), transforms + 1));
+        grids.push(json!({"name": g.name, "root_transform": root, "multi_child_type": "Average", "chains": g.chains, "transforms": transforms + 1, "loop": g.closed, "allow_collision": "True", "note": "PhysBones averages the children of one root; it has no sideways link, the grid is the nearest twin"}));
+    }
+    for s in cfg.springs.iter().filter(|s| !cfg.grids.iter().any(|g| g.chains.contains(&s.name))) {
+        components.push((s.name.clone(), s.joints.len()));
+    }
+    let over: Vec<Value> = components.iter().filter(|(_, n)| *n > 128).map(|(name, n)| json!({"component": name, "transforms": n, "limit": 128})).collect();
+    let budget = json!({"transforms_per_component": 128, "components": components.iter().map(|(n, t)| json!({"name": n, "transforms": t})).collect::<Vec<_>>(), "over_budget": over, "global_colliders": cfg.colliders.len(), "global_collider_limit": 4, "ok": over.is_empty() && cfg.colliders.len() <= 4});
     let table = json!([
         {"vrm": "stiffness", "physbone": "Pull", "rule": "stiffness / (1 + stiffness)", "mode": "Simplified and Advanced"},
         {"vrm": "stiffness", "physbone": "Stiffness", "rule": "clamp(stiffness / 4, 0, 1)", "mode": "Advanced"},
@@ -136,6 +156,8 @@ pub fn physbones(doc: &Document) -> Result<Value, String> {
         "approximate": true,
         "version": "1.0",
         "chains": chains,
+        "grids": grids,
+        "budget": budget,
         "colliders": colliders,
         "mapping": table,
     }))
