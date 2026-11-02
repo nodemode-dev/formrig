@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import type { GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
+import type { PaintHost } from './skin/types';
 import { jointPosition, type DocSummary, type JointInfo, type RigMode, type Tool, type Vec3, type ViewMode } from './types';
 
 export interface ViewportEvents {
@@ -89,6 +91,10 @@ export class Viewport {
   private rigMode: RigMode = 'view';
   private drag: { id: string; moved: boolean; pos: THREE.Vector3 | null; pointer: number } | null = null;
   private viewH = 1;
+  private live: Float32Array | null = null;
+  onModel: ((root: THREE.Object3D | null, clips: THREE.AnimationClip[], joints: JointInfo[]) => void) | null = null;
+  onFrame: (() => boolean) | null = null;
+  modelHook: ((root: THREE.Object3D, parser: GLTFParser) => void) | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly view: HTMLElement, private readonly events: ViewportEvents) {
     this.probe = document.createElement('span');
@@ -214,11 +220,12 @@ export class Viewport {
 
   private draw(): void {
     if (!this.renderer) return;
+    const animating = this.onFrame?.() ?? false;
     const moving = this.controls?.update() ?? false;
     this.syncMarkers();
     this.syncSprites();
     this.renderer.render(this.scene, this.camera);
-    if (moving) this.request();
+    if (moving || animating) this.request();
   }
 
   private syncMarkers(): void {
@@ -231,7 +238,7 @@ export class Viewport {
     for (let i = 0; i < this.joints.length; i++) {
       const j = this.joints[i];
       if (!j) continue;
-      const [x, y, z] = jointPosition(j);
+      const [x, y, z] = this.live ? [this.live[i * 3] ?? 0, this.live[i * 3 + 1] ?? 0, this.live[i * 3 + 2] ?? 0] : jointPosition(j);
       const s = base * (i === this.selected ? 1.7 : i === this.hover ? 1.35 : 1);
       this.scratch.position.set(x, y, z);
       this.scratch.scale.setScalar(s);
@@ -271,13 +278,41 @@ export class Viewport {
     this.overlay.visible = this.skeletonOn;
   }
 
+  setLive(pos: Float32Array | null): void {
+    this.live = pos && pos.length >= this.joints.length * 3 ? pos : null;
+    const attr = this.bonesLine.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (attr) {
+      let o = 0;
+      for (let i = 0; i < this.joints.length; i++) {
+        const j = this.joints[i];
+        const pj = j && j.parent !== null ? this.joints[j.parent] : undefined;
+        if (!j || !pj || j.parent === null) continue;
+        const a = this.live ? [this.live[j.parent * 3] ?? 0, this.live[j.parent * 3 + 1] ?? 0, this.live[j.parent * 3 + 2] ?? 0] : jointPosition(pj);
+        const b = this.live ? [this.live[i * 3] ?? 0, this.live[i * 3 + 1] ?? 0, this.live[i * 3 + 2] ?? 0] : jointPosition(j);
+        attr.setXYZ(o++, a[0] ?? 0, a[1] ?? 0, a[2] ?? 0);
+        attr.setXYZ(o++, b[0] ?? 0, b[1] ?? 0, b[2] ?? 0);
+      }
+      attr.needsUpdate = true;
+    }
+    this.bonesLine.frustumCulled = this.live === null;
+    this.markersDirty = true;
+  }
+
+  redraw(): void {
+    this.markersDirty = true;
+    this.request();
+  }
+
   async swap(bytes: ArrayBuffer | null, summary: DocSummary | null, frame: boolean): Promise<void> {
     if (!this.renderer) return;
     let next: THREE.Object3D | null = null;
+    let clips: THREE.AnimationClip[] = [];
     if (bytes && bytes.byteLength) {
       try {
-        const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => this.loader.parse(bytes, '', resolve, reject));
+        const gltf = await new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[]; parser: GLTFParser }>((resolve, reject) => this.loader.parse(bytes, '', resolve, reject));
         next = gltf.scene;
+        this.modelHook?.(next, gltf.parser);
+        clips = gltf.animations;
       } catch (err) {
         this.events.onFail(err instanceof Error ? err.message : String(err));
         return;
@@ -296,6 +331,8 @@ export class Viewport {
     this.collectMaterials();
     this.applyMode();
     this.buildOverlay(summary?.skeleton?.joints ?? []);
+    this.live = null;
+    this.onModel?.(next, clips, summary?.skeleton?.joints ?? []);
     this.updateGizmo();
     const box = new THREE.Box3();
     if (summary?.bounds) box.set(new THREE.Vector3(...(summary.bounds.min as [number, number, number])), new THREE.Vector3(...(summary.bounds.max as [number, number, number])));
@@ -638,5 +675,21 @@ export class Viewport {
     if (this.canvas.hasPointerCapture(d.pointer)) this.canvas.releasePointerCapture(d.pointer);
     if (d.moved && d.pos) this.events.onMarkerMove(d.id, [d.pos.x, d.pos.y, d.pos.z]);
     else this.setMarkers(this.markerList);
+  }
+
+  paintHost(): PaintHost {
+    return {
+      canvas: this.canvas,
+      view: this.view,
+      camera: this.camera,
+      request: () => this.request(),
+      setPaintMouse: (on) => {
+        if (!this.controls) return;
+        this.controls.mouseButtons = on
+          ? { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
+          : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+      },
+      frameSphere: (center, radius) => this.frameSphere(center, radius, true),
+    };
   }
 }

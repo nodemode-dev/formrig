@@ -9,7 +9,7 @@ export interface EngineApi {
   catalogue(): Promise<Catalogue>;
   onEngineChanged(cb: (e: EngineChanged) => void): () => void;
   fetchGlb(): Promise<GlbPayload | null>;
-  upload<T = unknown>(file: File): Promise<T>;
+  upload<T = unknown>(file: File, purpose?: 'open' | 'clip'): Promise<T>;
   recent(): Promise<RecentItem[]>;
 }
 

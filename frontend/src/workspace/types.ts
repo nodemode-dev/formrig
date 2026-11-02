@@ -1,7 +1,7 @@
 export type ViewMode = 'shaded' | 'wire' | 'xray';
 export type Tool = 'select' | 'orbit';
 
-export type RigMode = 'view' | 'markers' | 'skeleton';
+export type RigMode = 'view' | 'markers' | 'skeleton' | 'paint';
 export type Vec3 = [number, number, number];
 
 export interface JointInfo {
@@ -38,6 +38,7 @@ export interface RigState {
   stage: string;
   markers: RigMarker[];
   provisional_skin: boolean;
+  skin_locks?: number[];
   confidence?: Record<string, number>;
 }
 
@@ -87,12 +88,14 @@ export interface DocSummary {
   meshes: MeshInfo[];
   skeleton: { joints: JointInfo[] } | null;
   warnings: string[];
+  skin_locks?: number[];
   rig?: RigState;
 }
 
 export interface WorkspaceHandle {
   setRigMode(mode: RigMode): void;
   rigMode(): RigMode;
+  canPaint(): boolean;
   applyTemplate(kind: string, face: boolean): Promise<boolean>;
   frame(): void;
   setView(mode: ViewMode): void;

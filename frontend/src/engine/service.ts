@@ -105,11 +105,11 @@ export async function fetchGlb(): Promise<GlbPayload | null> {
   return { epoch: Number(response.headers.get('x-frg-epoch') ?? 0), bytes };
 }
 
-export async function upload<T = unknown>(file: File): Promise<T> {
+export async function upload<T = unknown>(file: File, purpose: 'open' | 'clip' = 'open'): Promise<T> {
   const form = new FormData();
   form.append('file', file, file.name);
   let response: Response;
-  try { response = await fetch(`${base()}/api/engine/upload`, { method: 'POST', body: form }); } catch (err) { throw unreachable(err); }
+  try { response = await fetch(`${base()}/api/engine/upload?purpose=${purpose}`, { method: 'POST', body: form }); } catch (err) { throw unreachable(err); }
   return unwrap<T>(response);
 }
 

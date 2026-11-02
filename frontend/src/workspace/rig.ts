@@ -50,6 +50,7 @@ export class RigController {
     this.summary = s;
     this.state = s?.rig ?? null;
     if (!this.hasMesh) { this.check = null; if (this.mode !== 'view') this.mode = 'view'; }
+    if (this.mode === 'paint' && this.stage !== 'bound') this.mode = 'view';
     if (this.active && !this.markers.some((m) => m.id === this.active)) this.active = null;
     this.emit();
   }
@@ -57,6 +58,7 @@ export class RigController {
   setMode(mode: RigMode): void {
     if (mode === this.mode) return;
     if (mode !== 'view' && !this.hasMesh) return;
+    if (mode === 'paint' && this.stage !== 'bound') return;
     this.mode = mode;
     this.emit();
   }

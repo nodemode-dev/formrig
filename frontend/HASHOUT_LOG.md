@@ -58,3 +58,34 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 
 - Marker sprites draw the name tag only for the active marker; the rest are discs. With 31 markers on a humanoid the tags overlapped into an unreadable band. The list in the inspector names every marker, and Tab or a click makes one active.
 - Verified on the owner's Mixamo files in headless Chromium: the rigged X Bot FBX overlay sits inside the body after the engine's FBX transform fix; a clean guess and build on the derigged copy gives a sensible 56-joint skeleton; Zlorp's Check tab lists its real issues with fixes. No console errors.
+
+## v0.3.0 · UI-POSE
+
+- Clip strip: `workspace/pose/clipstrip.ts` appends one row `.frg-ws-clips` to `.frg-ws-main` under the viewport. Height is a token expression on the row itself and the row exists with disabled controls when there is no clip, so nothing shifts. Controls are built once and patched with the `set*` helpers behind a snapshot key.
+- Playback: `pose/player.ts` owns one `THREE.AnimationMixer` per loaded GLB with one looping action; time is kept by the player and applied with `action.time` plus `mixer.update(0)`, so scrub, speed and the loop toggle never depend on mixer time. Loop off clamps at the last frame and pauses. Stop removes the action, which restores the rest pose.
+- Reload survival: the viewport reloads the GLB on every `engine.changed`; `Viewport.onModel(root, clips, joints)` runs inside `swap` before the draw, and the player re-binds a new mixer, finds the clip by name and re-applies the same time and play state, so playback does not blink. If the name is gone the strip returns to Rest pose. After an import or a range of motion call the new clip name is put in `Player.pending` and starts playing when the GLB that holds it arrives.
+- Overlay: `pose/follow.ts` resolves each document joint to its GLB node by sanitised name (bones preferred) and reads `matrixWorld` after the mixer update. `Viewport.setLive(positions)` rewrites the marker instances and the bone line buffer in place (frustum culling off while live); `null` restores the rest positions from the summary.
+- Viewport hooks are three small regions: fields, `swap`, `draw` (`onFrame` returns true while playing so the render loop continues). Only one `onModel` and one `onFrame` exist; another feature that needs them should chain.
+- Space toggles playback while the canvas has focus (canvas gets `tabindex=0`, focused on pointerdown); Left and Right step one frame while paused.
+- Clip import: desktop dialog filters fbx, bvh, glb, gltf through `plugin:dialog|open`. The browser has no route that stores a file without importing it (`/api/engine/upload` runs `file.import`), so outside Tauri the strip asks for a path with the shell's prompt, like Open Project does. Request to the backend owner: an upload route that only stores the file and returns its path.
+- Library menu: popover in `#overlay-root` (`z-context`), list from `/api/library/clips` fetched on first open, each item shows credit and licence and calls `anim.import` with its path.
+- Frame readout uses fps from `anim.list` (30 until it answers).
+
+## v0.3.0 · UI-SKIN
+
+- Logic lives in `workspace/skin/`: `controller.ts` (state, engine calls, paint session), `skin-pane.ts` (parts, bind, report), `paint-panel.ts` (influences, brush, display, tools), `brush.ts` (pointer, ring, HUD, keys), `surface.ts` (heat colours, picking, stroke preview). Hooks in the old files are single regions: `Viewport.modelHook` and `paintHost()`, one `Inspector` constructor argument, `RigMode` gains `paint`, the strip Bind step, `app.ts` `rig.skin` (labelled Paint weights).
+- Heat map is a `color` attribute added to the loaded geometry plus `vertexColors` on the existing materials (map removed and colour dimmed while painting, restored on exit). The viewport rebuilds the GLB on every `engine.changed`, so `modelHook` runs on the parsed scene before it is added and the weights for the new epoch are fetched in the same `Promise.all` as the GLB (`skin.prefetch()`), so the new model appears already coloured.
+- Mesh mapping: engine mesh index is the rank of the primitive's POSITION accessor index in the GLB (parent's finding), not the glTF mesh index; vertex counts from `x-frg-counts` are checked against the loaded geometry.
+- Picking is our own ray test against bind pose positions in world space (no skinning, no BVH), front hits only; brush radius in pixels is projected to world with the hit distance; vertices must also face within about 81 degrees of the hit normal so thin limbs do not paint their far side. A stroke stamps every 0.35 radius along the pointer path, keeps the largest falloff per vertex, previews replace, add, subtract and scale locally (smooth and sharpen show after commit) and commits one `weights.stroke` on release. Strength is folded into the falloff values because the command has no strength argument.
+- Left button paints in paint mode; middle button orbits, Alt plus left orbits, right pans. `[` and `]` resize the brush, Shift inverts add and subtract, Ctrl or Cmd smooths. `F` stays the registered frame command.
+- Weight presence marker in the influence list is the set of joints that dominate some vertex (from `joint=-1`) plus the active joint when it has any weight; a joint with only weak influences shows no marker.
+- Locks come from `skin_locks` in `doc.summary` when present and from the `locks` field of every `weights.*` reply.
+- Parts rows use native selects (`data-native`) so dropdown popups are not leaked when rows are patched out. Bind confirms before replacing a bound skin. The report runs once after every bind and on demand (Quick or ROM).
+- Colour ramp stops are data constants in `surface.ts` (blue, cyan, green, yellow, red); the zero colour and every chrome colour come from tokens.
+
+## v0.3.0 · i18n
+
+- All 27 parent tables gained 88 keys: the 31 that `i18n check` reported plus labels reached through `data-t`, `opt()`/`row()` variables, the report badge (`Pass`, `Warn`, `Fail`), the filter placeholder and the status and message strings. es-MX and fr-CA inherit unchanged.
+- Report section titles from `skin.report` (binding, bleed, range of motion, symmetry, influence caps, parts) are set as the engine returns them and do not pass through `t()`, so they have no table entries.
+- `Binding` keeps its v0.2.0 sewing sense (bias binding); the skin verb uses `Bind`, `Bind again`, `Binding skin`. In ar the existing `Skin` entry (الجلد) is followed.
+- Count-suffix strings (`poses`, `joints not mapped`, `influences`, `sum`) are translated as trailing forms; ja, ko, zh use counter forms (個, 개, 个).

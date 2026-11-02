@@ -17,6 +17,7 @@ const FIELDS = [
 
 export interface StripHooks {
   onCheck(): void;
+  onBind(): void;
 }
 
 export class RigStrip {
@@ -64,6 +65,7 @@ export class RigStrip {
       if (b.dataset.step === 'Check') this.hooks.onCheck();
       else if (b.dataset.step === 'Markers') this.rig.setMode(this.rig.mode === 'markers' ? 'view' : 'markers');
       else if (b.dataset.step === 'Skeleton') this.rig.setMode(this.rig.mode === 'skeleton' ? 'view' : 'skeleton');
+      else if (b.dataset.step === 'Bind') this.hooks.onBind();
     });
 
     this.write(DEFAULT_TEMPLATE);
@@ -130,9 +132,9 @@ export class RigStrip {
       const idx = STEP_STAGE[id as (typeof STEPS)[number]];
       setClass(b, 'is-current', idx === at);
       setClass(b, 'is-done', idx < at);
-      setClass(b, 'is-mode', (id === 'Markers' && rig.mode === 'markers') || (id === 'Skeleton' && rig.mode === 'skeleton'));
-      setDisabled(b, id === 'Bind' || (id !== 'Check' && !rig.hasMesh));
-      setTitle(b, id === 'Bind' ? t('Arrives in a later version') : '');
+      setClass(b, 'is-mode', (id === 'Markers' && rig.mode === 'markers') || (id === 'Skeleton' && rig.mode === 'skeleton') || (id === 'Bind' && rig.mode === 'paint'));
+      setDisabled(b, id === 'Bind' ? !rig.hasMesh || at < STAGE_INDEX.skeleton : id !== 'Check' && !rig.hasMesh);
+      setTitle(b, id === 'Bind' && at < STAGE_INDEX.skeleton ? t('Build a skeleton first') : '');
     }
     const lock = !rig.hasMesh || rig.busy;
     setDisabled(this.guess, lock);

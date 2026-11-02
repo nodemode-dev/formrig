@@ -6,6 +6,8 @@ import { anyDialogOpen } from '../ui/dialogs';
 import { Inspector } from './inspector';
 import { markerState, RigController } from './rig';
 import { RigStrip } from './strip';
+import { SkinController } from './skin/controller';
+import { ClipStrip } from './pose/clipstrip';
 import { Viewport } from './viewport';
 import type { DocSummary, RigMode, Tool, ViewMode, WorkspaceHandle } from './types';
 
@@ -22,7 +24,7 @@ const RAIL: RailItem[] = [
   { id: 'xray', icon: 'xray', label: 'X-ray (3)', group: 'view', value: 'xray' },
   { id: 'skeleton', icon: 'skeleton', label: 'Skeleton (Shift+S)', group: 'toggle' },
   { id: 'markers', icon: 'markers', label: 'Markers', group: 'rig', value: 'markers' },
-  { id: 'paint', icon: 'paint', label: 'Paint weights', group: 'later' },
+  { id: 'paint', icon: 'paint', label: 'Paint weights', group: 'rig', value: 'paint' },
 ];
 
 function railHtml(): string {
@@ -67,6 +69,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   };
 
   const rig = new RigController(deps);
+  const skin = new SkinController(deps, rig);
   const viewport = new Viewport(canvas, view, {
     onPick: (i) => setSelection(i, true),
     onMarkerPick: (id) => rig.setActive(id),
@@ -84,8 +87,12 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const inspector = new Inspector(q(host, '.frg-ws-inspector'), {
     onSelect: (i) => setSelection(i, false),
     onHover: (i) => viewport.setHoverFromList(i),
-  }, rig);
-  new RigStrip(q(host, '.frg-ws-strip'), rig, { onCheck: () => inspector.showTab('Check') });
+  }, rig, skin);
+  new RigStrip(q(host, '.frg-ws-strip'), rig, { onCheck: () => inspector.showTab('Check'), onBind: () => inspector.showTab('Skin') });
+  viewport.modelHook = (root, parser) => skin.surface.attach(root, parser);
+  skin.attachHost(viewport.paintHost(), (i) => setSelection(i, false));
+  selectCbs.push((i) => skin.followSelection(i));
+  new ClipStrip(q(host, '.frg-ws-main'), viewport, canvas, deps);
 
   let lastMode: RigMode = 'view';
   const syncRig = (): void => {
@@ -103,8 +110,9 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       const on = item.group === 'tool' ? item.value === tool : item.group === 'view' ? item.value === mode : item.group === 'rig' ? item.value === rig.mode : id === 'skeleton' ? skeletonOn : false;
       setClass(b, 'is-on', on);
       b.setAttribute('aria-pressed', item.group === 'action' || item.group === 'later' ? 'false' : on ? 'true' : 'false');
-      if (item.group === 'rig') setDisabled(b, !rig.hasMesh);
-      setTitle(b, item.group === 'later' ? `${t(item.label)}: ${t('Arrives in a later version')}` : t(item.label));
+      const blocked = item.value === 'paint' && rig.hasMesh && rig.stage !== 'bound';
+      if (item.group === 'rig') setDisabled(b, !rig.hasMesh || blocked);
+      setTitle(b, item.group === 'later' ? `${t(item.label)}: ${t('Arrives in a later version')}` : blocked ? `${t(item.label)}: ${t('Bind the skin first')}` : t(item.label));
     }
   };
 
@@ -119,6 +127,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const handle: WorkspaceHandle = {
     setRigMode: (m) => rig.setMode(m),
     rigMode: () => rig.mode,
+    canPaint: () => rig.stage === 'bound',
     applyTemplate: (kind, face) => rig.template({ kind, face }),
     frame: () => viewport.frame(),
     setView(next) {
@@ -158,7 +167,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
     if (!force && epoch <= loaded) return;
     const mine = ++ticket;
     try {
-      const [glb, summary] = await Promise.all([deps.engine.fetchGlb(), deps.engine.call<DocSummary>('doc.summary')]);
+      const [glb, summary] = await Promise.all([deps.engine.fetchGlb(), deps.engine.call<DocSummary>('doc.summary'), skin.prefetch()]);
       if (mine !== ticket) return;
       const hasDoc = glb !== null;
       const key = hasDoc ? `${summary.path ?? ''}|${summary.name}|${summary.source_format ?? ''}` : '';
@@ -169,6 +178,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       loaded = glb ? glb.epoch : epoch;
       inspector.setSummary(hasDoc ? summary : null);
       rig.setSummary(hasDoc ? summary : null);
+      skin.setSummary(hasDoc ? summary : null);
       void rig.runCheck();
       if (selected !== null && !(summary.skeleton?.joints[selected])) setSelection(null, false);
       setHidden(empty, hasDoc);
