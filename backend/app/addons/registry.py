@@ -12,7 +12,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Callable
 
-from app.core import config
+from app.core import config, outbound
 
 MODULES = ("mediapipe", "rhubarb", "audio2face", "usd")
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
@@ -174,6 +174,7 @@ def host_python() -> str:
 
 
 def pip_install(addon_id: str, requirements: list[str], progress: Progress, low: float, high: float) -> None:
+    outbound.require("download packages for this add-on")
     python = venv_python(addon_id)
     command = [str(python), "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "--only-binary", ":all:", *requirements]
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -197,7 +198,7 @@ def download(url: str, target: Path, progress: Progress, low: float, high: float
     digest = hashlib.sha256()
     request = urllib.request.Request(url, headers={"User-Agent": f"formrig/{config.VERSION}"})
     try:
-        with urllib.request.urlopen(request, timeout=60) as response, part.open("wb") as out:
+        with outbound.urlopen(request, f"download {target.name}", 60) as response, part.open("wb") as out:
             total = int(response.headers.get("Content-Length") or 0)
             done = 0
             while True:

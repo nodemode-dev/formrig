@@ -11,7 +11,7 @@ from pathlib import Path
 
 from app.addons import registry
 from app.addons.registry import AddonError, Progress
-from app.core import config
+from app.core import config, outbound
 
 ID = "rhubarb"
 NAME = "Rhubarb Lip Sync"
@@ -62,7 +62,7 @@ def status() -> dict:
 def _fetch_release() -> dict:
     request = urllib.request.Request(RELEASES_API, headers={"User-Agent": f"formrig/{config.VERSION}", "Accept": "application/vnd.github+json"})
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with outbound.urlopen(request, "read the Rhubarb release list", 30) as response:
             return json.loads(response.read().decode("utf-8"))
     except Exception as e:
         raise AddonError(f"could not read the Rhubarb release list: {e}") from e

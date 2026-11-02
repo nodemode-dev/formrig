@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core import config
 
-DEFAULTS: dict = {}
+DEFAULTS: dict = {"local_only": True}
 _lock = threading.Lock()
 
 
