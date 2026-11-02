@@ -94,6 +94,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-ai"
+version = "0.6.0"
+dependencies = [
+ "frg-core",
+ "frg-rig",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-analyze"
 version = "0.6.0"
 dependencies = [
@@ -110,11 +121,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-blend"
+version = "0.6.0"
+dependencies = [
+ "frg-ai",
+ "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-commands"
 version = "0.6.0"
 dependencies = [
+ "frg-ai",
  "frg-analyze",
  "frg-anim",
+ "frg-blend",
  "frg-control",
  "frg-convert",
  "frg-core",

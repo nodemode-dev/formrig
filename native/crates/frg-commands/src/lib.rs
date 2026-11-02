@@ -1,5 +1,7 @@
+mod ai_cmds;
 mod anim_cmds;
 mod args;
+mod blend_cmds;
 mod control_cmds;
 mod convert_cmds;
 mod doc_cmds;
@@ -48,6 +50,7 @@ pub enum Group {
     Face,
     Motion,
     Export,
+    Ai,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Default)]
@@ -150,6 +153,8 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(convert_cmds::commands());
     all.extend(retarget_cmds::commands());
     all.extend(export_cmds::commands());
+    all.extend(ai_cmds::commands());
+    all.extend(blend_cmds::commands());
     all
 });
 
