@@ -16,7 +16,7 @@ use std::path::Path;
 
 use frg_core::{Document, Mesh, Node};
 
-pub use fbx_out::{to_fbx, FbxAxis, FbxOptions, FbxUnit};
+pub use fbx_out::{to_fbx, to_fbx_with, FbxAxis, FbxOptions, FbxUnit};
 pub use gltf_out::{to_glb, to_gltf};
 pub use project::{open as open_project, save as save_project, EXTENSION, MIME};
 pub use bvh_out::to_bvh;

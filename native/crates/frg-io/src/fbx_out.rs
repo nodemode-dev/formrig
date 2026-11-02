@@ -345,6 +345,10 @@ fn keep_times(times: &[f32], limit: usize) -> (Vec<usize>, Vec<i64>) {
 }
 
 pub fn to_fbx(doc: &Document, opts: &FbxOptions) -> Result<(Vec<u8>, Value), String> {
+    to_fbx_with(doc, opts, false)
+}
+
+pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -> Result<(Vec<u8>, Value), String> {
     doc.validate()?;
     let s = match opts.unit {
         FbxUnit::Metre => 1.0f64,
@@ -668,8 +672,9 @@ pub fn to_fbx(doc: &Document, opts: &FbxOptions) -> Result<(Vec<u8>, Value), Str
             let bs = sc.id();
             sc.add("Deformer", N::new("Deformer").l(bs).s(&nm(&mesh.name, "Deformer")).s("BlendShape").k(leaf("Version", V::I32(100))));
             sc.oo(bs, gid);
-            for mi in usable {
+            for (slot, mi) in usable.into_iter().enumerate() {
                 let morph = &mesh.morphs[mi];
+                let label = if index_morph_names { slot.to_string() } else { morph.name.clone() };
                 let mut indexes: Vec<i32> = Vec::new();
                 let mut offsets: Vec<f64> = Vec::new();
                 let mut normals: Vec<f64> = Vec::new();
@@ -691,9 +696,9 @@ pub fn to_fbx(doc: &Document, opts: &FbxOptions) -> Result<(Vec<u8>, Value), Str
                 let weight = mesh.morph_weights.get(mi).copied().unwrap_or(0.0) as f64 * 100.0;
                 sc.add(
                     "Deformer",
-                    N::new("Deformer").l(ch).s(&nm(&morph.name, "SubDeformer")).s("BlendShapeChannel").k(leaf("Version", V::I32(100))).k(leaf("DeformPercent", V::F64(weight))).k(leaf("FullWeights", V::F64s(vec![100.0]))),
+                    N::new("Deformer").l(ch).s(&nm(&label, "SubDeformer")).s("BlendShapeChannel").k(leaf("Version", V::I32(100))).k(leaf("DeformPercent", V::F64(weight))).k(leaf("FullWeights", V::F64s(vec![100.0]))),
                 );
-                let mut g = N::new("Geometry").l(shape).s(&nm(&morph.name, "Geometry")).s("Shape").k(leaf("Version", V::I32(100))).k(leaf("Indexes", V::I32s(indexes))).k(leaf("Vertices", V::F64s(offsets)));
+                let mut g = N::new("Geometry").l(shape).s(&nm(&label, "Geometry")).s("Shape").k(leaf("Version", V::I32(100))).k(leaf("Indexes", V::I32s(indexes))).k(leaf("Vertices", V::F64s(offsets)));
                 if with_normals {
                     g = g.k(leaf("Normals", V::F64s(normals)));
                 }

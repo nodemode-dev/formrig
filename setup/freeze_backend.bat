@@ -13,7 +13,7 @@ pushd backend
 python -c "import frg_engine, app; assert frg_engine.version() == app.__version__" >nul 2>nul || ( popd & call setup\engine_build.bat || exit /b 1 & pushd backend )
 if exist build\pyinstaller rmdir /s /q build\pyinstaller
 if exist dist-engine rmdir /s /q dist-engine
-pyinstaller --noconfirm --clean --onefile --name formrig-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%ROOT%\frontend\dist;frontend_dist" --add-data "%ROOT%\assets\clips;clips" --add-data "%ROOT%\backend\app\usd;app\usd" --collect-submodules app --collect-submodules uvicorn --collect-all frg_engine "%ROOT%\backend\formrig_engine.py" || ( popd & exit /b 1 )
+pyinstaller --noconfirm --clean --onefile --name formrig-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%ROOT%\frontend\dist;frontend_dist" --add-data "%ROOT%\assets\clips;clips" --add-data "%ROOT%\backend\app\usd;app\usd" --add-data "%ROOT%\backend\adapters;adapters" --collect-submodules app --collect-submodules uvicorn --collect-all frg_engine "%ROOT%\backend\formrig_engine.py" || ( popd & exit /b 1 )
 popd
 if not exist src-tauri\binaries mkdir src-tauri\binaries
 copy /y backend\dist-engine\formrig-engine.exe "src-tauri\binaries\formrig-engine-%TRIPLE%.exe" >nul || exit /b 1

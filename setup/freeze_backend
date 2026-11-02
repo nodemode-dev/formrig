@@ -46,6 +46,7 @@ pyinstaller --noconfirm --clean "$mode" --name formrig-engine \
   --add-data "$src/frontend/dist${sep}frontend_dist" \
   --add-data "$src/assets/clips${sep}clips" \
   --add-data "$src/backend/app/usd${sep}app/usd" \
+  --add-data "$src/backend/adapters${sep}adapters" \
   --collect-submodules app --collect-submodules uvicorn --collect-all frg_engine \
   "${extra[@]}" \
   "$src/backend/formrig_engine.py"
