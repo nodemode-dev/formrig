@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "note": "Name tables for skeleton conventions. Canonical names are the VRM 1.0 humanoid names. A joint name is the optional prefix plus the pattern filled with the side token, the base or finger name and the stage string. Matching ignores case and every character that is not a letter or digit.",
+  "conventions": [
+    {
+      "id": "mixamo",
+      "label": "Mixamo",
+      "status": "verified",
+      "sources": ["Joint lists read from five real Mixamo FBX exports (X Bot, Y Bot, Lola, Peasant Man, Zlorp), /home/claude/sidecar/data/mixamo_joints_harvested.json", "Namespace is mixamorig: (mixamorig1: and similar occur and are accepted)"],
+      "prefix": "mixamorig",
+      "prefix_out": "mixamorig:",
+      "central": {"hips": "Hips", "head": "Head", "jaw": "Jaw"},
+      "chains": {"spine": ["Spine", "Spine1", "Spine2"], "neck": ["Neck"]},
+      "side": {"left": "Left", "right": "Right"},
+      "limb_pattern": "{S}{b}",
+      "limbs": {"Shoulder": "Shoulder", "UpperArm": "Arm", "LowerArm": "ForeArm", "Hand": "Hand", "UpperLeg": "UpLeg", "LowerLeg": "Leg", "Foot": "Foot", "Toes": "ToeBase", "Eye": "Eye"},
+      "fingers": {
+        "pattern": "{S}Hand{f}{n}",
+        "names": {"Thumb": "Thumb", "Index": "Index", "Middle": "Middle", "Ring": "Ring", "Little": "Pinky"},
+        "thumb": ["1", "2", "3"],
+        "other": ["1", "2", "3"]
+      },
+      "extras": ["headtopend", "toeend", "thumb4", "index4", "middle4", "ring4", "pinky4"]
+    },
+    {
+      "id": "ue5",
+      "label": "Unreal Engine 5 Mannequin",
+      "status": "recalled",
+      "sources": ["Epic Games, Unreal Engine documentation, IK Rig and IK Retargeter (Pelvis as retarget root, thigh chain roots, chain names Spine, Arms, Neck, Head, Legs): dev.epicgames.com/documentation/en-us/unreal-engine/ik-rig-animation-retargeting-in-unreal-engine", "Bone names of SK_Mannequin (Manny and Quinn) as listed in the engine's mannequin skeleton: pelvis, spine_01..spine_05, neck_01, neck_02, head, clavicle_l, upperarm_l, lowerarm_l, hand_l, thigh_l, calf_l, foot_l, ball_l, thumb_01_l.., index_metacarpal_l, index_01_l.., upperarm_twist_01_l, ik_foot_root, ik_hand_root"],
+      "prefix": "",
+      "prefix_out": "",
+      "central": {"hips": "pelvis", "head": "head"},
+      "chains": {"spine": ["spine_01", "spine_02", "spine_03", "spine_04", "spine_05"], "neck": ["neck_01", "neck_02"]},
+      "side": {"left": "l", "right": "r"},
+      "limb_pattern": "{b}_{S}",
+      "limbs": {"Shoulder": "clavicle", "UpperArm": "upperarm", "LowerArm": "lowerarm", "Hand": "hand", "UpperLeg": "thigh", "LowerLeg": "calf", "Foot": "foot", "Toes": "ball"},
+      "fingers": {
+        "pattern": "{f}_{n}_{S}",
+        "names": {"Thumb": "thumb", "Index": "index", "Middle": "middle", "Ring": "ring", "Little": "pinky"},
+        "thumb": ["01", "02", "03"],
+        "other": ["01", "02", "03"]
+      },
+      "extras": ["twist", "ikfoot", "ikhand", "corrective", "metacarpal", "interaction", "centerofmass", "root", "weapon"]
+    },
+    {
+      "id": "cc",
+      "label": "Character Creator / AccuRIG",
+      "status": "recalled",
+      "sources": ["Reallusion Character Creator and AccuRIG export skeleton (CC_Base_ names): manual.reallusion.com/AccuRig-2/2.0", "Names recalled from CC3+ and AccuRIG exports; not re-read this session"],
+      "prefix": "CC_Base_",
+      "prefix_out": "CC_Base_",
+      "central": {"hips": "Hip", "head": "Head", "jaw": "JawRoot"},
+      "chains": {"spine": ["Waist", "Spine01", "Spine02"], "neck": ["NeckTwist01", "NeckTwist02"]},
+      "side": {"left": "L", "right": "R"},
+      "limb_pattern": "{S}_{b}",
+      "limbs": {"Shoulder": "Clavicle", "UpperArm": "Upperarm", "LowerArm": "Forearm", "Hand": "Hand", "UpperLeg": "Thigh", "LowerLeg": "Calf", "Foot": "Foot", "Toes": "ToeBase", "Eye": "Eye"},
+      "fingers": {
+        "pattern": "{S}_{f}{n}",
+        "names": {"Thumb": "Thumb", "Index": "Index", "Middle": "Mid", "Ring": "Ring", "Little": "Pinky"},
+        "thumb": ["1", "2", "3"],
+        "other": ["1", "2", "3"]
+      },
+      "extras": ["twist", "boneroot", "pelvis", "ribs", "breast", "tongue", "teeth", "facial", "nose", "brow", "cheek", "lip", "eyelid", "share", "bonerroot"]
+    },
+    {
+      "id": "rigify",
+      "label": "Rigify deform",
+      "status": "recalled",
+      "sources": ["Blender Manual, Rigging, Rigify, Basic Usage and Metarigs (DEF- deform bones): docs.blender.org/manual/en/latest/addons/rigging/rigify", "Names recalled from the human metarig deform output; not re-read this session"],
+      "prefix": "DEF-",
+      "prefix_out": "DEF-",
+      "central": {"hips": "spine", "spine": "spine.001", "chest": "spine.002", "upperChest": "spine.003", "neck": "spine.004", "head": "spine.006", "jaw": "jaw"},
+      "side": {"left": "L", "right": "R"},
+      "limb_pattern": "{b}.{S}",
+      "limbs": {"Shoulder": "shoulder", "UpperArm": "upper_arm", "LowerArm": "forearm", "Hand": "hand", "UpperLeg": "thigh", "LowerLeg": "shin", "Foot": "foot", "Toes": "toe", "Eye": "eye"},
+      "fingers": {
+        "pattern": "{f}.{n}.{S}",
+        "names": {"Thumb": "thumb", "Index": "f_index", "Middle": "f_middle", "Ring": "f_ring", "Little": "f_pinky"},
+        "thumb": ["01", "02", "03"],
+        "other": ["01", "02", "03"]
+      },
+      "extras": ["001", "002", "003", "pelvis", "breast", "face", "tongue", "teeth", "spine005", "palm"]
+    },
+    {
+      "id": "arp",
+      "label": "Auto-Rig Pro",
+      "status": "recalled",
+      "sources": ["Auto-Rig Pro documentation (lucky3d.fr/auto-rig-pro/doc): deform bones root.x, spine_01.x, thigh.l, leg.l, arm.l, forearm.l, hand.l, reference bones with _ref, controllers with c_", "Names recalled from ARP exports; not re-read this session"],
+      "prefix": "",
+      "prefix_out": "",
+      "variants": ["_ref"],
+      "central": {"hips": "root.x", "head": "head.x"},
+      "chains": {"spine": ["spine_01.x", "spine_02.x", "spine_03.x", "spine_04.x"], "neck": ["neck.x"]},
+      "side": {"left": "l", "right": "r"},
+      "limb_pattern": "{b}.{S}",
+      "limbs": {"Shoulder": "shoulder", "UpperArm": "arm", "LowerArm": "forearm", "Hand": "hand", "UpperLeg": "thigh", "LowerLeg": "leg", "Foot": "foot", "Toes": "toes_01"},
+      "fingers": {
+        "pattern": "{f}{n}.{S}",
+        "names": {"Thumb": "thumb", "Index": "index", "Middle": "middle", "Ring": "ring", "Little": "pinky"},
+        "thumb": ["1", "2", "3"],
+        "other": ["1", "2", "3"]
+      },
+      "extras": ["c_", "_ref", "twist", "bend", "dupli", "stretch", "pole", "cc_", "trajectory", "master", "eyelid", "lips", "pos"]
+    },
+    {
+      "id": "unity",
+      "label": "Unity Humanoid",
+      "status": "recalled",
+      "sources": ["Unity Scripting API, HumanBodyBones: docs.unity3d.com/ScriptReference/HumanBodyBones.html (Hips, LeftUpperLeg, Spine, Chest, UpperChest, Neck, Head, LeftShoulder, LeftUpperArm, LeftLowerArm, LeftHand, LeftToes, LeftEye, Jaw, LeftThumbProximal, LeftThumbIntermediate, LeftThumbDistal and so on)", "Unity names the thumb Proximal, Intermediate, Distal where VRM 1.0 says Metacarpal, Proximal, Distal; the table maps by position"],
+      "prefix": "",
+      "prefix_out": "",
+      "central": {"hips": "Hips", "spine": "Spine", "chest": "Chest", "upperChest": "UpperChest", "neck": "Neck", "head": "Head", "jaw": "Jaw"},
+      "side": {"left": "Left", "right": "Right"},
+      "limb_pattern": "{S}{b}",
+      "limbs": {"Shoulder": "Shoulder", "UpperArm": "UpperArm", "LowerArm": "LowerArm", "Hand": "Hand", "UpperLeg": "UpperLeg", "LowerLeg": "LowerLeg", "Foot": "Foot", "Toes": "Toes", "Eye": "Eye"},
+      "fingers": {
+        "pattern": "{S}{f}{n}",
+        "names": {"Thumb": "Thumb", "Index": "Index", "Middle": "Middle", "Ring": "Ring", "Little": "Little"},
+        "thumb": ["Proximal", "Intermediate", "Distal"],
+        "other": ["Proximal", "Intermediate", "Distal"]
+      },
+      "extras": []
+    },
+    {
+      "id": "vrm",
+      "label": "VRM humanoid",
+      "status": "verified",
+      "sources": ["VRM 1.0 humanoid specification: github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md", "Joint names of a VRM file are arbitrary; the humanoid extension is authoritative when present"],
+      "prefix": "",
+      "prefix_out": "",
+      "central": {"hips": "hips", "spine": "spine", "chest": "chest", "upperChest": "upperChest", "neck": "neck", "head": "head", "jaw": "jaw"},
+      "side": {"left": "left", "right": "right"},
+      "limb_pattern": "{S}{b}",
+      "limbs": {"Shoulder": "Shoulder", "UpperArm": "UpperArm", "LowerArm": "LowerArm", "Hand": "Hand", "UpperLeg": "UpperLeg", "LowerLeg": "LowerLeg", "Foot": "Foot", "Toes": "Toes", "Eye": "Eye"},
+      "fingers": {
+        "pattern": "{S}{f}{n}",
+        "names": {"Thumb": "Thumb", "Index": "Index", "Middle": "Middle", "Ring": "Ring", "Little": "Little"},
+        "thumb": ["Metacarpal", "Proximal", "Distal"],
+        "other": ["Proximal", "Intermediate", "Distal"]
+      },
+      "extras": []
+    },
+    {
+      "id": "vroid",
+      "label": "VRoid Studio",
+      "status": "recalled",
+      "sources": ["Joint names of VRoid Studio exports (J_Bip_C_Hips, J_Bip_L_UpperArm, J_Bip_L_Index1): recalled, not re-read this session"],
+      "prefix": "J_Bip_",
+      "prefix_out": "J_Bip_",
+      "central": {"hips": "C_Hips", "spine": "C_Spine", "chest": "C_Chest", "upperChest": "C_UpperChest", "neck": "C_Neck", "head": "C_Head"},
+      "side": {"left": "L", "right": "R"},
+      "limb_pattern": "{S}_{b}",
+      "limbs": {"Shoulder": "Shoulder", "UpperArm": "UpperArm", "LowerArm": "LowerArm", "Hand": "Hand", "UpperLeg": "UpperLeg", "LowerLeg": "LowerLeg", "Foot": "Foot", "Toes": "ToeBase"},
+      "fingers": {
+        "pattern": "{S}_{f}{n}",
+        "names": {"Thumb": "Thumb", "Index": "Index", "Middle": "Middle", "Ring": "Ring", "Little": "Little"},
+        "thumb": ["1", "2", "3"],
+        "other": ["1", "2", "3"]
+      },
+      "extras": ["adj", "hair", "secondary", "face"]
+    },
+    {
+      "id": "mpfb",
+      "label": "MPFB2 / MakeHuman default rig",
+      "status": "read_from_file",
+      "sources": ["Joint names read from the CC0 MPFB2 bodies bundled with formfabric (mpfb2-female/body.glb, 163 joints): root, spine05 (pelvis) to spine01 (chest), neck01..03, head, clavicle.L, shoulder01.L, upperarm01.L, lowerarm01.L, wrist.L, finger1-1.L.., pelvis.L, upperleg01.L, lowerleg01.L, foot.L", "Assignments of the five-bone spine and of the thumb (finger1-1 as metacarpal) are judgements from the hierarchy, not documented"],
+      "prefix": "",
+      "prefix_out": "",
+      "central": {"hips": "spine05", "head": "head", "jaw": "jaw"},
+      "chains": {"spine": ["spine04", "spine03", "spine02", "spine01"], "neck": ["neck01", "neck02", "neck03"]},
+      "side": {"left": "L", "right": "R"},
+      "limb_pattern": "{b}.{S}",
+      "limbs": {"Shoulder": "clavicle", "UpperArm": "upperarm01", "LowerArm": "lowerarm01", "Hand": "wrist", "UpperLeg": "upperleg01", "LowerLeg": "lowerleg01", "Foot": "foot", "Eye": "eye"},
+      "fingers": {
+        "pattern": "{f}-{n}.{S}",
+        "names": {"Thumb": "finger1", "Index": "finger2", "Middle": "finger3", "Ring": "finger4", "Little": "finger5"},
+        "thumb": ["1", "2", "3"],
+        "other": ["1", "2", "3"]
+      },
+      "extras": ["root", "levator", "oculi", "orbicularis", "oris", "risorius", "temporalis", "tongue", "special", "breast", "pelvis", "metacarpal", "toe", "upperarm02", "lowerarm02", "upperleg02", "lowerleg02", "shoulder01"]
+    },
+    {
+      "id": "humanik",
+      "label": "HumanIK",
+      "status": "recalled",
+      "sources": ["Autodesk HumanIK skeleton definition: required nodes Hips, Left/RightUpLeg, Left/RightLeg, Left/RightFoot, Spine, Left/RightArm, Left/RightForeArm, Left/RightHand, Head; optional Spine1..Spine9, Neck, Neck1..9, shoulders, LeftToeBase (research 07, Maya help GUID-DC29C982)", "Finger names LeftHandThumb1 and so on follow the HumanIK default character names; recalled"],
+      "prefix": "",
+      "prefix_out": "",
+      "central": {"hips": "Hips", "head": "Head", "jaw": "Jaw"},
+      "chains": {"spine": ["Spine", "Spine1", "Spine2", "Spine3", "Spine4", "Spine5"], "neck": ["Neck", "Neck1", "Neck2"]},
+      "side": {"left": "Left", "right": "Right"},
+      "limb_pattern": "{S}{b}",
+      "limbs": {"Shoulder": "Shoulder", "UpperArm": "Arm", "LowerArm": "ForeArm", "Hand": "Hand", "UpperLeg": "UpLeg", "LowerLeg": "Leg", "Foot": "Foot", "Toes": "ToeBase", "Eye": "Eye"},
+      "fingers": {
+        "pattern": "{S}Hand{f}{n}",
+        "names": {"Thumb": "Thumb", "Index": "Index", "Middle": "Middle", "Ring": "Ring", "Little": "Pinky"},
+        "thumb": ["1", "2", "3"],
+        "other": ["1", "2", "3"]
+      },
+      "extras": ["reference", "hipstranslation", "inhand", "end"]
+    },
+    {
+      "id": "cmu",
+      "label": "CMU Acclaim",
+      "status": "verified",
+      "sources": ["CMU Graphics Lab Motion Capture Database skeleton bone names (root, lowerback, upperback, thorax, lowerneck, upperneck, head, lclavicle, lhumerus, lradius, lwrist, lhand, lfingers, lthumb, lhipjoint, lfemur, ltibia, lfoot, ltoes): mocap.cmu.edu/info.php and the ASF files bundled in assets/clips/cmu", "Same mapping as frg-anim names.rs (v0.5.0 CMU)"],
+      "prefix": "",
+      "prefix_out": "",
+      "central": {"hips": "root", "spine": "lowerback", "chest": "upperback", "upperChest": "thorax", "neck": "lowerneck", "head": "head"},
+      "side": {"left": "l", "right": "r"},
+      "limb_pattern": "{S}{b}",
+      "limbs": {"Shoulder": "clavicle", "UpperArm": "humerus", "LowerArm": "radius", "Hand": "hand", "UpperLeg": "femur", "LowerLeg": "tibia", "Foot": "foot", "Toes": "toes"},
+      "extras": ["hipjoint", "upperneck", "wrist", "fingers", "thumb"]
+    },
+    {
+      "id": "bvh",
+      "label": "BVH generic (100STYLE, Xsens)",
+      "status": "verified",
+      "sources": ["Joint names read from the bundled 100STYLE BVH files in assets/clips (Hips, Chest, Chest2, Chest3, Chest4, Neck, Head, LeftCollar, LeftShoulder, LeftElbow, LeftWrist, LeftHip, LeftKnee, LeftAnkle, LeftToe)", "Same mapping as frg-anim names.rs (Xsens): Chest is spine, Chest2 chest, Chest3 upperChest"],
+      "prefix": "",
+      "prefix_out": "",
+      "central": {"hips": "Hips", "spine": "Chest", "chest": "Chest2", "upperChest": "Chest3", "neck": "Neck", "head": "Head"},
+      "side": {"left": "Left", "right": "Right"},
+      "limb_pattern": "{S}{b}",
+      "limbs": {"Shoulder": "Collar", "UpperArm": "Shoulder", "LowerArm": "Elbow", "Hand": "Wrist", "UpperLeg": "Hip", "LowerLeg": "Knee", "Foot": "Ankle", "Toes": "Toe"},
+      "extras": ["chest4", "site", "end"]
+    }
+  ]
+}

@@ -154,6 +154,7 @@ dependencies = [
 name = "frg-convert"
 version = "0.5.0"
 dependencies = [
+ "frg-anim",
  "frg-core",
  "frg-rig",
  "glam",
@@ -184,6 +185,7 @@ dependencies = [
 name = "frg-export"
 version = "0.5.0"
 dependencies = [
+ "frg-convert",
  "frg-core",
  "frg-io",
  "glam",
@@ -295,6 +297,7 @@ name = "frg-retarget"
 version = "0.5.0"
 dependencies = [
  "frg-anim",
+ "frg-convert",
  "frg-core",
  "frg-rig",
  "glam",
