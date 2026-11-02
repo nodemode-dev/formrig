@@ -1,7 +1,7 @@
 export type ViewMode = 'shaded' | 'wire' | 'xray';
 export type Tool = 'select' | 'orbit';
 
-export type RigMode = 'view' | 'markers' | 'skeleton' | 'paint';
+export type RigMode = 'view' | 'markers' | 'skeleton' | 'paint' | 'pose';
 export type Vec3 = [number, number, number];
 
 export interface JointInfo {
@@ -22,6 +22,7 @@ export interface RigMarker {
   required: boolean;
   position: Vec3 | null;
   source: string;
+  skip?: boolean;
 }
 
 export interface RigTemplate {
@@ -31,6 +32,11 @@ export interface RigTemplate {
   neck: number;
   tail: number;
   face: boolean;
+  digitigrade?: boolean;
+  legs?: number;
+  segments?: number;
+  ears?: boolean;
+  jaw?: boolean;
 }
 
 export interface RigState {
@@ -96,7 +102,7 @@ export interface WorkspaceHandle {
   setRigMode(mode: RigMode): void;
   rigMode(): RigMode;
   canPaint(): boolean;
-  applyTemplate(kind: string, face: boolean): Promise<boolean>;
+  applyTemplate(kind: string, face: boolean, extra?: Partial<RigTemplate>): Promise<boolean>;
   frame(): void;
   setView(mode: ViewMode): void;
   toggleSkeleton(): boolean;

@@ -6,8 +6,16 @@ import { anyDialogOpen } from '../ui/dialogs';
 import { Inspector } from './inspector';
 import { markerState, RigController } from './rig';
 import { RigStrip } from './strip';
+import { templateFor } from './limbs/kinds';
+import { markerLabel } from './limbs/labels';
 import { SkinController } from './skin/controller';
 import { ClipStrip } from './pose/clipstrip';
+import { ControlsController } from './controls/controller';
+import { ControlsPane } from './controls/pane';
+import { collectPoseMeshes } from './controls/pose-apply';
+import { DriveController } from './drive/controller';
+import { DeformPane } from './drive/deform-pane';
+import { DriveLive } from './drive/live';
 import { Viewport } from './viewport';
 import type { DocSummary, RigMode, Tool, ViewMode, WorkspaceHandle } from './types';
 
@@ -25,6 +33,7 @@ const RAIL: RailItem[] = [
   { id: 'skeleton', icon: 'skeleton', label: 'Skeleton (Shift+S)', group: 'toggle' },
   { id: 'markers', icon: 'markers', label: 'Markers', group: 'rig', value: 'markers' },
   { id: 'paint', icon: 'paint', label: 'Paint weights', group: 'rig', value: 'paint' },
+  { id: 'pose', icon: 'pose', label: 'Pose controls', group: 'rig', value: 'pose' },
 ];
 
 function railHtml(): string {
@@ -70,6 +79,10 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
 
   const rig = new RigController(deps);
   const skin = new SkinController(deps, rig);
+  const controls = new ControlsController(deps, rig);
+  let clipStrip: ClipStrip | null = null;
+  let driveLive: DriveLive | null = null;
+  const drive = new DriveController(deps, skin, () => (clipStrip && clipStrip.player.active ? clipStrip.player.index : -1));
   const viewport = new Viewport(canvas, view, {
     onPick: (i) => setSelection(i, true),
     onMarkerPick: (id) => rig.setActive(id),
@@ -87,17 +100,26 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const inspector = new Inspector(q(host, '.frg-ws-inspector'), {
     onSelect: (i) => setSelection(i, false),
     onHover: (i) => viewport.setHoverFromList(i),
-  }, rig, skin);
-  new RigStrip(q(host, '.frg-ws-strip'), rig, { onCheck: () => inspector.showTab('Check'), onBind: () => inspector.showTab('Skin') });
-  viewport.modelHook = (root, parser) => skin.surface.attach(root, parser);
+  }, rig, skin, (pane) => { new DeformPane(pane, drive); }, (pane) => { new ControlsPane(pane, controls); });
+  new RigStrip(q(host, '.frg-ws-strip'), rig, { onCheck: () => inspector.showTab('Check'), onBind: () => inspector.showTab('Skin'), onControls: () => rig.setMode(rig.mode === 'pose' ? 'view' : 'pose') });
+  viewport.modelHook = (root, parser) => { skin.surface.attach(root, parser); collectPoseMeshes(root, parser); };
   skin.attachHost(viewport.paintHost(), (i) => setSelection(i, false));
   selectCbs.push((i) => skin.followSelection(i));
-  new ClipStrip(q(host, '.frg-ws-main'), viewport, canvas, deps);
+  clipStrip = new ClipStrip(q(host, '.frg-ws-main'), viewport, canvas, deps);
+  controls.attach(viewport.poseHost(), viewport, () => clipStrip?.player ?? null);
+  const prevModel = viewport.onModel;
+  viewport.onModel = (root, clips, joints) => { prevModel?.(root, clips, joints); controls.onModel(root, joints); };
+  const prevFrame = viewport.onFrame;
+  viewport.onFrame = () => { const animating = prevFrame?.() ?? false; return controls.onFrame() || animating; };
+  driveLive = new DriveLive(deps, drive, clipStrip.player, viewport);
 
   let lastMode: RigMode = 'view';
   const syncRig = (): void => {
     if (rig.mode !== lastMode) { lastMode = rig.mode; viewport.setRigMode(rig.mode); }
-    viewport.setMarkers(rig.markers.map((m) => ({ id: m.id, label: m.label, state: markerState(m), position: m.position, active: m.id === rig.active })));
+    viewport.setMarkers(rig.markers.map((m) => {
+      const s = markerState(m);
+      return { id: m.id, label: markerLabel(m), state: s === 'skipped' ? 'optional' : s, position: s === 'skipped' ? null : m.position, active: m.id === rig.active };
+    }));
     deps.status.setStage(rig.hasMesh ? rig.stage : null);
     paintRail();
   };
@@ -110,7 +132,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       const on = item.group === 'tool' ? item.value === tool : item.group === 'view' ? item.value === mode : item.group === 'rig' ? item.value === rig.mode : id === 'skeleton' ? skeletonOn : false;
       setClass(b, 'is-on', on);
       b.setAttribute('aria-pressed', item.group === 'action' || item.group === 'later' ? 'false' : on ? 'true' : 'false');
-      const blocked = item.value === 'paint' && rig.hasMesh && rig.stage !== 'bound';
+      const blocked = (item.value === 'paint' || item.value === 'pose') && rig.hasMesh && rig.stage !== 'bound';
       if (item.group === 'rig') setDisabled(b, !rig.hasMesh || blocked);
       setTitle(b, item.group === 'later' ? `${t(item.label)}: ${t('Arrives in a later version')}` : blocked ? `${t(item.label)}: ${t('Bind the skin first')}` : t(item.label));
     }
@@ -128,7 +150,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
     setRigMode: (m) => rig.setMode(m),
     rigMode: () => rig.mode,
     canPaint: () => rig.stage === 'bound',
-    applyTemplate: (kind, face) => rig.template({ kind, face }),
+    applyTemplate: (kind, face, extra) => rig.template(templateFor(kind, { ...extra, face })),
     frame: () => viewport.frame(),
     setView(next) {
       mode = next;
@@ -179,6 +201,8 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       inspector.setSummary(hasDoc ? summary : null);
       rig.setSummary(hasDoc ? summary : null);
       skin.setSummary(hasDoc ? summary : null);
+      drive.setSummary(hasDoc ? summary : null);
+      controls.setSummary(hasDoc ? summary : null);
       void rig.runCheck();
       if (selected !== null && !(summary.skeleton?.joints[selected])) setSelection(null, false);
       setHidden(empty, hasDoc);

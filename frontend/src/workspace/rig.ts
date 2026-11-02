@@ -16,7 +16,8 @@ export function stageOf(state: RigState | null): Stage {
   return s === 'markers' || s === 'skeleton' || s === 'bound' ? s : 'none';
 }
 
-export function markerState(m: RigMarker): 'user' | 'guess' | 'missing' | 'optional' {
+export function markerState(m: RigMarker): 'user' | 'guess' | 'missing' | 'optional' | 'skipped' {
+  if (m.skip) return 'skipped';
   if (m.position) return m.source.toLowerCase() === 'user' ? 'user' : 'guess';
   return m.required ? 'missing' : 'optional';
 }
@@ -50,7 +51,7 @@ export class RigController {
     this.summary = s;
     this.state = s?.rig ?? null;
     if (!this.hasMesh) { this.check = null; if (this.mode !== 'view') this.mode = 'view'; }
-    if (this.mode === 'paint' && this.stage !== 'bound') this.mode = 'view';
+    if ((this.mode === 'paint' || this.mode === 'pose') && this.stage !== 'bound') this.mode = 'view';
     if (this.active && !this.markers.some((m) => m.id === this.active)) this.active = null;
     this.emit();
   }
@@ -58,7 +59,7 @@ export class RigController {
   setMode(mode: RigMode): void {
     if (mode === this.mode) return;
     if (mode !== 'view' && !this.hasMesh) return;
-    if (mode === 'paint' && this.stage !== 'bound') return;
+    if ((mode === 'paint' || mode === 'pose') && this.stage !== 'bound') return;
     this.mode = mode;
     this.emit();
   }
@@ -157,12 +158,30 @@ export class RigController {
     });
   }
 
+  async skipMarker(id: string, skip: boolean): Promise<void> {
+    const m = this.markers.find((x) => x.id === id);
+    if (!m) return;
+    const ids = new Set([id]);
+    if (this.mirror && m.mirror) ids.add(m.mirror);
+    this.state = { ...(this.state as RigState), markers: this.markers.map((x) => (ids.has(x.id) ? { ...x, skip, position: skip ? null : x.position } : x)) };
+    this.emit();
+    await this.run('Marker', async () => {
+      this.applyState(await this.deps.engine.call<RigState>('rig.marker', { id, skip, mirror: this.mirror }));
+    });
+  }
+
+  async snapMarker(id: string): Promise<void> {
+    await this.run('Snap to centre', async () => {
+      this.applyState(await this.deps.engine.call<RigState>('rig.snap', { id }));
+    });
+  }
+
   async symmetrize(from: 'left' | 'right'): Promise<void> {
     await this.run('Symmetrize', async () => { this.applyState(await this.deps.engine.call<RigState>('rig.symmetrize', { from })); });
   }
 
   async build(): Promise<void> {
-    if (this.stage === 'none' || this.markers.some((m) => m.required && !m.position)) {
+    if (this.stage === 'none' || this.markers.some((m) => m.required && !m.skip && !m.position)) {
       this.deps.toast(t('Place every required marker first'), 'error');
       return;
     }

@@ -2,6 +2,7 @@ import { el, patchList, q, setClass, setDisabled, setHidden, setText, setTitle }
 import { icon } from '../ui/icons';
 import { onLanguage, t } from '../ui/i18n';
 import { markerState, type RigController } from './rig';
+import { markerLabel } from './limbs/labels';
 import type { CheckIssue, RigMarker } from './types';
 
 const CHECK_KEYS = ['Height', 'Units', 'Facing', 'Up', 'Pose', 'Symmetry', 'Components', 'Open edges', 'Non-manifold', 'Degenerate'] as const;
@@ -97,6 +98,7 @@ export class MarkersPane {
   private readonly left: HTMLButtonElement;
   private readonly right: HTMLButtonElement;
   private readonly clear: HTMLButtonElement;
+  private readonly snap: HTMLButtonElement;
   private readonly note: HTMLElement;
 
   constructor(root: HTMLElement, private readonly rig: RigController) {
@@ -105,6 +107,7 @@ export class MarkersPane {
       '<button type="button" class="frg-ws-mini" data-act="mirror" aria-pressed="true"></button>' +
       '<button type="button" class="frg-ws-mini" data-act="sym-left"></button>' +
       '<button type="button" class="frg-ws-mini" data-act="sym-right"></button>' +
+      '<button type="button" class="frg-ws-mini" data-act="snap"></button>' +
       '<button type="button" class="frg-ws-mini" data-act="clear"></button></div>' +
       '<div class="frg-ws-list frg-ws-markers" role="listbox"></div>' +
       '<div class="frg-ws-note frg-ws-markers-note"></div>');
@@ -114,13 +117,22 @@ export class MarkersPane {
     this.left = q(root, '[data-act="sym-left"]');
     this.right = q(root, '[data-act="sym-right"]');
     this.clear = q(root, '[data-act="clear"]');
+    this.snap = q(root, '[data-act="snap"]');
+    this.snap.addEventListener('click', () => { if (rig.active) void rig.snapMarker(rig.active); });
     this.mirror.addEventListener('click', () => rig.toggleMirror());
     this.left.addEventListener('click', () => { void rig.symmetrize('left'); });
     this.right.addEventListener('click', () => { void rig.symmetrize('right'); });
     this.clear.addEventListener('click', () => { if (rig.active) void rig.placeMarker(rig.active, null); });
     this.list.addEventListener('click', (e) => {
-      const id = (e.target as HTMLElement).closest<HTMLElement>('.frg-ws-item')?.dataset.key;
-      if (id) rig.setActive(id === rig.active ? null : id);
+      const node = (e.target as HTMLElement).closest<HTMLElement>('.frg-ws-item');
+      const id = node?.dataset.key;
+      if (!id) return;
+      if ((e.target as HTMLElement).closest('[data-skip]')) {
+        const m = rig.markers.find((x) => x.id === id);
+        if (m) void rig.skipMarker(id, !m.skip);
+        return;
+      }
+      rig.setActive(id === rig.active ? null : id);
     });
     this.labels();
     this.paint();
@@ -132,10 +144,12 @@ export class MarkersPane {
     setText(this.left, t('Left to right'));
     setText(this.right, t('Right to left'));
     setText(this.clear, t('Clear'));
+    setText(this.snap, t('Snap to centre'));
   }
 
   private stateText(m: RigMarker): string {
     const s = markerState(m);
+    if (s === 'skipped') return t('Skipped');
     if (s === 'missing') return t('Missing');
     if (s === 'optional') return t('Unplaced');
     if (s === 'user') return t('Placed');
@@ -153,14 +167,20 @@ export class MarkersPane {
     setDisabled(this.left, lock);
     setDisabled(this.right, lock);
     setDisabled(this.clear, lock || rig.active === null);
+    const cur = markers.find((x) => x.id === rig.active);
+    setDisabled(this.snap, lock || !cur || !cur.position || !!cur.skip || !!cur.mirror);
     patchList(this.list, markers, {
       key: (m) => m.id,
-      create: () => el('<div class="frg-ws-item frg-ws-marker" role="option"><span class="frg-ws-dot"></span><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span></div>'),
+      create: () => el('<div class="frg-ws-item frg-ws-marker" role="option"><span class="frg-ws-dot"></span><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span><button type="button" class="frg-ws-mini frg-ws-skip" data-skip></button></div>'),
       update: (node, m) => {
         const s = markerState(m);
         node.dataset.state = s;
-        setText(q(node, '.frg-ws-item-main'), m.label);
+        setText(q(node, '.frg-ws-item-main'), markerLabel(m));
         setText(q(node, '.frg-ws-item-meta'), this.stateText(m));
+        const sk = q<HTMLButtonElement>(node, '[data-skip]');
+        setText(sk, m.skip ? t('Use') : t('Skip'));
+        setClass(sk, 'is-on', !!m.skip);
+        setDisabled(sk, rig.busy);
         setClass(node, 'is-selected', m.id === rig.active);
         node.setAttribute('aria-selected', m.id === rig.active ? 'true' : 'false');
         setTitle(node, m.required ? t('Required') : '');

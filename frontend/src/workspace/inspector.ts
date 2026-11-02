@@ -50,7 +50,7 @@ export class Inspector {
   private dragIndex: number | null = null;
   private lastMode = 'view';
 
-  constructor(root: HTMLElement, private readonly events: InspectorEvents, private readonly rig: RigController, skin: SkinController) {
+  constructor(root: HTMLElement, private readonly events: InspectorEvents, private readonly rig: RigController, skin: SkinController, deform?: (host: HTMLElement) => void, controls?: (host: HTMLElement) => void) {
     const toolBtn = (id: string): string => `<button type="button" class="frg-ws-mini" data-tool="${id}"></button>`;
     root.insertAdjacentHTML('beforeend',
       '<div class="frg-ws-tabs" role="tablist"></div>' +
@@ -68,12 +68,15 @@ export class Inspector {
       '<div class="frg-ws-block frg-ws-info"></div>' +
       '</div></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Skin" hidden></section>' +
-      TABS.filter((id) => id !== 'Skeleton' && id !== 'Check' && id !== 'Skin').map((id) => `<section class="frg-ws-pane" data-pane="${id}" hidden><div class="frg-ws-note frg-ws-later"></div></section>`).join('') +
+      '<section class="frg-ws-pane frg-ws-skin" data-pane="Controls" hidden></section>' +
+      TABS.filter((id) => id !== 'Skeleton' && id !== 'Check' && id !== 'Skin' && id !== 'Controls').map((id) => `<section class="frg-ws-pane" data-pane="${id}" hidden><div class="frg-ws-note frg-ws-later"></div></section>`).join('') +
       '</div>');
     this.subMarkers = q(root, '.frg-ws-sub-markers');
     this.subJoints = q(root, '.frg-ws-sub-joints');
     new CheckPane(q(root, '[data-pane="Check"]'), rig);
     new SkinPane(q(root, '[data-pane="Skin"]'), skin);
+    deform?.(q(root, '[data-pane="Skin"]'));
+    controls?.(q(root, '[data-pane="Controls"]'));
     new MarkersPane(this.subMarkers, rig);
     root.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => this.tools.set(b.dataset.tool ?? '', b));
     root.querySelectorAll<HTMLButtonElement>('[data-roll]').forEach((b) => this.rolls.set(b.dataset.roll as RollMode, b));
@@ -130,7 +133,7 @@ export class Inspector {
     for (const key of Object.keys(this.sum)) setText(this.sum[key]?.previousElementSibling ?? null, t(key));
     for (const key of Object.keys(this.info)) setText(this.info[key]?.previousElementSibling ?? null, t(key));
     this.filter.placeholder = t('Filter joints');
-    this.panes.forEach((pane, id) => { if (id !== 'Skeleton' && id !== 'Check' && id !== 'Skin') setText(q(pane, '.frg-ws-later'), t('Arrives in a later version')); });
+    this.panes.forEach((pane, id) => { if (id !== 'Skeleton' && id !== 'Check' && id !== 'Skin' && id !== 'Controls') setText(q(pane, '.frg-ws-later'), t('Arrives in a later version')); });
     const names: Record<string, string> = { add: 'Add child', rename: 'Rename', remove: 'Remove', 'mirror-left': 'Mirror L to R', 'mirror-right': 'Mirror R to L', roll: 'Roll' };
     for (const [id, b] of this.tools) setText(b, t(names[id] ?? id));
     for (const r of ROLLS) setText(this.rolls.get(r.id) ?? null, t(r.label));
@@ -146,7 +149,7 @@ export class Inspector {
     setHidden(this.subJoints, mode === 'markers');
     if (mode !== this.lastMode) {
       this.lastMode = mode;
-      if (mode !== 'view') this.setTab(mode === 'paint' ? 'Skin' : 'Skeleton');
+      if (mode !== 'view') this.setTab(mode === 'paint' ? 'Skin' : mode === 'pose' ? 'Controls' : 'Skeleton');
     }
     this.paintTools();
   }

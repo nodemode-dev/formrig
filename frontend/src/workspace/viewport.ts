@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import type { GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
+import type { PoseHost } from './controls/overlay';
 import type { PaintHost } from './skin/types';
 import { jointPosition, type DocSummary, type JointInfo, type RigMode, type Tool, type Vec3, type ViewMode } from './types';
 
@@ -428,7 +429,7 @@ export class Viewport {
   }
 
   private pick(e: PointerEvent): number | null {
-    if (!this.markers || !this.skeletonOn || !this.renderer || this.rigMode === 'markers') return null;
+    if (!this.markers || !this.skeletonOn || !this.renderer || this.rigMode === 'markers' || this.rigMode === 'pose') return null;
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.camera.updateMatrixWorld();
@@ -675,6 +676,17 @@ export class Viewport {
     if (this.canvas.hasPointerCapture(d.pointer)) this.canvas.releasePointerCapture(d.pointer);
     if (d.moved && d.pos) this.events.onMarkerMove(d.id, [d.pos.x, d.pos.y, d.pos.z]);
     else this.setMarkers(this.markerList);
+  }
+
+  poseHost(): PoseHost {
+    return {
+      scene: this.scene,
+      camera: this.camera,
+      canvas: this.canvas,
+      view: this.view,
+      request: () => this.request(),
+      setOrbit: (on) => { if (this.controls) this.controls.enabled = on; },
+    };
   }
 
   paintHost(): PaintHost {
