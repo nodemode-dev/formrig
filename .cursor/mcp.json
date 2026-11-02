@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "formrig": {
+      "command": "${workspaceFolder}/formrig",
+      "args": ["mcp"]
+    }
+  }
+}

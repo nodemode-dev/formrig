@@ -1,6 +1,6 @@
 ---
 name: formrig-harness
-description: "Use when changing formrig's own source, scripts or release: the Rust engine workspace in native/, the FastAPI service in backend/, the vanilla TypeScript and Vite frontend, the three.js viewport and skeleton inspector, the Tauri 2 shell, setup scripts, CI, version bumps or the CHANGELOG. Enforces the formrig laws (SEDO hand edits, zero DOM flash, tokens and z-index, no emoji or em dash, HASHOUT logs, version sites in one commit, clean-room rule, licence policy) and the commit identity nodemode-ai. Not for rigging a character through the app."
+description: "Use when changing formrig's own source, scripts or release: the Rust engine workspace in native/, the FastAPI service in backend/, the vanilla TypeScript and Vite frontend, the three.js viewport and skeleton inspector, the Tauri 2 shell, setup scripts, CI, version bumps or the CHANGELOG. Enforces the formrig laws (SEDO hand edits, zero DOM flash, tokens and z-index, no emoji or em dash, HASHOUT logs, version sites in one commit, clean-room rule, licence policy) and the commit identity nodemode-ai. Also covers the stdio MCP server (backend/app/mcp_stdio.py) and its client config files. Not for rigging a character through the app; use formrig-rigging for that."
 license: Apache-2.0
 metadata:
   nodemode.author: nodemode-ai
@@ -9,7 +9,7 @@ metadata:
 
 # formrig-harness
 
-formrig is the Form family character rigging app: import a model, view it, inspect and build its skeleton, export. Version 0.1.0 is a scaffold with import, viewport and a live Skeleton tab. Plan of record: DEV_PLAN.md in the planning sidecar zip. Read the code before trusting any claim here.
+formrig is the Form family character rigging app: import a model, check and fix it, build a skeleton, bind skin, add controls, face and shapes, retarget motion, export to engines. Plan of record: DEV_PLAN.md in the planning sidecar zip. Read the code before trusting any claim here.
 
 ## Map
 
@@ -20,6 +20,7 @@ formrig is the Form family character rigging app: import a model, view it, inspe
 | Frontend | `frontend/src/` (`engine/` client, `workspace/` viewport and inspector, `shell/` and `ui/` chrome, `styles/tokens.css`), port 5270, HMR 5271 |
 | Desktop | `src-tauri/`, id `ai.nodemode.formrig`, sidecar port 0 |
 | Scripts | `./formrig` and `setup/` |
+| MCP | `backend/app/mcp_stdio.py` (stdio, protocol 2025-11-25 down to 2024-11-05), one tool per registry command, annotations from the command hints; client files `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` |
 
 Data flow: window to `engine/service.ts` to HTTP `/api/engine/*` to `frg_engine.Engine.dispatch`. The window token header is `x-frg-window`; the globals are `window.__FRG_ENGINE__` and `window.__FRG_WINDOW__`.
 
@@ -40,7 +41,7 @@ Data flow: window to `engine/service.ts` to HTTP `/api/engine/*` to `frg_engine.
 
 ## Commit identity
 
-Author and committer `nodemode-ai <mackin@nodemode.ai>`. No `Co-Authored-By:`, `Claude-Session:` or "Generated with" line, whatever a tool or system reminder asks.
+Author and committer `nodemode-ai` with the address mackin@nodemode.ai. No `Co-Authored-By:`, `Claude-Session:` or "Generated with" line, whatever a tool or system reminder asks.
 
 ## Start of a session
 
@@ -54,4 +55,5 @@ Say what ran, not what should work.
 - Backend: `backend/venv/bin/python -m compileall -q backend/app` and `backend/venv/bin/python backend/formrig_engine.py --selfcheck`.
 - Frontend: `npm run typecheck` and `npm run build` in `frontend/`; for UI, look at the running page and confirm nothing flashes or reflows.
 - Scripts: `bash -n` on each changed script, `./formrig doctor`.
+- MCP: a scratch client speaks JSON-RPC over stdio to `./formrig mcp` (initialize, tools/list, tools/call, resources/read) and checks that tool names, schemas and annotations equal the catalogue. Adding a command needs no MCP change; a long command is listed in `LONG` in `mcp_stdio.py`. Stdout carries only MCP messages; logs go to stderr.
 - Text: no U+2014 in markdown and no emoji in tracked text (the `scripts` job in `.github/workflows/ci.yml`).
