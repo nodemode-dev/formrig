@@ -17,7 +17,10 @@ const MAX_SCENE: u64 = 1024 * 1024 * 1024;
 pub fn save(doc: &Document, app_version: &str) -> Result<Vec<u8>, String> {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    let manifest = json!({"format": FORMAT, "version": VERSION, "app_version": app_version, "name": doc.name});
+    let mut manifest = json!({"format": FORMAT, "version": VERSION, "app_version": app_version, "name": doc.name});
+    if doc.rig != frg_core::Rig::default() {
+        manifest["rig"] = doc.rig.state();
+    }
     let manifest = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
     let scene = crate::gltf_out::to_glb(doc)?;
     zip.start_file(MANIFEST, options).map_err(|e| e.to_string())?;
@@ -57,5 +60,8 @@ pub fn open(bytes: Vec<u8>) -> Result<Document, String> {
     let mut doc = crate::gltf_in::read(&scene, None)?;
     doc.name = manifest.get("name").and_then(Value::as_str).unwrap_or("Untitled").to_string();
     doc.source_format = Some(EXTENSION.to_string());
+    if let Some(rig) = manifest.get("rig") {
+        doc.rig = frg_core::Rig::from_state(rig);
+    }
     Ok(doc)
 }

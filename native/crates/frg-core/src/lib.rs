@@ -1,8 +1,10 @@
 mod doc;
 mod mesh;
+mod rig;
 
 pub use doc::{Bounds, Document, Joint, Material, Node, Skeleton};
 pub use mesh::{Mesh, Morph, SkinSet};
+pub use rig::{Marker, Rig, Side, Source, Stage, Template, TemplateKind};
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const ENGINE_NAME: &str = "formrig";

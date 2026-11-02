@@ -77,6 +77,7 @@ pub struct Document {
     pub nodes: Vec<Node>,
     pub skeleton: Option<Skeleton>,
     pub warnings: Vec<String>,
+    pub rig: crate::Rig,
 }
 
 impl Document {

@@ -94,11 +94,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "frg-commands"
+name = "frg-analyze"
 version = "0.1.0"
 dependencies = [
  "frg-core",
+ "glam",
+]
+
+[[package]]
+name = "frg-commands"
+version = "0.1.0"
+dependencies = [
+ "frg-analyze",
+ "frg-core",
  "frg-io",
+ "frg-rig",
+ "glam",
  "serde",
  "serde_json",
 ]
@@ -108,6 +119,7 @@ name = "frg-core"
 version = "0.1.0"
 dependencies = [
  "glam",
+ "serde_json",
 ]
 
 [[package]]
@@ -131,6 +143,14 @@ dependencies = [
  "frg-io",
  "pyo3",
  "serde_json",
+]
+
+[[package]]
+name = "frg-rig"
+version = "0.1.0"
+dependencies = [
+ "frg-core",
+ "glam",
 ]
 
 [[package]]

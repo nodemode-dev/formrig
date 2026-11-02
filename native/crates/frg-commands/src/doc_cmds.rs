@@ -11,6 +11,7 @@ pub(crate) fn summary_of(s: &Session) -> Value {
         .collect();
     let skeleton = doc.skeleton.as_ref().map(|sk| {
         let world = doc.world_matrices();
+        let extras = frg_rig::joint_extras(doc);
         let joints: Vec<Value> = sk
             .joints
             .iter()
@@ -18,7 +19,8 @@ pub(crate) fn summary_of(s: &Session) -> Value {
             .map(|(i, j)| {
                 let local = doc.nodes.get(j.node).map(|n| n.local_matrix().to_cols_array()).unwrap_or(frg_core::IDENTITY);
                 let up = world.get(j.node).map(|m| m.to_cols_array()).unwrap_or(frg_core::IDENTITY);
-                json!({"index": i, "name": j.name, "parent": j.parent, "local": local, "world": up})
+                let extra = extras.get(i);
+                json!({"index": i, "name": j.name, "parent": j.parent, "local": local, "world": up, "roll": extra.map_or(0.0, |e| e.roll), "length": extra.map_or(0.0, |e| e.length)})
             })
             .collect();
         json!({"joints": joints})
@@ -35,6 +37,7 @@ pub(crate) fn summary_of(s: &Session) -> Value {
         "meshes": meshes,
         "skeleton": skeleton,
         "warnings": doc.warnings,
+        "rig": doc.rig.state(),
     })
 }
 

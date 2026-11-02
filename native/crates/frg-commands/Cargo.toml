@@ -10,5 +10,8 @@ publish.workspace = true
 [dependencies]
 frg-core.workspace = true
 frg-io.workspace = true
+frg-rig.workspace = true
+frg-analyze.workspace = true
+glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true
