@@ -37,3 +37,25 @@ Living context for the FastAPI engine service. What would be comments in `backen
 ### Requirements
 
 - fastapi 0.141.1, uvicorn[standard] 0.53.0, python-multipart 0.0.32, maturin 1.11.5; pyinstaller 6.22.3 for the desktop freeze (GPL-2.0 with the bootloader exception, a build tool only). macOS files are unpinned, as in formfabric. No terminal packages (ptyprocess, pywinpty).
+
+## v0.5.0 · LIPSYNC (addons/rhubarb.py, addons/audio2face.py, routers/audio.py)
+
+- Audio lives in `<data>/audio/` (wav, ogg; 512 MB cap; name collisions get a numeric suffix). `POST /api/audio/upload`, `GET /api/audio`, `GET /api/audio/{name}`. References to audio are a file name or an absolute path that resolves inside that folder.
+- `POST /api/lipsync/basic`, `/rhubarb`, `/audio2face` (window guard). Basic and Rhubarb run the cues through `lipsync.apply`. Rhubarb answers 409 `{"addon":"rhubarb"}` when not installed; audio2face always answers 409 `{"addon":"audio2face"}`.
+- Rhubarb add-on installs the official release zip for the platform (assets Rhubarb-Lip-Sync-<ver>-Linux, macOS, Windows .zip, read from the GitHub latest-release API; only urls under the project's release download prefix are accepted; sha256 checked when the API gives a digest), unpacks it with a path check, finds `rhubarb` beside a `res` folder, runs `--version`, and writes `installed.json`. Not verified here: the archive layout and the install itself (no release downloads in this sandbox).
+- Command line: `rhubarb -f json --machineReadable -r <pocketSphinx|phonetic> --extendedShapes <GHX subset> [-d dialog.txt] <audio>`, all documented options; the input file is last; the result is read from stdout, failures from the `failure` event on stderr. Cues are validated (shape A to H or X, 0 <= start <= end).
+- Audio2Face-3D is a slot: status reads "not available on this platform" unless `FORMRIG_AUDIO2FACE_SDK` names an existing folder, install always raises with the NVIDIA Open Model licence url, nothing is downloaded.
+
+## v0.5.0 · FACE-AI (addons framework, mediapipe, routers/face.py)
+
+- `app/addons/registry.py` lists module names lazily (`MODULES`); a missing file is skipped. One install thread per add-on, job state in memory (`idle|running|done|error`, fraction, message, error, open_url). `remove_tree` refuses anything outside `<data dir>/addons`. Venvs are built with `host_python()` (3.12 first) in a subprocess so a frozen sidecar does not try to clone its own interpreter.
+- Routes under `/api/addons`: list and progress use the window read guard, install and delete the window guard; install needs `{"accept_license": true}` else 403.
+- MediaPipe add-on: `mediapipe==0.10.32` binary wheels only in `<data>/addons/mediapipe/venv`, plus `face_landmarker.task` (float16, v1) from storage.googleapis.com checked against a pinned sha256. Measured size 403 MB. The detector runs as `python -I -c <RUNNER>` with a JSON request file, so nothing in the frozen app needs a script file. Transitive packages (numpy, opencv-contrib-python, matplotlib and others) are not pinned.
+- `POST /api/face/landmarks/ai` renders views, runs the detector, fuses with the engine and stores source `mediapipe`. 409 `{"addon":"mediapipe"}` when not installed, 422 with per-view results when no face is found, 409 when the document epoch changes mid-run.
+
+## v0.5.0 · CMU
+
+- `EXTENSIONS` of the upload route gained `.asf` and `.amc`. With `purpose=clip` an `.asf` is only stored in `<data>/imports/` and the reply is `{"ok": true, "result": {"stored": path, "waiting_for": "amc"}}`; the `.amc` upload then runs `anim.import`, which finds the skeleton beside it. With `purpose=open` both answer 415 like `.bvh`.
+- `GET /api/library/clips`: an entry's file may sit in a subfolder of the clips folder (resolved path must stay inside it); `.amc` entries need a `skeleton` entry naming an existing `.asf` and the reply adds `skeleton`. The frozen app already bundles the whole `assets/clips` tree (`--add-data` is recursive), so `cmu/` ships.
+- Checked on port 8670 with the window token: 11 library clips (6 BVH, 5 CMU), asf then amc upload imported 141_16 on X Bot (22 mapped), amc upload with `purpose=open` gave 415.
+- Finding for the owner of `setup/freeze_backend.bat`: line 16 has `"%ROOT%\assets\clips;clips"--collect-submodules` with no space, which breaks the Windows freeze.
