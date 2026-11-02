@@ -69,11 +69,17 @@ pub fn read(path: &str) -> Result<Document, String> {
     }
     for node in nodes.iter().filter(|n| !n.is_root) {
         let me = at[&node.element.typed_id];
-        if let Some(parent) = node.parent.as_ref().filter(|p| !p.is_root) {
-            let up = at[&parent.element.typed_id];
-            doc.nodes[me].parent = Some(up);
-            doc.nodes[up].children.push(me);
-        }
+        let world = glam::Mat4::from_cols_array(&flat(&node.node_to_world));
+        let local = match node.parent.as_ref().filter(|p| !p.is_root) {
+            Some(parent) => {
+                let up = at[&parent.element.typed_id];
+                doc.nodes[me].parent = Some(up);
+                doc.nodes[up].children.push(me);
+                glam::Mat4::from_cols_array(&flat(&parent.node_to_world)).inverse() * world
+            }
+            None => world,
+        };
+        doc.nodes[me].set_matrix(local);
     }
 
     let mut joint_of: HashMap<u32, usize> = HashMap::new();
