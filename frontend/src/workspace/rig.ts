@@ -43,7 +43,13 @@ export class RigController {
 
   get hasMesh(): boolean { return (this.summary?.meshes.length ?? 0) > 0; }
 
-  get stage(): Stage { return stageOf(this.state); }
+  get ownStage(): Stage { return stageOf(this.state); }
+
+  get stage(): Stage {
+    const own = stageOf(this.state);
+    if (own !== 'none' || (this.summary?.skeleton?.joints.length ?? 0) < 2) return own;
+    return this.summary?.meshes.some((m) => m.skinned) ? 'bound' : 'skeleton';
+  }
 
   get markers(): RigMarker[] { return this.state?.markers ?? []; }
 
@@ -181,7 +187,7 @@ export class RigController {
   }
 
   async build(): Promise<void> {
-    if (this.stage === 'none' || this.markers.some((m) => m.required && !m.skip && !m.position)) {
+    if (this.ownStage === 'none' || this.markers.some((m) => m.required && !m.skip && !m.position)) {
       this.deps.toast(t('Place every required marker first'), 'error');
       return;
     }

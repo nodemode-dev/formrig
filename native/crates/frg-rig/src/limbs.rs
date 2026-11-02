@@ -280,11 +280,13 @@ pub fn limbs(doc: &Document) -> Vec<Limb> {
     for i in (0..n).filter(|i| role(*i) == Role::Shoulder) {
         out.push(Limb { kind: LimbKind::Other, side: info[i].side, name: label(info[i].side, "Shoulder"), joints: vec![i] });
     }
-    for i in (0..n).filter(|i| role(*i) == Role::UpperArm) {
+    for i in (0..n).filter(|i| role(*i) == Role::UpperArm && parent_role(*i) != Some(Role::UpperArm)) {
         let mut v = vec![i];
-        if let Some(l) = next(i, Role::LowerArm) {
+        let upper_end = follow(i, Role::UpperArm).last().copied().unwrap_or(i);
+        if let Some(l) = next(upper_end, Role::LowerArm) {
             v.push(l);
-            if let Some(h) = next(l, Role::Hand) {
+            let lower_end = follow(l, Role::LowerArm).last().copied().unwrap_or(l);
+            if let Some(h) = next(lower_end, Role::Hand) {
                 v.push(h);
             }
         }
@@ -299,12 +301,14 @@ pub fn limbs(doc: &Document) -> Vec<Limb> {
         out.push(Limb { kind: LimbKind::Wing, side: info[s].side, name: label(info[s].side, "Wing"), joints: follow(s, Role::Wing) });
     }
     let mut toe_limbs: Vec<Limb> = Vec::new();
-    for i in (0..n).filter(|i| role(*i) == Role::UpperLeg) {
+    for i in (0..n).filter(|i| role(*i) == Role::UpperLeg && parent_role(*i) != Some(Role::UpperLeg)) {
         let mut v = vec![i];
         let mut toes = None;
-        if let Some(l) = next(i, Role::LowerLeg) {
+        let upper_end = follow(i, Role::UpperLeg).last().copied().unwrap_or(i);
+        if let Some(l) = next(upper_end, Role::LowerLeg) {
             v.push(l);
-            if let Some(f) = next(l, Role::Foot) {
+            let lower_end = follow(l, Role::LowerLeg).last().copied().unwrap_or(l);
+            if let Some(f) = next(lower_end, Role::Foot) {
                 v.push(f);
                 toes = next(f, Role::Toes);
             }

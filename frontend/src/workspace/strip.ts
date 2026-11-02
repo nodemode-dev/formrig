@@ -173,7 +173,7 @@ export class RigStrip {
     }
     const lock = !rig.hasMesh || rig.busy;
     setDisabled(this.guess, lock);
-    setDisabled(this.build, lock || rig.stage === 'none');
+    setDisabled(this.build, lock || rig.ownStage === 'none');
     setDisabled(this.kind, lock);
     for (const n of this.nums.values()) setDisabled(n, lock);
     setDisabled(this.fingers, lock);

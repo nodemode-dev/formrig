@@ -31,6 +31,7 @@ pub(crate) fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), CommandError>
     let target = std::path::Path::new(path);
     let folder = target.parent().filter(|p| !p.as_os_str().is_empty()).ok_or_else(|| CommandError::new("bad_args", format!("{path} has no folder")))?;
     let name = target.file_name().and_then(|n| n.to_str()).ok_or_else(|| CommandError::new("bad_args", format!("{path} has no file name")))?;
+    std::fs::create_dir_all(folder).map_err(io)?;
     let temp = folder.join(format!(".{name}.{}.tmp", std::process::id()));
     let written = std::fs::File::create(&temp).and_then(|mut f| f.write_all(bytes).and_then(|_| f.sync_all()));
     if let Err(e) = written.and_then(|_| std::fs::rename(&temp, target)) {
