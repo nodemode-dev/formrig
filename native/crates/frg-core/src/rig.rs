@@ -76,6 +76,11 @@ pub struct Template {
     pub neck: u8,
     pub tail: u8,
     pub face: bool,
+    pub digitigrade: bool,
+    pub legs: u8,
+    pub segments: u8,
+    pub ears: bool,
+    pub jaw: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +123,7 @@ pub struct Marker {
     pub required: bool,
     pub position: Option<[f32; 3]>,
     pub source: Source,
+    pub skip: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -138,7 +144,7 @@ impl Rig {
     }
 
     pub fn state(&self) -> Value {
-        let template = self.template.map(|t| json!({"kind": t.kind.as_str(), "fingers": t.fingers, "spine": t.spine, "neck": t.neck, "tail": t.tail, "face": t.face}));
+        let template = self.template.map(|t| json!({"kind": t.kind.as_str(), "fingers": t.fingers, "spine": t.spine, "neck": t.neck, "tail": t.tail, "face": t.face, "digitigrade": t.digitigrade, "legs": t.legs, "segments": t.segments, "ears": t.ears, "jaw": t.jaw}));
         let markers: Vec<Value> = self
             .markers
             .iter()
@@ -151,6 +157,7 @@ impl Rig {
                     "required": m.required,
                     "position": m.position,
                     "source": if m.source == Source::User { "user" } else { "guess" },
+                    "skip": m.skip,
                 })
             })
             .collect();
@@ -162,7 +169,20 @@ impl Rig {
         if let Some(t) = value.get("template").filter(|t| t.is_object()) {
             if let Some(kind) = t.get("kind").and_then(Value::as_str).and_then(TemplateKind::parse) {
                 let n = |key: &str, fallback: u64| t.get(key).and_then(Value::as_u64).unwrap_or(fallback).min(255) as u8;
-                rig.template = Some(Template { kind, fingers: n("fingers", 0), spine: n("spine", 3), neck: n("neck", 1), tail: n("tail", 0), face: t.get("face").and_then(Value::as_bool).unwrap_or(false) });
+                let b = |key: &str| t.get(key).and_then(Value::as_bool).unwrap_or(false);
+                rig.template = Some(Template {
+                    kind,
+                    fingers: n("fingers", 0),
+                    spine: n("spine", 3),
+                    neck: n("neck", 1),
+                    tail: n("tail", 0),
+                    face: b("face"),
+                    digitigrade: t.get("digitigrade").and_then(Value::as_bool).unwrap_or(kind == TemplateKind::Quadruped),
+                    legs: n("legs", 0),
+                    segments: n("segments", 0),
+                    ears: b("ears"),
+                    jaw: b("jaw"),
+                });
             }
         }
         if let Some(list) = value.get("markers").and_then(Value::as_array) {
@@ -180,6 +200,7 @@ impl Rig {
                     required: m.get("required").and_then(Value::as_bool).unwrap_or(false),
                     position,
                     source: if m.get("source").and_then(Value::as_str) == Some("user") { Source::User } else { Source::Guess },
+                    skip: m.get("skip").and_then(Value::as_bool).unwrap_or(false),
                 });
             }
         }

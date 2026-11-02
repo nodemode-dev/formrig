@@ -9,17 +9,44 @@ pub fn normalize(mut t: Template) -> Template {
         _ => 5,
     };
     t.spine = t.spine.clamp(1, 64);
-    t.neck = t.neck.clamp(1, 4);
+    t.neck = t.neck.clamp(1, if t.kind == TemplateKind::Humanoid { 4 } else { 12 });
     t.tail = t.tail.min(32);
     if t.kind != TemplateKind::Humanoid {
         t.fingers = 0;
         t.face = false;
     }
+    t.digitigrade = t.digitigrade && t.kind == TemplateKind::Quadruped;
+    t.ears = t.ears && t.kind == TemplateKind::Quadruped;
+    t.jaw = t.jaw && matches!(t.kind, TemplateKind::Quadruped | TemplateKind::Bird);
+    match t.kind {
+        TemplateKind::Multileg => {
+            t.legs = t.legs.clamp(2, 8);
+            t.segments = t.segments.clamp(3, 4);
+        }
+        TemplateKind::Tentacle => {
+            t.legs = 0;
+            t.segments = t.segments.clamp(2, 64);
+        }
+        TemplateKind::Mechanical => {
+            t.legs = t.legs.min(16);
+            t.segments = t.segments.min(32);
+            t.tail = t.tail.min(16);
+        }
+        TemplateKind::Prop => {
+            t.legs = 0;
+            t.segments = t.segments.min(32);
+            t.tail = 0;
+        }
+        _ => {
+            t.legs = 0;
+            t.segments = 0;
+        }
+    }
     t
 }
 
 fn one(id: &str, label: &str, required: bool) -> Marker {
-    Marker { id: id.into(), label: label.into(), side: Side::Center, mirror: None, required, position: None, source: Source::Guess }
+    Marker { id: id.into(), label: label.into(), side: Side::Center, mirror: None, required, position: None, source: Source::Guess, skip: false }
 }
 
 fn pair(out: &mut Vec<Marker>, id: &str, label: &str, required: bool) {
@@ -32,7 +59,14 @@ fn pair(out: &mut Vec<Marker>, id: &str, label: &str, required: bool) {
             required,
             position: None,
             source: Source::Guess,
+            skip: false,
         });
+    }
+}
+
+fn neck_mids(out: &mut Vec<Marker>, t: &Template) {
+    for k in 1..t.neck {
+        out.push(one(&format!("neck_mid_{k:02}"), &format!("Neck joint {}", k + 1), false));
     }
 }
 
@@ -81,6 +115,14 @@ pub fn marker_set(t: &Template) -> Vec<Marker> {
             pair(&mut out, "stifle", "Stifle", true);
             pair(&mut out, "hock", "Hock", true);
             pair(&mut out, "hind_toe", "Hind toe", true);
+            neck_mids(&mut out, t);
+            if t.jaw {
+                out.push(one("jaw", "Jaw pivot", false));
+            }
+            if t.ears {
+                pair(&mut out, "ear_base", "Ear base", false);
+                pair(&mut out, "ear_tip", "Ear tip", false);
+            }
         }
         TemplateKind::Bird => {
             out.push(one("head", "Head", true));
@@ -97,14 +139,49 @@ pub fn marker_set(t: &Template) -> Vec<Marker> {
             pair(&mut out, "knee", "Knee", true);
             pair(&mut out, "ankle", "Ankle", true);
             pair(&mut out, "toe", "Toe", true);
+            neck_mids(&mut out, t);
+            if t.jaw {
+                out.push(one("jaw", "Jaw pivot", false));
+            }
         }
-        TemplateKind::Multileg | TemplateKind::Tentacle => {
+        TemplateKind::Multileg => {
+            out.push(one("root", "Body rear", true));
+            out.push(one("tip", "Body front", true));
+            for p in 1..=t.legs.clamp(2, 8) {
+                for j in 1..=t.segments.clamp(3, 4) + 1 {
+                    let label = if j == 1 { format!("Leg {p} attach") } else { format!("Leg {p} joint {j}") };
+                    pair(&mut out, &format!("leg_{p:02}_{j}"), &label, true);
+                }
+            }
+        }
+        TemplateKind::Tentacle => {
             out.push(one("root", "Root", true));
             out.push(one("tip", "Tip", true));
+            for k in 1..t.segments.clamp(2, 64) {
+                out.push(one(&format!("mid_{k:02}"), &format!("Segment {k}"), false));
+            }
         }
-        TemplateKind::Prop | TemplateKind::Mechanical => {
+        TemplateKind::Prop => {
             out.push(one("root", "Root", true));
             out.push(one("body", "Body", true));
+            for k in 1..=t.segments {
+                out.push(one(&format!("socket_{k:02}"), &format!("Socket {k}"), false));
+            }
+        }
+        TemplateKind::Mechanical => {
+            out.push(one("root", "Root", true));
+            out.push(one("body", "Body", true));
+            for k in 1..=t.segments {
+                out.push(one(&format!("part_{k:02}"), &format!("Part {k}"), false));
+            }
+            for k in 1..=t.legs {
+                out.push(one(&format!("piston_{k:02}_base"), &format!("Piston {k} base"), false));
+                out.push(one(&format!("piston_{k:02}_rod"), &format!("Piston {k} rod"), false));
+            }
+            for k in 1..=t.tail {
+                out.push(one(&format!("wheel_{k:02}"), &format!("Wheel {k} centre"), false));
+                out.push(one(&format!("wheel_{k:02}_axis"), &format!("Wheel {k} axis"), false));
+            }
         }
     }
     out

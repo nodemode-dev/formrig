@@ -167,7 +167,7 @@ pub fn rigid_bind(doc: &mut Document) {
 }
 
 pub fn build(doc: &mut Document, provisional: bool, replace_skin: bool) -> Result<(), (&'static str, String)> {
-    let missing: Vec<&str> = doc.rig.markers.iter().filter(|m| m.required && m.position.is_none()).map(|m| m.id.as_str()).collect();
+    let missing: Vec<&str> = doc.rig.markers.iter().filter(|m| m.required && !m.skip && m.position.is_none()).map(|m| m.id.as_str()).collect();
     if doc.rig.template.is_none() {
         return Err(("no_template", "choose a template first".into()));
     }

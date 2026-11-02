@@ -1,14 +1,16 @@
-mod animal;
 mod apply;
 mod cloud;
+mod creature;
 mod edit;
 mod human;
+mod limbs;
 mod orient;
 mod skel;
 mod templates;
 
 pub use apply::{build, joint_extras, JointExtra};
 pub use edit::{joint_add, joint_move, joint_remove, joint_rename, joint_reparent, mirror_joints, roll};
+pub use limbs::{digitigrade, limbs, Limb, LimbKind};
 pub use orient::RollMode;
 pub use templates::{apply_template, mirror_point, normalize, symmetry};
 
@@ -22,8 +24,12 @@ pub fn guess(doc: &Document, only_missing: bool) -> Result<(frg_core::Rig, Vec<(
     };
     let found = match template.kind {
         TemplateKind::Humanoid => human::guess(&cloud, &template),
-        TemplateKind::Quadruped | TemplateKind::Bird => animal::guess(&cloud, &template),
-        _ => animal::generic(&cloud, &template),
+        TemplateKind::Quadruped => creature::quadruped(&cloud, &template),
+        TemplateKind::Bird => creature::bird(&cloud, &template),
+        TemplateKind::Multileg => creature::multileg(&cloud, &template),
+        TemplateKind::Tentacle => creature::tentacle(&cloud, &template),
+        TemplateKind::Mechanical => creature::mechanical(doc, &template),
+        TemplateKind::Prop => creature::prop(doc, &template),
     };
     let mut next = rig.clone();
     let mut confidence = Vec::new();

@@ -94,6 +94,40 @@ fn symmetric_centre(values: impl Iterator<Item = f32> + Clone, lo: f32, hi: f32,
     mid + best.1 as f32 * width
 }
 
+fn mirror_score(world: &[Vec3], lat: usize, body: usize, lo: Vec3, hi: Vec3) -> f32 {
+    const N: usize = 32;
+    let (la, lb) = (lo[lat], hi[lat]);
+    let (ba, bb) = (lo[body], hi[body]);
+    let mut hist = vec![0f32; N * N];
+    for p in world {
+        let i = (((p[lat] - la) / (lb - la).max(1e-9)) * N as f32).clamp(0.0, N as f32 - 1.0) as usize;
+        let j = (((p[body] - ba) / (bb - ba).max(1e-9)) * N as f32).clamp(0.0, N as f32 - 1.0) as usize;
+        hist[i * N + j] += 1.0;
+    }
+    let mut same = 0.0;
+    for i in 0..N {
+        for j in 0..N {
+            same += hist[i * N + j].min(hist[(N - 1 - i) * N + j]);
+        }
+    }
+    same / world.len().max(1) as f32
+}
+
+fn bird_axis_sign(tris: &[[Vec3; 3]], world: &[Vec3], lo: Vec3, hi: Vec3) -> (usize, f32) {
+    let body = if mirror_score(world, 0, 2, lo, hi) >= mirror_score(world, 2, 0, lo, hi) { 2 } else { 0 };
+    let span = (hi[body] - lo[body]).max(1e-9);
+    let (mut first, mut last) = (0u32, 0u32);
+    for p in tris.iter().flatten() {
+        let t = (p[body] - lo[body]) / span;
+        if t < 0.25 {
+            first += 1;
+        } else if t > 0.75 {
+            last += 1;
+        }
+    }
+    (body, if last >= first { 1.0 } else { -1.0 })
+}
+
 impl Cloud {
     pub fn from_document(doc: &Document, kind: TemplateKind) -> Option<Cloud> {
         let tris = world_triangles(doc);
@@ -140,6 +174,9 @@ impl Cloud {
             let legs = mean_of(&mut band(0.15, 0.30), ax);
             let sign = if feet >= legs { 1.0 } else { -1.0 };
             if lateral_x { Vec3::new(0.0, 0.0, sign) } else { Vec3::new(sign, 0.0, 0.0) }
+        } else if kind == TemplateKind::Bird {
+            let (ax, sign) = bird_axis_sign(&tris, &world, lo, hi);
+            if ax == 2 { Vec3::new(0.0, 0.0, sign) } else { Vec3::new(sign, 0.0, 0.0) }
         } else {
             let along_z = (hi.z - lo.z) >= (hi.x - lo.x);
             let ax = if along_z { 2 } else { 0 };

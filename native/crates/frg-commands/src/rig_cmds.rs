@@ -66,7 +66,12 @@ fn template_schema() -> Value {
             "spine": {"type": "integer", "description": "Spine joint count, 1 to 64."},
             "neck": {"type": "integer", "description": "Neck joint count, 1 to 4."},
             "tail": {"type": "integer", "description": "Tail joint count, 0 to 32."},
-            "face": {"type": "boolean", "description": "Add the face markers and eye and jaw joints."}
+            "face": {"type": "boolean", "description": "Add the face markers and eye and jaw joints."},
+            "digitigrade": {"type": "boolean", "description": "Quadruped: hind legs walk on the toes with a hock (three segments plus paw); off gives plantigrade hind feet."},
+            "legs": {"type": "integer", "description": "Multileg: leg pairs along the body, 2 to 8. Mechanical: piston count."},
+            "segments": {"type": "integer", "description": "Multileg: segments per leg, 3 or 4. Tentacle: segments, 2 to 64. Mechanical: rigid parts. Prop: sockets."},
+            "ears": {"type": "boolean", "description": "Quadruped: add ear joints and markers."},
+            "jaw": {"type": "boolean", "description": "Quadruped and bird: add a jaw joint and marker."}
         },
         "required": ["kind"],
         "additionalProperties": false
@@ -78,13 +83,28 @@ fn template(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let kind = TemplateKind::parse(args::string(a, "kind")?).ok_or_else(|| bad("unknown template kind"))?;
     let prev = s.doc.rig.template.filter(|t| t.kind == kind);
     let pick = |key: &str, keep: Option<u8>, fallback: u8| a.get(key).and_then(Value::as_u64).map(|x| x.min(255) as u8).or(keep).unwrap_or(fallback);
+    let truth = |key: &str, keep: Option<bool>, fallback: bool| a.get(key).and_then(Value::as_bool).or(keep).unwrap_or(fallback);
+    let (neck, tail, legs, segments) = match kind {
+        TemplateKind::Quadruped => (2, 6, 0, 0),
+        TemplateKind::Bird => (5, 1, 0, 0),
+        TemplateKind::Multileg => (1, 0, 3, 3),
+        TemplateKind::Tentacle => (1, 0, 0, 8),
+        TemplateKind::Mechanical => (1, 0, 0, 3),
+        TemplateKind::Prop => (1, 0, 0, 2),
+        TemplateKind::Humanoid => (1, 0, 0, 0),
+    };
     let t = Template {
         kind,
         fingers: pick("fingers", prev.map(|t| t.fingers), if kind == TemplateKind::Humanoid { 5 } else { 0 }),
         spine: pick("spine", prev.map(|t| t.spine), 3),
-        neck: pick("neck", prev.map(|t| t.neck), 1),
-        tail: pick("tail", prev.map(|t| t.tail), if kind == TemplateKind::Quadruped { 6 } else { 0 }),
-        face: a.get("face").and_then(Value::as_bool).unwrap_or(prev.is_some_and(|t| t.face)),
+        neck: pick("neck", prev.map(|t| t.neck), neck),
+        tail: pick("tail", prev.map(|t| t.tail), tail),
+        face: truth("face", prev.map(|t| t.face), false),
+        digitigrade: truth("digitigrade", prev.map(|t| t.digitigrade), kind == TemplateKind::Quadruped),
+        legs: pick("legs", prev.map(|t| t.legs), legs),
+        segments: pick("segments", prev.map(|t| t.segments), segments),
+        ears: truth("ears", prev.map(|t| t.ears), false),
+        jaw: truth("jaw", prev.map(|t| t.jaw), matches!(kind, TemplateKind::Quadruped | TemplateKind::Bird)),
     };
     let mut doc = s.doc.clone();
     frg_rig::apply_template(&mut doc.rig, t);
@@ -98,11 +118,60 @@ fn marker_schema() -> Value {
         "properties": {
             "id": {"type": "string", "description": "Marker id from rig.state."},
             "position": {"type": ["array", "null"], "description": "[x, y, z] in metres, or null to clear."},
-            "mirror": {"type": "boolean", "description": "Also move the mirrored marker. Default true."}
+            "mirror": {"type": "boolean", "description": "Also move or skip the mirrored marker. Default true."},
+            "skip": {"type": "boolean", "description": "Mark the limb of this marker absent (true) or present (false). A skipped marker is not required and rig.build leaves its joints out."}
         },
-        "required": ["id", "position"],
+        "required": ["id"],
         "additionalProperties": false
     })
+}
+
+fn snap_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {"id": {"type": "string", "description": "Centre marker id from rig.state."}},
+        "required": ["id"],
+        "additionalProperties": false
+    })
+}
+
+fn snap(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    need_template(s)?;
+    let id = args::string(a, "id")?.to_string();
+    let mut doc = s.doc.clone();
+    let m = doc.rig.marker(&id).ok_or_else(|| CommandError::new("not_found", format!("no marker named {id}")))?;
+    if m.mirror.is_some() {
+        return Err(bad("only centre markers snap to the symmetry plane"));
+    }
+    let p = m.position.ok_or_else(|| CommandError::new("no_position", format!("marker {id} has no position")))?;
+    let (normal, centre) = frg_rig::symmetry(&doc.rig, Some(&id));
+    let snapped = frg_rig::mirror_point(Vec3::from(p), normal, centre).lerp(Vec3::from(p), 0.5).to_array();
+    if let Some(m) = doc.rig.markers.iter_mut().find(|m| m.id == id) {
+        m.position = Some(snapped);
+        m.source = Source::User;
+    }
+    commit(s, "Snap marker", doc);
+    Ok(s.doc.rig.state())
+}
+
+fn limbs(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
+    need_skeleton(s)?;
+    let names: Vec<&str> = s.doc.skeleton.iter().flat_map(|k| k.joints.iter().map(|j| j.name.as_str())).collect();
+    let list: Vec<Value> = frg_rig::limbs(&s.doc)
+        .into_iter()
+        .map(|l| {
+            let digitigrade = frg_rig::digitigrade(&l);
+            json!({
+                "kind": format!("{:?}", l.kind).to_lowercase(),
+                "side": l.side.as_str(),
+                "name": l.name,
+                "digitigrade": digitigrade,
+                "joints": l.joints,
+                "joint_names": l.joints.iter().map(|j| names.get(*j).copied().unwrap_or("")).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    Ok(json!({"limbs": list}))
 }
 
 fn marker(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
@@ -111,7 +180,21 @@ fn marker(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mirror = flag(a, "mirror", true);
     let mut doc = s.doc.clone();
     let partner = doc.rig.marker(&id).ok_or_else(|| CommandError::new("not_found", format!("no marker named {id}")))?.mirror.clone();
-    let place = if a.get("position").is_some_and(Value::is_null) { None } else { Some(vec3(a, "position")?) };
+    if let Some(skip) = a.get("skip").and_then(Value::as_bool) {
+        for key in std::iter::once(id.clone()).chain(partner.clone().filter(|_| mirror)) {
+            if let Some(m) = doc.rig.markers.iter_mut().find(|m| m.id == key) {
+                m.skip = skip;
+            }
+        }
+        if a.get("position").is_none() {
+            commit(s, "Skip marker", doc);
+            return Ok(s.doc.rig.state());
+        }
+    }
+    if a.get("position").is_none() {
+        return Err(bad("position or skip is required"));
+    }
+    let place =if a.get("position").is_some_and(Value::is_null) { None } else { Some(vec3(a, "position")?) };
     let plane = frg_rig::symmetry(&doc.rig, Some(&id));
     let set = |doc: &mut Document, key: &str, pos: Option<[f32; 3]>| {
         if let Some(m) = doc.rig.markers.iter_mut().find(|m| m.id == key) {
@@ -352,6 +435,28 @@ pub(crate) fn commands() -> Vec<Command> {
             hints: SET,
             schema: marker_schema,
             run: marker,
+        },
+        Command {
+            id: "rig.snap",
+            mcp: "rig_snap",
+            group: Group::Rig,
+            label: "Snap Marker To Centre",
+            description: "Move a centre marker onto the symmetry plane (the plane through the left and right pairs). Returns rig.state.",
+            keys: &[],
+            hints: SET,
+            schema: snap_schema,
+            run: snap,
+        },
+        Command {
+            id: "rig.limbs",
+            mcp: "rig_limbs",
+            group: Group::Rig,
+            label: "List Limbs",
+            description: "The limbs of the current skeleton recognised by name and topology: kind, side, name, digitigrade flag and joint indices root to tip.",
+            keys: &[],
+            hints: READ,
+            schema: no_args,
+            run: limbs,
         },
         Command {
             id: "rig.guess",
