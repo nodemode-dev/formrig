@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 frg-core.workspace = true
 frg-anim.workspace = true
+frg-rig.workspace = true
 glam.workspace = true
 serde_json.workspace = true
 gltf = { version = "1.4", default-features = false, features = ["utils", "names", "extras"] }

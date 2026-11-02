@@ -54,7 +54,7 @@ fn vec3_bounds(items: &[[f32; 3]]) -> (Vec<f32>, Vec<f32>) {
     (min.to_vec(), max.to_vec())
 }
 
-fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), String> {
+pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), String> {
     doc.validate()?;
     let mut b = Builder::default();
 
@@ -318,7 +318,11 @@ fn pad(buf: &mut Vec<u8>, with: u8) {
 
 pub fn to_glb(doc: &Document) -> Result<Vec<u8>, String> {
     let (json, bin) = build(doc, None)?;
-    let mut text = serde_json::to_vec(&json).map_err(|e| e.to_string())?;
+    pack(&json, bin)
+}
+
+pub(crate) fn pack(json: &Value, bin: Vec<u8>) -> Result<Vec<u8>, String> {
+    let mut text = serde_json::to_vec(json).map_err(|e| e.to_string())?;
     pad(&mut text, b' ');
     let mut bin = bin;
     pad(&mut bin, 0);

@@ -1,0 +1,838 @@
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use frg_core::{Document, Side};
+use frg_rig::LimbKind;
+use glam::{Mat4, Vec3};
+use serde_json::{json, Map, Value};
+
+use crate::gltf_out;
+
+const KEY: &str = "vrm";
+const LICENSE_URL: &str = "https://vrm.dev/licenses/1.0/";
+const PRESETS: [&str; 18] = [
+    "happy", "angry", "sad", "relaxed", "surprised", "aa", "ih", "ou", "ee", "oh", "blink", "blinkLeft", "blinkRight", "lookUp", "lookDown", "lookLeft", "lookRight", "neutral",
+];
+const MODES: [&str; 3] = ["none", "block", "blend"];
+const ANNOTATIONS: [&str; 4] = ["auto", "both", "thirdPersonOnly", "firstPersonOnly"];
+const FINGERS: [&str; 5] = ["Thumb", "Index", "Middle", "Ring", "Little"];
+const SIDED: [&str; 9] = ["Eye", "UpperLeg", "LowerLeg", "Foot", "Toes", "Shoulder", "UpperArm", "LowerArm", "Hand"];
+const CARRIED: [&str; 3] = [KEY, "expressions", "spring"];
+const MAX_NOTES: usize = 24;
+
+fn stages(finger: &str) -> [&'static str; 3] {
+    if finger == "Thumb" {
+        ["Metacarpal", "Proximal", "Distal"]
+    } else {
+        ["Proximal", "Intermediate", "Distal"]
+    }
+}
+
+pub fn slots() -> Vec<String> {
+    let mut v: Vec<String> = ["hips", "spine", "chest", "upperChest", "neck", "head", "jaw"].iter().map(|s| s.to_string()).collect();
+    for side in ["left", "right"] {
+        v.extend(SIDED.iter().map(|b| format!("{side}{b}")));
+        for f in FINGERS {
+            v.extend(stages(f).iter().map(|s| format!("{side}{f}{s}")));
+        }
+    }
+    v
+}
+
+fn required() -> Vec<String> {
+    let mut v: Vec<String> = ["hips", "spine", "head"].iter().map(|s| s.to_string()).collect();
+    for side in ["left", "right"] {
+        for b in ["UpperLeg", "LowerLeg", "Foot", "UpperArm", "LowerArm", "Hand"] {
+            v.push(format!("{side}{b}"));
+        }
+    }
+    v
+}
+
+fn split_side(slot: &str) -> (&str, &str) {
+    for side in ["left", "right"] {
+        if let Some(rest) = slot.strip_prefix(side) {
+            if rest.chars().next().is_some_and(|c| c.is_uppercase()) {
+                return (side, rest);
+            }
+        }
+    }
+    ("", slot)
+}
+
+fn parents(slot: &str) -> Vec<String> {
+    let (side, base) = split_side(slot);
+    let plain = |names: &[&str]| -> Vec<String> { names.iter().map(|n| n.to_string()).collect() };
+    let sided = |names: &[&str]| -> Vec<String> { names.iter().map(|n| format!("{side}{n}")).collect() };
+    match base {
+        "hips" => Vec::new(),
+        "spine" => plain(&["hips"]),
+        "chest" => plain(&["spine"]),
+        "upperChest" => plain(&["chest"]),
+        "neck" => plain(&["upperChest", "chest", "spine"]),
+        "head" => plain(&["neck", "upperChest", "chest", "spine"]),
+        "jaw" | "Eye" => plain(&["head"]),
+        "UpperLeg" => plain(&["hips"]),
+        "LowerLeg" => sided(&["UpperLeg"]),
+        "Foot" => sided(&["LowerLeg"]),
+        "Toes" => sided(&["Foot"]),
+        "Shoulder" => plain(&["upperChest", "chest", "spine"]),
+        "UpperArm" => {
+            let mut v = sided(&["Shoulder"]);
+            v.extend(plain(&["upperChest", "chest", "spine"]));
+            v
+        }
+        "LowerArm" => sided(&["UpperArm"]),
+        "Hand" => sided(&["LowerArm"]),
+        finger => {
+            let Some(f) = FINGERS.iter().find(|f| finger.starts_with(**f)) else { return Vec::new() };
+            let list = stages(f);
+            let at = list.iter().position(|s| *s == &finger[f.len()..]).unwrap_or(0);
+            let mut v: Vec<String> = (0..at).rev().map(|k| format!("{side}{f}{}", list[k])).collect();
+            v.push(format!("{side}Hand"));
+            v
+        }
+    }
+}
+
+fn needs(slot: &str) -> Option<String> {
+    let (side, base) = split_side(slot);
+    if base == "upperChest" {
+        return Some("chest".into());
+    }
+    for f in FINGERS {
+        if let Some(stage) = base.strip_prefix(f) {
+            let list = stages(f);
+            let at = list.iter().position(|s| *s == stage)?;
+            return (at > 0).then(|| format!("{side}{f}{}", list[at - 1]));
+        }
+    }
+    None
+}
+
+struct Analysis {
+    bones: BTreeMap<String, usize>,
+    errors: Vec<String>,
+    warnings: Vec<String>,
+}
+
+fn put(by: &mut BTreeMap<String, usize>, valid: &HashSet<String>, slot: String, joint: usize) {
+    if valid.contains(&slot) && !by.contains_key(&slot) && !by.values().any(|v| *v == joint) {
+        by.insert(slot, joint);
+    }
+}
+
+fn fallback(doc: &Document, valid: &HashSet<String>, by: &mut BTreeMap<String, usize>) {
+    for l in frg_rig::limbs(doc) {
+        let side = match l.side {
+            Side::Left => "left",
+            Side::Right => "right",
+            Side::Center => "",
+        };
+        let names: &[&str] = match l.kind {
+            LimbKind::Arm if !side.is_empty() => &["UpperArm", "LowerArm", "Hand"],
+            LimbKind::Leg if !side.is_empty() => &["UpperLeg", "LowerLeg", "Foot"],
+            _ => &[],
+        };
+        for (k, b) in names.iter().enumerate() {
+            if let Some(j) = l.joints.get(k) {
+                put(by, valid, format!("{side}{b}"), *j);
+            }
+        }
+        if matches!(l.kind, LimbKind::Head | LimbKind::Neck | LimbKind::Jaw | LimbKind::Eye | LimbKind::Toe | LimbKind::Other) {
+            if let Some(j) = l.joints.first() {
+                put(by, valid, l.name.clone(), *j);
+            }
+        }
+        if l.kind == LimbKind::Spine && !by.contains_key("hips") && !by.contains_key("spine") {
+            for (k, slot) in ["hips", "spine", "chest", "upperChest"].iter().enumerate() {
+                if let Some(j) = l.joints.get(k) {
+                    put(by, valid, slot.to_string(), *j);
+                }
+            }
+        }
+    }
+}
+
+fn joint_pos(doc: &Document, world: &[Mat4], joint: usize) -> Option<Vec3> {
+    let node = doc.skeleton.as_ref()?.joints.get(joint)?.node;
+    world.get(node).map(|m| m.w_axis.truncate())
+}
+
+fn analyze(doc: &Document) -> Analysis {
+    let mut out = Analysis { bones: BTreeMap::new(), errors: Vec::new(), warnings: Vec::new() };
+    let Some(sk) = doc.skeleton.as_ref().filter(|s| !s.joints.is_empty()) else {
+        out.errors.push("the document has no skeleton, so there is no humanoid to export".into());
+        return out;
+    };
+    let names: Vec<String> = sk.joints.iter().map(|j| j.name.clone()).collect();
+    let convention = frg_anim::detect(&names);
+    let valid: HashSet<String> = slots().into_iter().collect();
+    let mut by: BTreeMap<String, usize> = BTreeMap::new();
+    for (i, n) in names.iter().enumerate() {
+        if let Some(slot) = frg_anim::canonical(n, convention).filter(|s| valid.contains(s)) {
+            by.entry(slot).or_insert(i);
+        }
+    }
+    fallback(doc, &valid, &mut by);
+    if !by.contains_key("chest") {
+        if let Some(j) = by.remove("upperChest") {
+            by.insert("chest".into(), j);
+        }
+    }
+    for slot in slots() {
+        if let Some(need) = needs(&slot) {
+            if by.contains_key(&slot) && !by.contains_key(&need) {
+                by.remove(&slot);
+                out.warnings.push(format!("{slot} was left out because {need} is missing"));
+            }
+        }
+    }
+    let missing: Vec<String> = required().into_iter().filter(|s| !by.contains_key(s)).collect();
+    if !missing.is_empty() {
+        out.errors.push(format!("the skeleton has no joint for the required VRM humanoid bones: {}", missing.join(", ")));
+    }
+    let owner: HashMap<usize, &String> = by.iter().map(|(s, j)| (*j, s)).collect();
+    for (slot, j) in &by {
+        let expected = parents(slot);
+        if expected.is_empty() {
+            continue;
+        }
+        let mut at = sk.joints[*j].parent;
+        let mut found: Option<&String> = None;
+        let mut guard = 0;
+        while let Some(p) = at {
+            if let Some(s) = owner.get(&p) {
+                found = Some(*s);
+                break;
+            }
+            at = sk.joints.get(p).and_then(|x| x.parent);
+            guard += 1;
+            if guard > sk.joints.len() {
+                break;
+            }
+        }
+        match found {
+            Some(s) if expected.contains(s) => {}
+            Some(s) => out.warnings.push(format!("{slot} sits under {s}, the VRM hierarchy expects {}", expected[0])),
+            None => out.warnings.push(format!("{slot} has no humanoid bone above it, the VRM hierarchy expects {}", expected[0])),
+        }
+    }
+    for (slot, j) in &by {
+        if let Some(node) = doc.nodes.get(sk.joints[*j].node) {
+            if node.scale.iter().any(|x| x.is_nan() || *x <= 0.0) {
+                out.errors.push(format!("{slot} ({}) has a zero or negative scale, VRM humanoid bones need positive scale", sk.joints[*j].name));
+            }
+        }
+    }
+    let world = doc.world_matrices();
+    let at = |slot: &str| by.get(slot).and_then(|j| joint_pos(doc, &world, *j));
+    if let (Some(l), Some(r)) = (at("leftUpperArm"), at("rightUpperArm")) {
+        if l.x < r.x {
+            out.warnings.push("the character's left arm is on -X, so it faces -Z; VRM 1.0 characters face +Z".into());
+        }
+    }
+    for side in ["left", "right"] {
+        if let (Some(a), Some(h)) = (at(&format!("{side}UpperArm")), at(&format!("{side}Hand"))) {
+            let d = h - a;
+            if d.length() > 1e-6 && d.y.abs() > 0.35 * d.length() {
+                out.warnings.push(format!("the {side} arm is not horizontal; VRM expects a T-pose rest pose"));
+            }
+        }
+    }
+    out.bones = by;
+    out
+}
+
+fn mesh_nodes(doc: &Document) -> Vec<Option<usize>> {
+    let mut out: Vec<Option<usize>> = vec![None; doc.meshes.len()];
+    for (ni, node) in doc.nodes.iter().enumerate() {
+        for m in &node.meshes {
+            if let Some(slot) = out.get_mut(*m) {
+                slot.get_or_insert(ni);
+            }
+        }
+    }
+    let mut next = doc.nodes.len();
+    for slot in out.iter_mut() {
+        if slot.is_none() {
+            *slot = Some(next);
+            next += 1;
+        }
+    }
+    out
+}
+
+fn stored(doc: &Document) -> Value {
+    doc.ext.get(KEY).cloned().unwrap_or(Value::Null)
+}
+
+fn text(v: &Value, key: &str) -> Option<String> {
+    v.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+fn strings(v: &Value, key: &str) -> Vec<String> {
+    v.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()).unwrap_or_default()
+}
+
+fn choice(v: &Value, key: &str, allowed: &[&str], default: &str) -> String {
+    text(v, key).filter(|s| allowed.contains(&s.as_str())).unwrap_or_else(|| default.to_string())
+}
+
+fn flag(v: &Value, key: &str) -> bool {
+    v.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn finite(v: Option<&Value>) -> Option<f64> {
+    v.and_then(Value::as_f64).filter(|x| x.is_finite())
+}
+
+fn triple(v: Option<&Value>) -> Option<[f64; 3]> {
+    let a = v?.as_array()?;
+    if a.len() != 3 {
+        return None;
+    }
+    Some([finite(a.first())?, finite(a.get(1))?, finite(a.get(2))?])
+}
+
+fn r6(x: f32) -> f64 {
+    (x as f64 * 1e6).round() / 1e6
+}
+
+pub fn meta_value(doc: &Document) -> Value {
+    let all = stored(doc);
+    let m = all.get("meta").cloned().unwrap_or(Value::Null);
+    let mut out = Map::new();
+    let fallback = if doc.name.trim().is_empty() { "Untitled".to_string() } else { doc.name.trim().to_string() };
+    out.insert("name".into(), json!(text(&m, "name").unwrap_or(fallback)));
+    let mut authors = strings(&m, "authors");
+    if authors.is_empty() {
+        authors.push("Unknown".into());
+    }
+    out.insert("authors".into(), json!(authors));
+    out.insert("licenseUrl".into(), json!(LICENSE_URL));
+    out.insert("avatarPermission".into(), json!(choice(&m, "avatarPermission", &["onlyAuthor", "onlySeparatelyLicensedPerson", "everyone"], "onlyAuthor")));
+    out.insert("commercialUsage".into(), json!(choice(&m, "commercialUsage", &["personalNonProfit", "personalProfit", "corporation"], "personalNonProfit")));
+    out.insert("creditNotation".into(), json!(choice(&m, "creditNotation", &["required", "unnecessary"], "required")));
+    out.insert("modification".into(), json!(choice(&m, "modification", &["prohibited", "allowModification", "allowModificationRedistribution"], "prohibited")));
+    for key in ["allowExcessivelyViolentUsage", "allowExcessivelySexualUsage", "allowPoliticalOrReligiousUsage", "allowAntisocialOrHateUsage", "allowRedistribution"] {
+        out.insert(key.into(), json!(flag(&m, key)));
+    }
+    for key in ["version", "copyrightInformation", "contactInformation", "thirdPartyLicenses", "otherLicenseUrl"] {
+        if let Some(t) = text(&m, key) {
+            out.insert(key.into(), json!(t));
+        }
+    }
+    let references = strings(&m, "references");
+    if !references.is_empty() {
+        out.insert("references".into(), json!(references));
+    }
+    Value::Object(out)
+}
+
+pub fn meta_set(doc: &mut Document, patch: &Value) -> Result<Value, String> {
+    let Some(patch) = patch.as_object() else { return Err("the meta fields must be an object".into()) };
+    let mut root = match doc.ext.get(KEY) {
+        Some(Value::Object(o)) => o.clone(),
+        _ => Map::new(),
+    };
+    let mut meta = match root.get("meta") {
+        Some(Value::Object(o)) => o.clone(),
+        _ => Map::new(),
+    };
+    let strs = ["name", "version", "copyrightInformation", "contactInformation", "thirdPartyLicenses", "otherLicenseUrl"];
+    let lists = ["authors", "references"];
+    let flags = ["allowExcessivelyViolentUsage", "allowExcessivelySexualUsage", "allowPoliticalOrReligiousUsage", "allowAntisocialOrHateUsage", "allowRedistribution"];
+    let enums: [(&str, &[&str]); 4] = [
+        ("avatarPermission", &["onlyAuthor", "onlySeparatelyLicensedPerson", "everyone"]),
+        ("commercialUsage", &["personalNonProfit", "personalProfit", "corporation"]),
+        ("creditNotation", &["required", "unnecessary"]),
+        ("modification", &["prohibited", "allowModification", "allowModificationRedistribution"]),
+    ];
+    for (key, value) in patch {
+        if value.is_null() {
+            meta.remove(key);
+            continue;
+        }
+        if key == "licenseUrl" {
+            if value.as_str() != Some(LICENSE_URL) {
+                return Err(format!("licenseUrl must be {LICENSE_URL}, the only URL VRM 1.0 accepts"));
+            }
+            meta.remove(key);
+        } else if strs.contains(&key.as_str()) {
+            let s = value.as_str().ok_or_else(|| format!("{key} must be a string"))?;
+            if s.trim().is_empty() {
+                meta.remove(key);
+            } else {
+                meta.insert(key.clone(), json!(s.trim()));
+            }
+        } else if lists.contains(&key.as_str()) {
+            let a = value.as_array().ok_or_else(|| format!("{key} must be a list of strings"))?;
+            let mut items = Vec::new();
+            for x in a {
+                let s = x.as_str().ok_or_else(|| format!("{key} must be a list of strings"))?.trim();
+                if !s.is_empty() {
+                    items.push(s.to_string());
+                }
+            }
+            if key == "authors" && items.is_empty() {
+                return Err("authors needs at least one non-empty name".into());
+            }
+            if items.is_empty() {
+                meta.remove(key);
+            } else {
+                meta.insert(key.clone(), json!(items));
+            }
+        } else if flags.contains(&key.as_str()) {
+            meta.insert(key.clone(), json!(value.as_bool().ok_or_else(|| format!("{key} must be true or false"))?));
+        } else if let Some((_, allowed)) = enums.iter().find(|(k, _)| k == key) {
+            let s = value.as_str().unwrap_or("");
+            if !allowed.contains(&s) {
+                return Err(format!("{key} must be one of {}", allowed.join(", ")));
+            }
+            meta.insert(key.clone(), json!(s));
+        } else {
+            return Err(format!("unknown meta field {key}"));
+        }
+    }
+    root.insert("meta".into(), Value::Object(meta));
+    doc.ext.insert(KEY.into(), Value::Object(root));
+    Ok(meta_value(doc))
+}
+
+fn range(l: &Value, key: &str, max: f64, scale: f64) -> Value {
+    let r = l.get(key);
+    let input = finite(r.and_then(|x| x.get("inputMaxValue"))).filter(|x| (0.0..=180.0).contains(x)).unwrap_or(max);
+    let output = finite(r.and_then(|x| x.get("outputScale"))).unwrap_or(scale);
+    json!({"inputMaxValue": input, "outputScale": output})
+}
+
+fn look_at(doc: &Document, bones: &BTreeMap<String, usize>, presets: &HashSet<String>, world: &[Mat4]) -> Value {
+    let all = stored(doc);
+    let l = all.get("lookAt").cloned().unwrap_or(Value::Null);
+    let eyes = bones.contains_key("leftEye") && bones.contains_key("rightEye");
+    let driven = ["lookUp", "lookDown", "lookLeft", "lookRight"].iter().all(|n| presets.contains(*n));
+    let kind = match text(&l, "type").as_deref() {
+        Some("bone") => "bone",
+        Some("expression") => "expression",
+        _ if eyes || !driven => "bone",
+        _ => "expression",
+    };
+    let scale = if kind == "bone" { 10.0 } else { 1.0 };
+    let head = bones.get("head").and_then(|j| joint_pos(doc, world, *j));
+    let eye_mid = if eyes {
+        match (bones.get("leftEye").and_then(|j| joint_pos(doc, world, *j)), bones.get("rightEye").and_then(|j| joint_pos(doc, world, *j))) {
+            (Some(a), Some(b)) => Some((a + b) * 0.5),
+            _ => None,
+        }
+    } else {
+        let landmark = |name: &str| -> Option<Vec3> {
+            let p = triple(doc.ext.get("face")?.get("landmarks")?.get(name)?.get("p"))?;
+            Some(Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32))
+        };
+        landmark("eye_l_center").zip(landmark("eye_r_center")).map(|(a, b)| (a + b) * 0.5)
+    };
+    let offset = triple(l.get("offsetFromHeadBone")).map(|t| [t[0], t[1], t[2]]).unwrap_or_else(|| match (head, eye_mid) {
+        (Some(h), Some(e)) => {
+            let d = e - h;
+            [r6(d.x), r6(d.y), r6(d.z)]
+        }
+        _ => {
+            let height = doc.bounds().map_or(1.6, |b| (b.max[1] - b.min[1]).max(0.1));
+            [0.0, r6(height * 0.038), 0.0]
+        }
+    });
+    json!({
+        "type": kind,
+        "offsetFromHeadBone": offset,
+        "rangeMapHorizontalInner": range(&l, "rangeMapHorizontalInner", 90.0, scale),
+        "rangeMapHorizontalOuter": range(&l, "rangeMapHorizontalOuter", 90.0, scale),
+        "rangeMapVerticalDown": range(&l, "rangeMapVerticalDown", 90.0, scale),
+        "rangeMapVerticalUp": range(&l, "rangeMapVerticalUp", 90.0, scale),
+    })
+}
+
+fn first_person(doc: &Document, mesh_node: &[Option<usize>], notes: &mut Vec<String>) -> Option<Value> {
+    let all = stored(doc);
+    let list = all.get("firstPerson")?.get("annotations")?.as_array()?;
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for a in list {
+        let mesh = a.get("mesh").and_then(Value::as_u64).map(|m| m as usize);
+        let kind = choice(a, "type", &ANNOTATIONS, "auto");
+        match mesh.and_then(|m| mesh_node.get(m).copied().flatten()) {
+            Some(node) if seen.insert(node) => out.push(json!({"node": node, "type": kind})),
+            Some(_) => {}
+            None => notes.push("a first person annotation names a mesh the document does not have".into()),
+        }
+    }
+    (!out.is_empty()).then(|| json!({"meshAnnotations": out}))
+}
+
+fn mode(e: &Value, key: &str) -> String {
+    choice(e, key, &MODES, "none")
+}
+
+struct Expressions {
+    value: Option<Value>,
+    presets: HashSet<String>,
+    report: Value,
+}
+
+fn expressions(doc: &Document, mesh_node: &[Option<usize>], notes: &mut Vec<String>) -> Expressions {
+    let empty = Vec::new();
+    let list = doc.ext.get("expressions").and_then(Value::as_array).unwrap_or(&empty);
+    let mut preset = Map::new();
+    let mut custom = Map::new();
+    let mut binds_total = 0usize;
+    let mut dropped: Vec<String> = Vec::new();
+    let mut joints_ignored = 0usize;
+    for e in list {
+        let Some(name) = text(e, "name") else {
+            dropped.push("an expression has no name".into());
+            continue;
+        };
+        let kind = text(e, "kind").unwrap_or_else(|| "custom".into());
+        let wanted = text(e, "preset").or_else(|| (kind == "preset").then(|| name.clone()));
+        let key = wanted.filter(|w| PRESETS.contains(&w.as_str()));
+        if kind == "preset" && key.is_none() {
+            dropped.push(format!("{name} is marked preset but is not a VRM 1.0 preset name, written as a custom expression"));
+        }
+        let mut binds: Vec<Value> = Vec::new();
+        let mut seen: HashSet<(usize, usize)> = HashSet::new();
+        for m in e.get("morphs").and_then(Value::as_array).unwrap_or(&empty) {
+            let mesh = m.get("mesh").and_then(Value::as_u64).map(|x| x as usize);
+            let morph = m.get("name").and_then(Value::as_str);
+            let weight = finite(m.get("weight")).unwrap_or(0.0).clamp(0.0, 1.0);
+            let node = mesh.and_then(|i| mesh_node.get(i).copied().flatten());
+            let index = mesh.zip(morph).and_then(|(i, n)| doc.meshes.get(i)?.morphs.iter().position(|x| x.name == n));
+            match (node, index) {
+                (Some(node), Some(index)) => {
+                    if weight > 0.0 && seen.insert((node, index)) {
+                        binds.push(json!({"node": node, "index": index, "weight": weight}));
+                    }
+                }
+                _ => dropped.push(format!("{name}: morph {} on mesh {} does not exist", morph.unwrap_or("?"), mesh.map_or("?".to_string(), |m| m.to_string()))),
+            }
+        }
+        if e.get("joints").and_then(Value::as_array).is_some_and(|j| !j.is_empty()) {
+            joints_ignored += 1;
+        }
+        binds_total += binds.len();
+        let mut obj = Map::new();
+        obj.insert("isBinary".into(), json!(flag(e, "binary")));
+        if !binds.is_empty() {
+            obj.insert("morphTargetBinds".into(), Value::Array(binds));
+        }
+        for k in ["overrideBlink", "overrideLookAt", "overrideMouth"] {
+            obj.insert(k.into(), json!(mode(e, k)));
+        }
+        if let Some(k) = key {
+            if preset.contains_key(&k) {
+                dropped.push(format!("{name}: preset {k} is already defined"));
+            } else {
+                preset.insert(k, Value::Object(obj));
+            }
+            continue;
+        }
+        let mut label = if kind == "viseme" && !name.starts_with("viseme_") { format!("viseme_{name}") } else { name.clone() };
+        if PRESETS.contains(&label.as_str()) {
+            label = format!("custom_{label}");
+        }
+        if custom.contains_key(&label) {
+            dropped.push(format!("{name}: custom expression {label} is already defined"));
+        } else {
+            custom.insert(label, Value::Object(obj));
+        }
+    }
+    if joints_ignored > 0 {
+        notes.push(format!("{joints_ignored} expression(s) carry joint poses, which VRM expressions cannot hold; only their morphs were written"));
+    }
+    let report = json!({"preset": preset.len(), "custom": custom.len(), "binds": binds_total, "dropped": dropped.len(), "notes": dropped.iter().take(MAX_NOTES).collect::<Vec<_>>()});
+    notes.extend(dropped.iter().take(MAX_NOTES).cloned());
+    let presets: HashSet<String> = preset.keys().cloned().collect();
+    let mut out = Map::new();
+    if !preset.is_empty() {
+        out.insert("preset".into(), Value::Object(preset));
+    }
+    if !custom.is_empty() {
+        out.insert("custom".into(), Value::Object(custom));
+    }
+    Expressions { value: (!out.is_empty()).then_some(Value::Object(out)), presets, report }
+}
+
+fn is_ancestor(doc: &Document, anc: usize, node: usize) -> bool {
+    let mut at = node;
+    for _ in 0..=doc.nodes.len() {
+        match doc.nodes.get(at).and_then(|n| n.parent) {
+            Some(p) if p == anc => return true,
+            Some(p) => at = p,
+            None => return false,
+        }
+    }
+    false
+}
+
+fn path_up(doc: &Document, from: usize, to: usize) -> Vec<usize> {
+    let mut out = vec![from];
+    let mut at = from;
+    for _ in 0..=doc.nodes.len() {
+        if at == to {
+            break;
+        }
+        match doc.nodes.get(at).and_then(|n| n.parent) {
+            Some(p) => {
+                out.push(p);
+                at = p;
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+fn spring_joint(node: usize, p: &Value) -> Value {
+    let non_negative = |key: &str, default: f64| finite(p.get(key)).map_or(default, |x| x.max(0.0));
+    let dir = triple(p.get("gravityDir")).filter(|d| d.iter().any(|x| *x != 0.0)).unwrap_or([0.0, -1.0, 0.0]);
+    json!({
+        "node": node,
+        "hitRadius": non_negative("hitRadius", 0.0),
+        "stiffness": non_negative("stiffness", 1.0),
+        "gravityPower": non_negative("gravityPower", 0.0),
+        "gravityDir": dir,
+        "dragForce": non_negative("dragForce", 0.5),
+    })
+}
+
+fn springs(doc: &Document, notes: &mut Vec<String>) -> (Option<Value>, Value) {
+    let none = json!({"colliders": 0, "colliderGroups": 0, "springs": 0, "joints": 0, "dropped": 0});
+    let (Some(s), Some(sk)) = (doc.ext.get("spring"), doc.skeleton.as_ref()) else { return (None, none) };
+    let mut node_of: HashMap<&str, usize> = HashMap::new();
+    for j in &sk.joints {
+        node_of.entry(j.name.as_str()).or_insert(j.node);
+    }
+    let empty = Vec::new();
+    let list = |key: &str| s.get(key).and_then(Value::as_array).unwrap_or(&empty);
+    let mut dropped: Vec<String> = Vec::new();
+
+    let mut colliders: Vec<Value> = Vec::new();
+    let mut collider_at: HashMap<String, usize> = HashMap::new();
+    for (i, c) in list("colliders").iter().enumerate() {
+        let name = text(c, "name").unwrap_or_else(|| format!("collider_{i}"));
+        let Some(node) = text(c, "joint").and_then(|j| node_of.get(j.as_str()).copied()) else {
+            dropped.push(format!("collider {name} sits on a joint the skeleton does not have"));
+            continue;
+        };
+        let shape = c.get("shape");
+        let offset_of = |v: &Value| triple(v.get("offset")).unwrap_or([0.0; 3]);
+        let radius_of = |v: &Value| finite(v.get("radius")).map_or(0.0, |x| x.max(0.0));
+        let out = if let Some(cap) = shape.and_then(|s| s.get("capsule")) {
+            json!({"capsule": {"offset": offset_of(cap), "radius": radius_of(cap), "tail": triple(cap.get("tail")).unwrap_or([0.0; 3])}})
+        } else if let Some(sph) = shape.and_then(|s| s.get("sphere")) {
+            json!({"sphere": {"offset": offset_of(sph), "radius": radius_of(sph)}})
+        } else {
+            dropped.push(format!("collider {name} has no sphere or capsule shape"));
+            continue;
+        };
+        if collider_at.contains_key(&name) {
+            dropped.push(format!("collider {name} is defined twice"));
+            continue;
+        }
+        collider_at.insert(name, colliders.len());
+        colliders.push(json!({"node": node, "shape": out}));
+    }
+
+    let mut groups: Vec<Value> = Vec::new();
+    let mut group_at: HashMap<String, usize> = HashMap::new();
+    for (i, g) in list("colliderGroups").iter().enumerate() {
+        let name = text(g, "name").unwrap_or_else(|| format!("group_{i}"));
+        let mut members: Vec<usize> = Vec::new();
+        for n in g.get("colliders").and_then(Value::as_array).unwrap_or(&empty).iter().filter_map(Value::as_str) {
+            match collider_at.get(n) {
+                Some(k) if !members.contains(k) => members.push(*k),
+                Some(_) => {}
+                None => dropped.push(format!("collider group {name} names {n}, which was not written")),
+            }
+        }
+        if members.is_empty() || group_at.contains_key(&name) {
+            dropped.push(format!("collider group {name} was left out (empty or repeated)"));
+            continue;
+        }
+        group_at.insert(name.clone(), groups.len());
+        groups.push(json!({"name": name, "colliders": members}));
+    }
+
+    let mut springs: Vec<Value> = Vec::new();
+    let mut centers: Vec<Option<usize>> = Vec::new();
+    let mut chain_nodes: Vec<Vec<usize>> = Vec::new();
+    let mut used: HashSet<usize> = HashSet::new();
+    let mut joint_total = 0usize;
+    for (i, sp) in list("springs").iter().enumerate() {
+        let name = text(sp, "name").unwrap_or_else(|| format!("spring_{i}"));
+        let mut kept: Vec<(usize, &Value)> = Vec::new();
+        for j in sp.get("joints").and_then(Value::as_array).unwrap_or(&empty) {
+            let Some(node) = text(j, "joint").and_then(|n| node_of.get(n.as_str()).copied()) else {
+                dropped.push(format!("spring {name} names a joint the skeleton does not have"));
+                continue;
+            };
+            if let Some((prev, _)) = kept.last() {
+                if !is_ancestor(doc, *prev, node) {
+                    dropped.push(format!("spring {name} was cut where a joint is not below the one before it"));
+                    break;
+                }
+            }
+            kept.push((node, j));
+        }
+        if kept.len() < 2 {
+            dropped.push(format!("spring {name} was left out: a chain needs at least two joints"));
+            continue;
+        }
+        let covered = path_up(doc, kept[kept.len() - 1].0, kept[0].0);
+        if covered.iter().any(|n| used.contains(n)) {
+            dropped.push(format!("spring {name} was left out: it shares a node with an earlier spring"));
+            continue;
+        }
+        used.extend(covered.iter().copied());
+        joint_total += kept.len();
+        let mut obj = Map::new();
+        obj.insert("name".into(), json!(name));
+        obj.insert("joints".into(), Value::Array(kept.iter().map(|(n, p)| spring_joint(*n, p)).collect()));
+        let hit: Vec<usize> = sp.get("colliderGroups").and_then(Value::as_array).unwrap_or(&empty).iter().filter_map(Value::as_str).filter_map(|g| group_at.get(g).copied()).collect();
+        if !hit.is_empty() {
+            obj.insert("colliderGroups".into(), json!(hit));
+        }
+        centers.push(text(sp, "center").and_then(|c| node_of.get(c.as_str()).copied()));
+        chain_nodes.push(kept.iter().map(|(n, _)| *n).collect());
+        springs.push(Value::Object(obj));
+    }
+    for (k, center) in centers.iter().enumerate() {
+        let Some(c) = *center else { continue };
+        let first = chain_nodes[k][0];
+        let above = c == first || is_ancestor(doc, c, first);
+        let inside_other = chain_nodes.iter().enumerate().any(|(o, nodes)| o != k && nodes.iter().any(|n| *n == c || is_ancestor(doc, *n, c)));
+        if above && !inside_other {
+            springs[k]["center"] = json!(c);
+        } else {
+            dropped.push(format!("spring {} lost its center: it must be the first joint or above it, and outside other springs", springs[k]["name"].as_str().unwrap_or("?")));
+        }
+    }
+    let report = json!({"colliders": colliders.len(), "colliderGroups": groups.len(), "springs": springs.len(), "joints": joint_total, "dropped": dropped.len(), "notes": dropped.iter().take(MAX_NOTES).collect::<Vec<_>>()});
+    notes.extend(dropped.iter().take(MAX_NOTES).cloned());
+    if springs.is_empty() {
+        return (None, report);
+    }
+    let mut out = Map::new();
+    out.insert("specVersion".into(), json!("1.0"));
+    if !colliders.is_empty() {
+        out.insert("colliders".into(), Value::Array(colliders));
+    }
+    if !groups.is_empty() {
+        out.insert("colliderGroups".into(), Value::Array(groups));
+    }
+    out.insert("springs".into(), Value::Array(springs));
+    (Some(Value::Object(out)), report)
+}
+
+struct Compiled {
+    vrm: Value,
+    spring: Option<Value>,
+    analysis: Analysis,
+    expressions: Value,
+    springs: Value,
+}
+
+fn compile(doc: &Document) -> Compiled {
+    let mut analysis = analyze(doc);
+    let mesh_node = mesh_nodes(doc);
+    let mut notes: Vec<String> = Vec::new();
+    let ex = expressions(doc, &mesh_node, &mut notes);
+    let (spring, springs_report) = springs(doc, &mut notes);
+    let fp = first_person(doc, &mesh_node, &mut notes);
+    if strings(&stored(doc).get("meta").cloned().unwrap_or(Value::Null), "authors").is_empty() {
+        notes.push("meta.authors is empty, so \"Unknown\" was written; set it with vrm.meta.set".into());
+    }
+    analysis.warnings.extend(notes);
+    let world = doc.world_matrices();
+    let mut humanoid = Map::new();
+    if let Some(sk) = doc.skeleton.as_ref() {
+        for (slot, j) in &analysis.bones {
+            if let Some(joint) = sk.joints.get(*j) {
+                humanoid.insert(slot.clone(), json!({"node": joint.node}));
+            }
+        }
+    }
+    let mut vrm = Map::new();
+    vrm.insert("specVersion".into(), json!("1.0"));
+    vrm.insert("meta".into(), meta_value(doc));
+    vrm.insert("humanoid".into(), json!({"humanBones": humanoid}));
+    vrm.insert("lookAt".into(), look_at(doc, &analysis.bones, &ex.presets, &world));
+    if let Some(e) = ex.value {
+        vrm.insert("expressions".into(), e);
+    }
+    if let Some(f) = fp {
+        vrm.insert("firstPerson".into(), f);
+    }
+    Compiled { vrm: Value::Object(vrm), spring, analysis, expressions: ex.report, springs: springs_report }
+}
+
+pub fn state(doc: &Document) -> Value {
+    let c = compile(doc);
+    let mut bones = Map::new();
+    if let Some(sk) = doc.skeleton.as_ref() {
+        for (slot, j) in &c.analysis.bones {
+            if let Some(joint) = sk.joints.get(*j) {
+                bones.insert(slot.clone(), json!(joint.name));
+            }
+        }
+    }
+    let missing: Vec<String> = required().into_iter().filter(|s| !c.analysis.bones.contains_key(s)).collect();
+    json!({
+        "ready": c.analysis.errors.is_empty(),
+        "errors": c.analysis.errors,
+        "warnings": c.analysis.warnings,
+        "humanoid": {"count": c.analysis.bones.len(), "bones": bones, "missing": missing},
+        "meta": c.vrm["meta"],
+        "lookAt": c.vrm["lookAt"],
+        "expressions": c.expressions,
+        "spring": c.springs,
+    })
+}
+
+pub fn to_vrm(doc: &mut Document) -> Result<(Vec<u8>, Value), String> {
+    let c = compile(doc);
+    if !c.analysis.errors.is_empty() {
+        return Err(c.analysis.errors.join("; "));
+    }
+    let clips = std::mem::take(&mut doc.clips);
+    let built = gltf_out::build(doc, None);
+    doc.clips = clips;
+    let (mut root, bin) = built?;
+    let mut used = vec!["VRMC_vrm"];
+    let mut extensions = Map::new();
+    extensions.insert("VRMC_vrm".into(), c.vrm);
+    if let Some(spring) = c.spring {
+        used.push("VRMC_springBone");
+        extensions.insert("VRMC_springBone".into(), spring);
+    }
+    let Some(obj) = root.as_object_mut() else { return Err("the glTF root is not an object".into()) };
+    obj.insert("extensionsUsed".into(), json!(used));
+    obj.insert("extensions".into(), Value::Object(extensions));
+    let mut carried = Map::new();
+    for k in CARRIED {
+        if let Some(v) = doc.ext.get(k) {
+            carried.insert(k.into(), v.clone());
+        }
+    }
+    if carried.is_empty() {
+        obj.remove("extras");
+    } else {
+        obj.insert("extras".into(), json!({"formrig": carried}));
+    }
+    let glb = gltf_out::pack(&root, bin)?;
+    let report = json!({
+        "humanoid": c.analysis.bones.len(),
+        "expressions": c.expressions,
+        "spring": c.springs,
+        "warnings": c.analysis.warnings,
+    });
+    Ok((glb, report))
+}

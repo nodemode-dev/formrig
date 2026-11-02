@@ -26,7 +26,7 @@ fn export_schema() -> Value {
         "type": "object",
         "properties": {
             "path": {"type": "string", "description": "Absolute path to write."},
-            "format": {"type": "string", "enum": ["glb", "gltf"], "description": "glb is one file; gltf writes the .gltf and a .bin beside it."}
+            "format": {"type": "string", "enum": ["glb", "gltf", "vrm"], "description": "glb is one file; gltf writes the .gltf and a .bin beside it; vrm writes VRM 1.0 as one GLB (humanoid, expressions, look-at, spring bones; clips are left out)."}
         },
         "required": ["path", "format"],
         "additionalProperties": false
@@ -83,6 +83,11 @@ fn export(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         return Err(CommandError::new("empty", "there is nothing to export"));
     }
     let fail = |e: String| CommandError::new("export_failed", e);
+    if format == "vrm" {
+        let (vrm, report) = frg_io::to_vrm(&mut s.doc).map_err(fail)?;
+        args::write_atomic(&path, &vrm)?;
+        return Ok(json!({"path": path, "bytes": vrm.len(), "vrm": report}));
+    }
     let bytes = if format == "glb" {
         let glb = frg_io::to_glb(&s.doc).map_err(fail)?;
         args::write_atomic(&path, &glb)?;
@@ -151,7 +156,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "file_export",
             group: Group::File,
             label: "Export Model",
-            description: "Write the document as GLB 2.0 or glTF with a .bin, keeping the skeleton, skin weights, hierarchy and morph targets.",
+            description: "Write the document as GLB 2.0, glTF with a .bin, or VRM 1.0, keeping the skeleton, skin weights, hierarchy and morph targets. VRM needs the required humanoid bones (see vrm.state) and writes VRMC_vrm with meta, humanoid, expressions and look-at, plus VRMC_springBone when springs exist.",
             keys: &["Mod+Shift+E"],
             hints: WRITE,
             schema: export_schema,

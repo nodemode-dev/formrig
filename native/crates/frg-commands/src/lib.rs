@@ -19,6 +19,7 @@ mod rig_cmds;
 mod skin_cmds;
 mod spring_cmds;
 mod system_cmds;
+mod vrm_cmds;
 mod weights_cmds;
 
 use std::sync::LazyLock;
@@ -77,6 +78,7 @@ pub struct Session {
     pub doc: Document,
     pub history: History,
     pub epoch: u64,
+    pub spring: frg_spring::Sim,
 }
 
 impl Session {
@@ -140,6 +142,7 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(morph_cmds::commands());
     all.extend(spring_cmds::commands());
     all.extend(lipsync_cmds::commands());
+    all.extend(vrm_cmds::commands());
     all
 });
 
