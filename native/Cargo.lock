@@ -171,6 +171,7 @@ name = "frg-face"
 version = "0.4.0"
 dependencies = [
  "frg-core",
+ "frg-drive",
  "glam",
  "serde",
  "serde_json",
@@ -203,6 +204,7 @@ version = "0.4.0"
 dependencies = [
  "frg-anim",
  "frg-core",
+ "frg-rig",
  "glam",
  "gltf",
  "serde_json",
@@ -215,6 +217,7 @@ name = "frg-lipsync"
 version = "0.4.0"
 dependencies = [
  "frg-core",
+ "frg-facefit",
  "serde",
  "serde_json",
 ]
@@ -285,6 +288,8 @@ version = "0.4.0"
 dependencies = [
  "frg-core",
  "frg-drive",
+ "frg-rig",
+ "frg-skin",
  "glam",
  "serde",
  "serde_json",
