@@ -2,6 +2,15 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.7.0 · 2026-11-02
+
+- AI rigging: a new AI rigging section in the Skeleton tab lists rigging models with their status. Local models (UniRig, SkinTokens, MagicArticulate, Puppeteer, Make-It-Animatable, or your own) download only when you accept their licence, into their own folder and environment; FormRig never ships their code or weights. Models built on the Michelangelo shape encoder carry a licence conflict (GPL-3.0 code, LGPL-3.0 weights) that you must acknowledge separately, and the full review is in backend/adapters/LICENCES.md. A model that cannot run on this computer says why (for example no NVIDIA GPU) and offers a cloud model or FormRig's own bind instead. Runs show progress and can be cancelled.
+- Cloud rigging with Tripo, Meshy and Anything World uses your own keys, kept on this computer and never in a project. Local only, on by default, stops every network call FormRig could make: cloud rigging, model downloads and add-on installs.
+- Results land as candidates you can compare with the live rig (per-limb differences, agreeing joints, quality scores), blend into chosen limbs with a soft border, or apply as an editable skeleton and skin. Keep the current weights as a candidate before a rebind to blend them back later.
+- GoF: send a rig to formcraft, formfabric, formsurface, Blender, Unity, Unreal or any app (FormRig shows which Form apps are running), and receive models from formsculpt in a new Received section on Home. Other apps can push a file into an open FormRig when Agent link is on. Unity and Unreal receiver scripts are in integrations/.
+- FBX export can number blend shapes instead of naming them, for tools that need it.
+- Every new interface string is translated in all 29 languages.
+
 ## 0.6.0 · 2026-11-02
 
 - Existing rigs: FormRig recognises a skeleton made elsewhere (Mixamo, Unreal Engine 5, Unity, VRM and VRoid, HumanIK, Character Creator and AccuRIG, Rigify, Auto-Rig Pro, CMU, MPFB2) and shows a Rig found card in the Check tab. Keep names stores a map so controls, retargeting and the face rig work on it as is; Rename to switches the joints to another convention. Skin weights stay byte for byte the same either way. A joint map in the Skeleton tab lets you fix any joint.
