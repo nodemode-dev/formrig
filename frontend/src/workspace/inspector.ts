@@ -69,7 +69,7 @@ export class Inspector {
       '</div></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Skin" hidden></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Controls" hidden></section>' +
-      '<section class="frg-ws-pane frg-ws-skin" data-pane="Face" hidden></section>' +
+      '<section class="frg-ws-pane frg-ws-skin" data-pane="Face" hidden><div data-host="face-setup"></div><div data-host="face-shapes"></div><div data-host="face-lipsync"></div></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Export" hidden></section>' +
       '</div>');
     this.subMarkers = q(root, '.frg-ws-sub-markers');
