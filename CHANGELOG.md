@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.3.0 · 2026-11-02
+
+- Bind: the Skin tab lists every separate part of the model with a suggested treatment (body, rigid for eyes, teeth and props, cloth, hair) you can change, then Bind computes the skin weights part by part. The default method follows the shape through the body's volume, so arms do not grab the torso and fingers do not grab each other; closest, hierarchy and heat methods are there too. A typical character binds in about a second.
+- Quality report: after a bind, a score out of 100 and six checks (binding, bleed between unrelated parts, range of motion, symmetry, influence caps for Unity and Unreal, parts) with the worst places listed. On the owner's Mixamo characters FormRig's own binds score close to the artist weights they ship with.
+- Paint weights: a heat map of any joint's weights, every influence at once, the value under the cursor, a brush with replace, add, subtract, scale, smooth and sharpen, mirror painting, locks, and flood, smooth, mirror, prune, limit, normalise and reset tools. Every stroke is one undo step.
+- Clips: import FBX or BVH animation and it is fitted to your skeleton (Mixamo names map to FormRig's), generate a Range of motion clip, or pick from six bundled 100STYLE clips (CC BY 4.0, Ian Mason). Play, pause, scrub, loop and change speed in the new strip under the viewport, and watch the skin and joints move. Clips are saved in projects and exported in GLB and glTF.
+- Every new interface string is translated in all 29 languages.
+
 ## 0.2.0 · 2026-11-02
 
 - Check: a new first tab lists what is wrong with a mesh (scale and units, facing, up axis, off-centre origin, unwelded seams, open or non-manifold edges, zero-area triangles), how it is posed (T, A or other) and its separate parts (body, eyes, teeth, hair, props), each problem with a one-click fix that keeps any existing skin valid.
