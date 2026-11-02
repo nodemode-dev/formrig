@@ -9,6 +9,11 @@
 .frg-ws-mot-chains .frg-ws-rng { min-height: var(--ctl-sm); }
 .frg-ws-mot-chains .frg-ws-k { flex: none; width: calc(var(--space-8) * 2.25); }
 .frg-ws-mot-chains .frg-ws-out { width: calc(var(--space-8) * 1.5); }
+.frg-ws-mot-fixed { height: calc(var(--ctl-md) * 3); min-height: 0; }
+.frg-ws-mot-fixed .frg-ws-dlist { height: 100%; max-height: none; }
+.frg-ws-mot-hint { flex: none; min-height: calc(var(--fs-11) * 1.4 * 2); color: var(--text-muted); font-size: var(--fs-11); line-height: 1.4; }
+.frg-ws-mot-hint.is-warn { color: var(--warn); }
+.frg-ws-mot .frg-ws-item.is-warn { color: var(--warn); }
 .frg-ws-mot-status { flex: none; min-height: calc(var(--ctl-sm) * 1); color: var(--text-secondary); font-size: var(--fs-11); }
 .frg-ws-mot[data-off="1"] .frg-ws-block,
 .frg-ws-mot[data-off="1"] .frg-ws-dwrap { opacity: 0.45; }
@@ -31,4 +36,4 @@
 .frg-ws-exp-issuelist .is-error { color: var(--danger-text); }
 .frg-ws-exp-issuelist .is-error .icon { color: var(--danger-soft); }
 .frg-ws-exp-run { flex: none; display: flex; flex-direction: column; gap: var(--space-1); }
-.frg-ws-exp-status { flex: none; min-height: calc(var(--ctl-sm) * 2); color: var(--text-secondary); font-size: var(--fs-11); overflow-wrap: anywhere; }
+.frg-ws-exp-status { flex: none; height: calc(var(--ctl-sm) * 5); overflow-y: auto; color: var(--text-secondary); font-size: var(--fs-11); overflow-wrap: anywhere; }

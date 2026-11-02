@@ -6,6 +6,7 @@ export interface Caps { profiles: boolean; check: boolean; run: boolean; vrm: bo
 export class ExportData {
   caps: Caps = { profiles: false, check: false, run: false, vrm: false };
   profiles: Profile[] = [];
+  optionKeys = new Set<string>();
 
   constructor(private readonly deps: ShellDeps) {}
 
@@ -13,6 +14,8 @@ export class ExportData {
     const c = await this.deps.engine.catalogue();
     const has = (id: string): boolean => c.commands.some((x) => x.id === id);
     this.caps = { profiles: has('export.profiles'), check: has('export.check'), run: has('export.run'), vrm: has('vrm.meta.set') };
+    const opts = c.commands.find((x) => x.id === 'export.run')?.inputSchema.properties?.options?.properties;
+    this.optionKeys = new Set(Object.keys(opts ?? {}));
     if (!this.caps.profiles) { this.profiles = []; return; }
     try { this.profiles = readProfiles(await this.deps.engine.call('export.profiles')); } catch { this.profiles = []; }
   }

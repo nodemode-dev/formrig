@@ -727,3 +727,9 @@
 .frg-ws-wt-card .frg-ws-v { font-variant-numeric: tabular-nums; }
 .frg-ws-wt-map { flex: none; height: calc(var(--ctl-sm) * 0.8 * 6); overflow: hidden; }
 .frg-ws-wt-line { height: calc(var(--ctl-sm) * 0.8); line-height: calc(var(--ctl-sm) * 0.8); color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--fs-11); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frg-face-sty { flex: 0 1 calc(var(--space-8) * 6); min-width: 0; }
+.frg-face-sty .frg-ws-segbtn, .frg-face-looks .frg-ws-segbtn { padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frg-face-looks { width: 100%; }
+.frg-face-sty .frg-ws-segbtn:disabled, .frg-face-looks .frg-ws-segbtn:disabled { opacity: 0.45; cursor: default; }
+.frg-face-manual { flex: none; min-height: calc(var(--fs-11) * 1.4 * 3); padding: 0 var(--space-2); text-align: left; font-size: var(--fs-11); line-height: 1.4; }
+.frg-face-manual.is-warn { color: var(--warn); }

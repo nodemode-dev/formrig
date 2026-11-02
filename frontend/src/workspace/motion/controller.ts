@@ -1,8 +1,8 @@
 import type { ShellDeps } from '../../shell/deps';
-import { t } from '../../ui/i18n';
+import { t, tn } from '../../ui/i18n';
 import type { RigController } from '../rig';
 import type { DocSummary, JointInfo } from '../types';
-import { readParts, readState, type ParamId, type PartInfo, type SpringState } from './types';
+import { EMPTY_STATE, readBudget, readFit, readParts, readState, type Budget, type GridFit, type ParamId, type PartInfo, type SpringState } from './types';
 
 const PREVIEW_KEY = 'formrig.motion.preview';
 const SHOW_KEY = 'formrig.motion.colliders';
@@ -22,7 +22,10 @@ function keep(key: string, on: boolean): void {
 
 export class MotionController {
   summary: DocSummary | null = null;
-  state: SpringState = { colliders: [], groups: [], springs: [] };
+  state: SpringState = EMPTY_STATE;
+  commands = new Set<string>();
+  fit: GridFit | null = null;
+  budget: Budget | null = null;
   parts: PartInfo[] = [];
   available = false;
   preview = flag(PREVIEW_KEY, true);
@@ -53,6 +56,7 @@ export class MotionController {
   private probe(): Promise<void> {
     this.catalogue ??= this.deps.engine.catalogue().then((c) => {
       this.available = c.commands.some((x) => x.id === 'spring.state');
+      this.commands = new Set(c.commands.map((x) => x.id));
     }).catch(() => { this.available = false; });
     return this.catalogue;
   }
@@ -69,7 +73,7 @@ export class MotionController {
     await this.probe();
     if (mine !== this.ticket) return;
     if (!this.summary || !this.hasSkeleton || !this.available) {
-      this.state = { colliders: [], groups: [], springs: [] };
+      this.state = EMPTY_STATE;
       this.parts = [];
       this.stateRev++;
       this.emit();
@@ -85,7 +89,7 @@ export class MotionController {
       this.parts = readParts(parts);
     } catch {
       if (mine !== this.ticket) return;
-      this.state = { colliders: [], groups: [], springs: [] };
+      this.state = EMPTY_STATE;
     }
     this.stateRev++;
     this.emit();
@@ -162,6 +166,49 @@ export class MotionController {
 
   async removeChain(name: string): Promise<void> {
     await this.run('Remove chain', async () => { await this.deps.engine.call('spring.chain.remove', { name }); });
+  }
+
+  has(id: string): boolean { return this.commands.has(id); }
+
+  async addGridFromPart(mesh: number, component: number, columns: number, rows: number, loop: boolean): Promise<boolean> {
+    return this.run('Cloth grid', async () => {
+      await this.deps.engine.call('spring.grid.from_part', { mesh, component, columns, rows, loop });
+      this.fit = null;
+      return t('Grid added');
+    });
+  }
+
+  async removeGrid(name: string): Promise<void> {
+    await this.run('Remove grid', async () => {
+      await this.deps.engine.call('spring.grid.remove', { name });
+      if (this.fit?.grid === name) this.fit = null;
+    });
+  }
+
+  async fitGrid(name: string, apply: boolean): Promise<void> {
+    await this.run('Fit grid', async () => {
+      this.fit = readFit(await this.deps.engine.call<unknown>('spring.grid.fit', { name, apply }), name);
+      const bad = this.fit.columns.filter((c) => c.flagged).length;
+      return bad > 0 ? tn(bad, '{n} chain differs from the grid', '{n} chains differ from the grid') : t('The chains follow the grid');
+    });
+  }
+
+  async addJiggle(joint: string, preset: string): Promise<boolean> {
+    return this.run('Jiggle bone', async () => {
+      await this.deps.engine.call('spring.jiggle.add', { joint, preset });
+      return t('Jiggle bone added');
+    });
+  }
+
+  async removeJiggle(name: string): Promise<void> {
+    await this.run('Remove jiggle bone', async () => { await this.deps.engine.call('spring.jiggle.remove', { name }); });
+  }
+
+  async checkBudget(): Promise<void> {
+    await this.run('Check limits', async () => {
+      this.budget = readBudget(await this.deps.engine.call<unknown>('spring.physbones'));
+      return this.budget ? (this.budget.ok ? t('Within the limits') : t('Over the limits')) : t('No limits reported');
+    });
   }
 
   async reset(): Promise<void> {

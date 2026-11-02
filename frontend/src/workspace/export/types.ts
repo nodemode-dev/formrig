@@ -19,17 +19,35 @@ export interface Profile {
   free: string[];
   available: boolean;
   reason: string;
+  aPose: boolean;
+}
+
+export interface PoseBake {
+  mode: string;
+  before: number | null;
+  after: number | null;
+  skin: string;
+  moved: number;
+  armpit: number | null;
+  pinch: boolean;
 }
 
 export interface Finding { severity: Severity; text: string; fix: string; auto: boolean }
 
-export interface RunReply { path: string; route: string; findings: Finding[]; written: boolean; message: string; fixed: string[] }
+export interface TextureReport { mode: string; attached: number; folder: string; dropped: string[] }
+
+export interface RunReply { path: string; route: string; findings: Finding[]; written: boolean; message: string; fixed: string[]; bake: PoseBake | null; textures: TextureReport | null }
+
+export const TEXTURE_MODES: Array<[string, string]> = [['copy', 'Beside the file'], ['embed', 'In the file'], ['none', 'Leave out']];
+
+export const POSE_MODES: Array<[string, string]> = [['auto', 'Automatic'], ['t', 'T pose'], ['a', 'A pose'], ['keep', 'As it is']];
+export const SKIN_BAKES: Array<[string, string]> = [['dqs', 'Volume keeping'], ['linear', 'Linear']];
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const nums = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number' && Number.isFinite(n)) : []);
 
-const plain = (id: string, label: Fmt, note: string): Profile => ({ id: `plain:${id}`, label: FMT_LABEL[label], formats: [label], note, axis: 'y_up', unit: 'm', fbx: null, influences: null, allowed: [], free: [], available: true, reason: '' });
+const plain = (id: string, label: Fmt, note: string): Profile => ({ id: `plain:${id}`, label: FMT_LABEL[label], formats: [label], note, axis: 'y_up', unit: 'm', fbx: null, influences: null, allowed: [], free: [], available: true, reason: '', aPose: false });
 
 export const PLAIN: Profile[] = [
   plain('glb', 'glb', 'One binary file with the mesh, skeleton, skin, morphs and clips. Best for games and viewers.'),
@@ -67,6 +85,7 @@ export function readProfiles(raw: unknown): Profile[] {
       free: Array.isArray(r.free) ? r.free.filter((x): x is string => typeof x === 'string') : [],
       available: r.available !== false,
       reason: str(r.not_available ?? r.reason ?? r.message),
+      aPose: r.a_pose === true,
     });
   }
   return out;
@@ -88,9 +107,37 @@ export function readFindings(raw: unknown): Finding[] {
   return out;
 }
 
+function readBake(raw: unknown): PoseBake | null {
+  const b = rec(raw);
+  if (Object.keys(b).length === 0) return null;
+  const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const arm = (v: unknown): number | null => {
+    if (!Array.isArray(v)) return n(v);
+    const d = v.map((x) => n(rec(x).degrees)).filter((x): x is number => x !== null);
+    return d.length ? d.reduce((a, x) => a + x, 0) / d.length : null;
+  };
+  return {
+    mode: str(b.mode),
+    before: arm(b.arm_degrees_before),
+    after: arm(b.arm_degrees_after),
+    skin: str(b.skin_bake),
+    moved: n(b.moved_vertices) ?? 0,
+    armpit: n(b.armpit_ratio),
+    pinch: b.pinch_flag === true,
+  };
+}
+
 export function readRun(raw: unknown): RunReply {
   const r = rec(raw);
+  const tex = rec(rec(r.fbx).textures);
   return {
+    bake: readBake(r.pose_bake),
+    textures: Object.keys(tex).length ? {
+      mode: str(tex.mode),
+      attached: typeof tex.attached === 'number' ? tex.attached : 0,
+      folder: str(tex.folder),
+      dropped: Array.isArray(tex.dropped) ? tex.dropped.filter((x): x is string => typeof x === 'string') : [],
+    } : null,
     path: str(r.path),
     route: str(r.route),
     findings: readFindings(r),

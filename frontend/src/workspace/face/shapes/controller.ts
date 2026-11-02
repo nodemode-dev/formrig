@@ -1,7 +1,9 @@
+import { EngineError } from '../../../engine/service';
 import type { ShellDeps } from '../../../shell/deps';
 import { t } from '../../../ui/i18n';
+import type { RigController } from '../../rig';
 import { ShapePreview, keyOf } from './preview';
-import { readExpressions, readMorphs, readQa, type Brush, type ExprRec, type MorphMeshRec, type QaCard, type Sel } from './types';
+import { readExpressions, readGenCard, readMorphs, readQa, type Brush, type ExprRec, type GenCard, type MorphMeshRec, type QaCard, type Sel } from './types';
 
 const BRUSH_KEY = 'formrig.face.sculpt';
 
@@ -17,7 +19,7 @@ function loadBrush(): Brush {
   } catch { return { ...DEFAULT_BRUSH }; }
 }
 
-export interface GenerateOptions { set: string; profile: string; replace: boolean }
+export interface GenerateOptions { set: string; profile: string; replace: boolean; tongue: string; look: string; lookDegrees: number; jawMax: number }
 
 export class ShapesController {
   readonly preview = new ShapePreview();
@@ -30,6 +32,8 @@ export class ShapesController {
   working = 0;
   note = '';
   commands = new Set<string>();
+  genKeys = new Set<string>();
+  card: GenCard | null = null;
   sculpting = false;
   brush: Brush = loadBrush();
   rev = 0;
@@ -38,8 +42,19 @@ export class ShapesController {
   private sculptHook: ((on: boolean) => void) | null = null;
   private sculptSync: (() => void) | null = null;
 
-  constructor(readonly deps: ShellDeps) {
-    void deps.engine.catalogue().then((c) => { this.commands = new Set(c.commands.map((x) => x.id)); this.emit(); }).catch(() => undefined);
+  private hadMesh = false;
+
+  constructor(readonly deps: ShellDeps, private readonly rig: RigController) {
+    rig.onChange(() => {
+      if (rig.hasMesh === this.hadMesh) return;
+      this.hadMesh = rig.hasMesh;
+      void this.refresh();
+    });
+    void deps.engine.catalogue().then((c) => {
+      this.commands = new Set(c.commands.map((x) => x.id));
+      this.genKeys = new Set(Object.keys(c.commands.find((x) => x.id === 'face.shapes.generate')?.inputSchema.properties ?? {}));
+      this.emit();
+    }).catch(() => undefined);
     deps.engine.onEngineChanged(() => { void this.refresh(); });
     void this.refresh();
   }
@@ -62,18 +77,22 @@ export class ShapesController {
     const mine = ++this.ticket;
     let meshes: MorphMeshRec[] = [];
     let expressions: ExprRec[] = [];
-    try {
-      const raw = await this.deps.engine.call<unknown>('morph.list');
-      meshes = readMorphs(raw);
-    } catch {
+    if (this.rig.hasMesh) {
       try {
-        const raw = await this.deps.engine.call<{ morphs?: unknown }>('drive.state');
-        meshes = readMorphs({ meshes: raw.morphs });
-      } catch { meshes = []; }
+        const raw = await this.deps.engine.call<unknown>('morph.list');
+        meshes = readMorphs(raw);
+      } catch (err) {
+        const gone = err instanceof EngineError && err.code === 'no_mesh';
+        try {
+          if (gone) throw err;
+          const raw = await this.deps.engine.call<{ morphs?: unknown }>('drive.state');
+          meshes = readMorphs({ meshes: raw.morphs });
+        } catch { meshes = []; }
+      }
+      try {
+        expressions = readExpressions(await this.deps.engine.call<unknown>('face.expressions'));
+      } catch { expressions = []; }
     }
-    try {
-      expressions = readExpressions(await this.deps.engine.call<unknown>('face.expressions'));
-    } catch { expressions = []; }
     if (mine !== this.ticket) return;
     meshes = meshes.filter((m) => m.morphs.length > 0);
     this.meshes = meshes;
@@ -162,8 +181,13 @@ export class ShapesController {
     const r = await this.run('Generate shapes', async () => {
       const args: Record<string, unknown> = { set: o.set, profile: o.profile };
       if (o.replace) args.replace = true;
+      const g = this.genKeys;
+      if (o.tongue !== 'auto' && g.has('tongue')) args.tongue = o.tongue;
+      if (o.look === 'morph' && g.has('look')) { args.look = 'morph'; if (g.has('look_degrees')) args.look_degrees = o.lookDegrees; }
+      if (o.profile === 'hybrid' && g.has('jaw')) args.jaw = { max_degrees: o.jawMax };
       return this.deps.engine.call<unknown>('face.shapes.generate', args);
     });
+    if (r !== undefined) this.card = readGenCard(r);
     this.note = r === undefined ? this.note : `${t('Shapes generated')}${summaryOf(r)}`;
     this.emit();
   }
@@ -255,6 +279,5 @@ function summaryOf(r: unknown): string {
   if (countOf(o.replaced) > 0) parts.push(`${countOf(o.replaced)} ${t('replaced')}`);
   if (countOf(o.skipped) > 0) parts.push(`${countOf(o.skipped)} ${t('kept')}`);
   if (typeof o.seconds === 'number') parts.push(`${o.seconds.toFixed(1)} s`);
-  const warn = Array.isArray(o.warnings) && typeof o.warnings[0] === 'string' ? `\n${o.warnings[0]}` : '';
-  return ` · ${parts.join(' · ')}${warn}`;
+  return ` · ${parts.join(' · ')}`;
 }

@@ -5,7 +5,7 @@ import { onLanguage, t } from '../../ui/i18n';
 import { applyLabels } from '../skin/labels';
 import type { RetargetController } from './controller';
 import { rtIcon } from './icons';
-import { FEET, KINDS, KIND_LABEL, POSES, ROOTS, type ChainRow } from './types';
+import { CONTACTS, FEET, KINDS, KIND_LABEL, POSES, ROOTS, STRIDE_FIELDS, STRIDE_ON, SWITCHES, type ChainRow } from './types';
 
 const seg = (attr: string, items: Array<[string, string]>): string =>
   `<div class="frg-ws-seg frg-rt-seg" data-seg="${attr}">${items.map(([v, l]) => `<button type="button" class="frg-ws-segbtn" data-v="${v}" data-t="${l}"></button>`).join('')}</div>`;
@@ -15,6 +15,8 @@ const line = (label: string, inner: string): string => `<div class="frg-ws-kv"><
 export class RetargetPanel {
   private readonly pop: HTMLElement;
   private readonly segs = new Map<string, HTMLButtonElement[]>();
+  private readonly strideIn = new Map<string, HTMLInputElement>();
+  private readonly travel: HTMLButtonElement;
   private readonly libSel: HTMLSelectElement;
   private readonly clipSel: HTMLSelectElement;
   private readonly fileName: HTMLElement;
@@ -47,6 +49,13 @@ export class RetargetPanel {
       line('Root motion', seg('root_motion', ROOTS)) +
       line('Scale', '<span class="frg-rt-scale">' + seg('scale', [['auto', 'Auto'], ['value', 'Value']]) + '<input type="number" class="cv-input frg-ws-num frg-rt-num" min="0.01" max="100" step="0.01" aria-label="Scale"></span>') +
       line('Rest pose', seg('pose', POSES)) +
+      line('Foot contact', seg('contact', CONTACTS)) +
+      line('Twist joints', seg('twist', SWITCHES)) +
+      line('Four-legged', seg('quadruped', SWITCHES)) +
+      line('Stride', seg('stride_on', STRIDE_ON)) +
+      '<div class="frg-rt-stride">' +
+      STRIDE_FIELDS.map((f) => `<label class="frg-rt-sf"><span class="frg-ws-k" data-t="${f.label}"></span><input type="number" class="cv-input frg-ws-num" data-sf="${f.id}" min="${f.min}" max="${f.max}" step="${f.step}" aria-label="${f.label}"></label>`).join('') +
+      '<button type="button" class="frg-ws-toggle" data-act="travel" aria-pressed="false" data-t="Move hips"></button></div>' +
       '</div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Chains"></span><span class="frg-rt-meta"><span class="frg-ws-item-meta" data-count></span><button type="button" class="frg-ws-mini" data-act="reload" data-t="Reload"></button></span></div>' +
       '<div class="frg-rt-listwrap"><div class="frg-ws-list frg-rt-chains"></div><div class="frg-ws-note frg-rt-listnote"></div></div>' +
@@ -92,6 +101,16 @@ export class RetargetPanel {
     for (const [attr, buttons] of this.segs) {
       for (const b of buttons) b.addEventListener('click', () => this.pick(attr, b.dataset.v ?? ''));
     }
+    this.pop.querySelectorAll<HTMLInputElement>('[data-sf]').forEach((n) => {
+      this.strideIn.set(n.dataset.sf ?? '', n);
+      n.addEventListener('change', () => {
+        const v = n.valueAsNumber;
+        if (Number.isFinite(v)) ctl.setStride({ [n.dataset.sf ?? '']: v });
+        else this.paint();
+      });
+    });
+    this.travel = q(this.pop, '[data-act="travel"]');
+    this.travel.addEventListener('click', () => ctl.setStride({ travel: !(ctl.options.stride?.travel ?? true) }));
     this.list.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       const row = b?.closest<HTMLElement>('.frg-rt-row');
@@ -128,6 +147,10 @@ export class RetargetPanel {
     else if (attr === 'root_motion') c.setOption('root_motion', value === 'in_place' || value === 'extract' ? value : 'keep');
     else if (attr === 'pose') c.setOption('pose', value === 't' || value === 'a' ? value : 'auto');
     else if (attr === 'scale') c.setOption('scale', value === 'value' ? this.scaleValue : 'auto');
+    else if (attr === 'contact') c.setOption('contact', value === 'hysteresis' ? 'hysteresis' : 'basic');
+    else if (attr === 'twist') c.setOption('twist', value === 'off' ? 'off' : 'auto');
+    else if (attr === 'quadruped') c.setOption('quadruped', value === 'off' ? 'off' : 'auto');
+    else if (attr === 'stride_on') c.setStride(value === 'on' ? {} : null);
   }
 
   private place(): void {
@@ -180,10 +203,32 @@ export class RetargetPanel {
     const kind = c.kind;
     const buttons = this.segs.get('kind') ?? [];
     for (const b of buttons) { setClass(b, 'is-on', b.dataset.v === kind); b.setAttribute('aria-pressed', b.dataset.v === kind ? 'true' : 'false'); setDisabled(b, busy); }
-    const marks: Array<[string, string]> = [['feet', c.options.feet], ['root_motion', c.options.root_motion], ['pose', c.options.pose], ['scale', c.options.scale === 'auto' ? 'auto' : 'value']];
-    for (const [attr, value] of marks) {
-      for (const b of this.segs.get(attr) ?? []) { setClass(b, 'is-on', b.dataset.v === value); b.setAttribute('aria-pressed', b.dataset.v === value ? 'true' : 'false'); setDisabled(b, busy); }
+    const o = c.options;
+    const marks: Array<[string, string, string | null]> = [
+      ['feet', o.feet, null], ['root_motion', o.root_motion, null], ['pose', o.pose, null], ['scale', o.scale === 'auto' ? 'auto' : 'value', null],
+      ['contact', o.contact, 'contact'], ['twist', o.twist, 'twist'], ['quadruped', o.quadruped, 'quadruped'], ['stride_on', o.stride ? 'on' : 'off', 'stride'],
+    ];
+    for (const [attr, value, key] of marks) {
+      const gone = key !== null && !c.supports(key);
+      for (const b of this.segs.get(attr) ?? []) {
+        setClass(b, 'is-on', b.dataset.v === value);
+        b.setAttribute('aria-pressed', b.dataset.v === value ? 'true' : 'false');
+        setDisabled(b, busy || gone);
+        setTitle(b, gone ? t('Not available in this engine') : '');
+      }
     }
+    const stride = o.stride;
+    const strideOff = busy || !stride || !c.supports('stride');
+    for (const f of STRIDE_FIELDS) {
+      const n = this.strideIn.get(f.id);
+      if (!n) continue;
+      setValue(n, String(Math.round((stride?.[f.id] ?? { forwards: 1, splay: 1, sideways: 0, alpha: 1 }[f.id]) * 100) / 100));
+      setDisabled(n, strideOff);
+    }
+    const travelOn = stride?.travel ?? true;
+    setClass(this.travel, 'is-on', travelOn && !!stride);
+    this.travel.setAttribute('aria-pressed', travelOn && !!stride ? 'true' : 'false');
+    setDisabled(this.travel, strideOff);
     if (typeof c.options.scale === 'number') this.scaleValue = c.options.scale;
     setValue(this.scale, String(this.scaleValue));
     setDisabled(this.scale, busy || c.options.scale === 'auto');

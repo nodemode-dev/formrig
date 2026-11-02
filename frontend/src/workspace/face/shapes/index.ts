@@ -1,11 +1,12 @@
 import type { ShellDeps } from '../../../shell/deps';
+import type { RigController } from '../../rig';
 import type { Viewport } from '../../viewport';
 import { ShapesController } from './controller';
 import { ShapesPane } from './pane';
 import { SculptTool } from './sculpt';
 
-export function mountShapes(host: HTMLElement, deps: ShellDeps, viewport: Viewport, leaveMode: () => void): ShapesController {
-  const ctl = new ShapesController(deps);
+export function mountShapes(host: HTMLElement, deps: ShellDeps, viewport: Viewport, rig: RigController, leaveMode: () => void): ShapesController {
+  const ctl = new ShapesController(deps, rig);
   ctl.preview.bind(() => viewport.redraw());
   new ShapesPane(host, ctl);
   const sculpt = new SculptTool(viewport.paintHost(), ctl, leaveMode);

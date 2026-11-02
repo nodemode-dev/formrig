@@ -1,5 +1,5 @@
 import type { ShellDeps } from '../../shell/deps';
-import { t } from '../../ui/i18n';
+import { t, tn } from '../../ui/i18n';
 import type { ClipStrip } from '../pose/clipstrip';
 import type { DocSummary } from '../types';
 import { addonProgress, HttpError, installAddon, listAddons, removeAddon, runLipsync, uploadAudio } from './api';
@@ -223,7 +223,7 @@ export class LipsyncController {
       this.busy = '';
       const missing = Array.isArray(reply.applied?.missing) ? reply.applied.missing.length : 0;
       const added = clip ? `${t('Lip sync clip added')}: ${clip}` : t('Lip sync clip added');
-      this.note(missing ? `${added} · ${missing} ${t('shapes missing')}` : added);
+      this.note(missing ? `${added} · ${tn(missing, '{n} shape missing', '{n} shapes missing')}` : added);
     } catch (err) {
       this.busy = '';
       this.note(message(err), true);

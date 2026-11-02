@@ -5,7 +5,7 @@ import { applyLabels, opt, row } from '../../skin/labels';
 import type { ShapesController } from './controller';
 import { ARKIT_COUNT, GROUP_LABEL, GROUP_ORDER, groupOf, rankOf, type GroupId } from './groups';
 import { keyOf } from './preview';
-import { BRUSH_KINDS, FALLOFFS, type BrushKind, type ExprRec, type Falloff, type MorphEntry } from './types';
+import { BRUSH_KINDS, FALLOFFS, LOOKS, TONGUES, type BrushKind, type ExprRec, type Falloff, type MorphEntry } from './types';
 import './shapes.css';
 
 type Item = { kind: 'group'; id: GroupId; count: number } | { kind: 'shape'; entry: MorphEntry; id: GroupId };
@@ -13,6 +13,7 @@ type Item = { kind: 'group'; id: GroupId; count: number } | { kind: 'shape'; ent
 const BRUSH_LABEL: Record<BrushKind, string> = { grab: 'Grab', push: 'Push', smooth: 'Smooth', erase: 'Erase', inflate: 'Inflate' };
 const FALLOFF_LABEL: Record<string, string> = { smooth: 'Smooth', linear: 'Linear', sharp: 'Sharp', constant: 'Constant' };
 const QA_SLOTS = 6;
+const GEN_SLOTS = 6;
 const num = (v: number, d = 2): string => String(Math.round(v * 10 ** d) / 10 ** d);
 
 function fill(select: HTMLSelectElement, items: Array<{ value: string; label: string }>, key: string): void {
@@ -59,6 +60,12 @@ export class ShapesPane {
   private readonly qaNote: HTMLElement;
   private readonly qaSummary: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly tongue: HTMLSelectElement;
+  private readonly look: HTMLSelectElement;
+  private readonly lookDeg: HTMLInputElement;
+  private readonly jawIn: HTMLInputElement;
+  private readonly genCard: HTMLElement;
+  private readonly genReason: HTMLElement;
   private draft: ExprRec | null = null;
   private draftOf: string | null = null;
   private query = '';
@@ -78,9 +85,15 @@ export class ShapesPane {
       row('Set', `<select class="cv-input frg-ws-dsel" data-native data-sel="set" aria-label="Set">${opt('arkit', 'ARKit 52')}${opt('all', 'All shapes')}</select>`) +
       row('Profile', `<select class="cv-input frg-ws-dsel" data-native data-sel="profile" aria-label="Profile">${opt('shapes', 'Shapes')}${opt('hybrid', 'Hybrid')}</select>`) +
       row('Replace existing', '<button type="button" class="frg-ws-toggle" data-act="replace" aria-pressed="false" data-t="Replace"></button>') +
+      row('Jaw angle limit (deg)', '<input type="number" class="cv-input frg-ws-num" data-in="jaw" min="10" max="60" step="1" value="40" aria-label="Jaw angle limit (deg)">') +
+      row('Tongue', `<select class="cv-input frg-ws-dsel" data-native data-sel="tongue" aria-label="Tongue">${TONGUES.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Eye look', `<select class="cv-input frg-ws-dsel" data-native data-sel="look" aria-label="Eye look">${LOOKS.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Look angle (deg)', '<input type="number" class="cv-input frg-ws-num" data-in="lookdeg" min="5" max="23" step="1" value="20" aria-label="Look angle (deg)">') +
       '</div>' +
       '<button type="button" class="frg-ws-act is-primary frg-ws-wide" data-act="gen"><span data-t="Generate shapes"></span></button>' +
       '<div class="frg-ws-prog"></div>' +
+      `<div class="frg-ws-block frg-fs-qa" data-gen-card>${'<span class="frg-ws-k"></span><span class="frg-ws-v"></span>'.repeat(GEN_SLOTS)}</div>` +
+      '<div class="frg-ws-note frg-fs-reason"></div>' +
 
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Shapes"></span><select class="cv-input frg-ws-dsel frg-fs-mesh" data-native data-sel="mesh" aria-label="Mesh"></select></div>' +
       '<div class="frg-fs-bar"><div class="frg-ws-filter"><input type="text" class="frg-ws-filter-input" data-filter spellcheck="false" autocomplete="off"></div>' +
@@ -156,6 +169,12 @@ export class ShapesPane {
     this.qaNote = q(host, '[data-note="qa"]');
     this.qaSummary = q(host, '[data-qa-summary]');
     this.status = q(host, '.frg-fs-status');
+    this.tongue = q(host, '[data-sel="tongue"]');
+    this.look = q(host, '[data-sel="look"]');
+    this.lookDeg = q(host, '[data-in="lookdeg"]');
+    this.jawIn = q(host, '[data-in="jaw"]');
+    this.genCard = q(host, '[data-gen-card]');
+    this.genReason = q(host, '.frg-fs-reason');
 
     this.wire();
     ctl.onChange(() => this.paint());
@@ -168,7 +187,15 @@ export class ShapesPane {
   private wire(): void {
     const c = this.ctl;
     this.replace.addEventListener('click', () => { const on = this.replace.getAttribute('aria-pressed') !== 'true'; this.replace.setAttribute('aria-pressed', String(on)); setClass(this.replace, 'is-on', on); });
-    this.gen.addEventListener('click', () => { void c.generate({ set: this.set.value, profile: this.profile.value, replace: this.replace.getAttribute('aria-pressed') === 'true' }); });
+    this.gen.addEventListener('click', () => {
+      const deg = (n: HTMLInputElement, d: number): number => (Number.isFinite(n.valueAsNumber) ? n.valueAsNumber : d);
+      void c.generate({
+        set: this.set.value, profile: this.profile.value, replace: this.replace.getAttribute('aria-pressed') === 'true',
+        tongue: this.tongue.value, look: this.look.value, lookDegrees: deg(this.lookDeg, 20), jawMax: deg(this.jawIn, 40),
+      });
+    });
+    this.profile.addEventListener('change', () => this.paint());
+    this.look.addEventListener('change', () => this.paint());
     this.meshSel.addEventListener('change', () => c.setMesh(Number(this.meshSel.value)));
     this.filter.addEventListener('input', () => { this.query = this.filter.value.trim().toLowerCase(); this.paintFilter(); });
     this.clear.addEventListener('click', () => { c.preview.clearAll(); this.paintWeights(); });
@@ -387,6 +414,18 @@ export class ShapesPane {
     setDisabled(this.gen, busy || !has('face.shapes.generate'));
     setTitle(this.gen, has('face.shapes.generate') ? '' : t('Needs face shape generation in the engine'));
     for (const n of [this.set, this.profile, this.replace]) setDisabled(n, busy || !has('face.shapes.generate'));
+    const gk = c.genKeys;
+    setDisabled(this.jawIn, busy || this.profile.value !== 'hybrid' || !gk.has('jaw'));
+    setDisabled(this.tongue, busy || !gk.has('tongue'));
+    setDisabled(this.look, busy || !gk.has('look'));
+    setDisabled(this.lookDeg, busy || this.look.value !== 'morph' || !gk.has('look_degrees'));
+    const gslots = Array.from(this.genCard.children) as HTMLElement[];
+    for (let i = 0; i < GEN_SLOTS; i++) {
+      const pair = c.card?.rows[i];
+      setText(gslots[i * 2] ?? null, pair ? t(pair[0]) : '');
+      setText(gslots[i * 2 + 1] ?? null, pair ? t(pair[1]) : '');
+    }
+    setText(this.genReason, c.card?.reason ?? '');
     setClass(this.prog, 'is-run', busy);
 
     fill(this.meshSel, c.meshes.map((m) => ({ value: String(m.mesh), label: m.name })), c.meshes.map((m) => `${m.mesh}:${m.name}`).join('|'));

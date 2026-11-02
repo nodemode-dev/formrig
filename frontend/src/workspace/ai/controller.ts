@@ -159,7 +159,11 @@ export class AiController {
     if (this.can.apply && this.hasMesh) {
       try { this.candidates = readCandidates(await this.deps.engine.call<unknown>('ai.candidates')); } catch { this.candidates = []; }
     } else this.candidates = [];
-    if (this.hasSkeleton) {
+    let skeleton = this.hasSkeleton;
+    if (skeleton) {
+      try { skeleton = ((await this.deps.engine.call<DocSummary>('doc.summary')).skeleton?.joints.length ?? 0) > 0; } catch { skeleton = false; }
+    }
+    if (skeleton) {
       try {
         const raw = rec(await this.deps.engine.call<unknown>('rig.limbs'));
         const list = Array.isArray(raw.limbs) ? raw.limbs : [];

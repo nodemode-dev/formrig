@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { ShellDeps } from '../../shell/deps';
 import { nativeDialogs } from '../../shell/file-dialog';
 import { q, setClass, setDisabled, setHidden, setText, setTitle } from '../../ui/dom';
-import { onLanguage, t } from '../../ui/i18n';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import type { JointInfo } from '../types';
 import type { Viewport } from '../viewport';
 import { poseIcon } from './icons';
@@ -256,7 +256,7 @@ export class ClipStrip {
       const added = await this.landed(before);
       const unmapped = r.unmapped?.length ?? 0;
       const text = `${t('Clip imported')}${added ? `: ${added}` : ''}`;
-      this.deps.toast(unmapped ? `${text} · ${unmapped} ${t('joints not mapped')}` : text);
+      this.deps.toast(unmapped ? `${text} · ${tn(unmapped, '{n} joint not mapped', '{n} joints not mapped')}` : text);
     });
   }
 
@@ -277,7 +277,7 @@ export class ClipStrip {
           const added = await this.landed(before);
           const unmapped = r.unmapped?.length ?? 0;
           const text = `${t('Clip imported')}${added ? `: ${added}` : ''}`;
-          this.deps.toast(unmapped ? `${text} · ${unmapped} ${t('joints not mapped')}` : text);
+          this.deps.toast(unmapped ? `${text} · ${tn(unmapped, '{n} joint not mapped', '{n} joints not mapped')}` : text);
         });
       }, { once: true });
       input.click();

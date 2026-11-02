@@ -173,6 +173,13 @@ export class LimbPane {
       return;
     }
     if (!this.limb) return;
+    if (id === 'hock_min' || id === 'hock_max') {
+      const other = this.num(id === 'hock_min' ? 'hock_max' : 'hock_min');
+      const fixed = id === 'hock_min' ? Math.min(Number(v), other) : Math.max(Number(v), other);
+      if (fixed !== v) setValue(n as HTMLInputElement, String(fixed));
+      void this.ctl.setLimb(this.limb, { [id]: fixed });
+      return;
+    }
     if (id === 'bias0' || id === 'bias1') void this.ctl.setLimb(this.limb, { bias: [this.num('bias0'), this.num('bias1')] });
     else void this.ctl.setLimb(this.limb, { [id]: v });
   }

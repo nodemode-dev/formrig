@@ -1,11 +1,13 @@
 import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle, setValue } from '../../ui/dom';
-import { onLanguage, t } from '../../ui/i18n';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import { applyLabels } from '../skin/labels';
 import type { FaceController } from './controller';
 import { labelOf } from './overlay';
-import { ROLES, ROLE_LABEL, TIERS, TIER_LABEL, TIER_NOTE, type FacePart, type Tier } from './types';
+import { LOOK_TYPES, ROLES, ROLE_LABEL, STYLIZED, TIERS, TIER_LABEL, TIER_NOTE, type FacePart, type LookType, type Stylized, type Tier } from './types';
 
-const partKey = (p: FacePart): string => `${p.mesh}:${p.component ?? 'x'}`;
+const MOUTH_SOURCE: Record<string, string> = { topology: 'From the mesh', material: 'From materials', proportion: 'From proportions', user: 'Set by hand', profile: 'From the profile' };
+
+const partKey =(p: FacePart): string => `${p.mesh}:${p.component ?? 'x'}`;
 
 export class FacePane {
   private readonly list: HTMLElement;
@@ -28,6 +30,10 @@ export class FacePane {
   private readonly lookBtn: HTMLButtonElement;
   private readonly prog: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly mouth: HTMLElement;
+  private readonly manual: HTMLElement;
+  private readonly sty = new Map<Stylized, HTMLButtonElement>();
+  private readonly looks = new Map<LookType, HTMLButtonElement>();
   private partMap = new Map<string, FacePart>();
 
   constructor(host: HTMLElement, private readonly ctrl: FaceController) {
@@ -42,6 +48,9 @@ export class FacePane {
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Placed"></span><span class="frg-ws-v" data-placed>-</span></div>' +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Sources"></span><span class="frg-ws-v" data-sources>-</span></div>' +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Selected"></span><span class="frg-ws-v" data-active>-</span></div>' +
+      '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Mouth"></span><span class="frg-ws-v" data-mouth>-</span></div>' +
+      `<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Stylized"></span><span class="frg-ws-seg frg-face-sty">${STYLIZED.map(([v, l]) => `<button type="button" class="frg-ws-segbtn" data-sty="${v}" data-t="${l}"></button>`).join('')}</span></div>` +
+      '<div class="frg-ws-note frg-face-manual"></div>' +
       '</div>' +
       '<div class="frg-ws-pair"><button type="button" class="frg-ws-act" data-act="geo"><span data-t="Geometric"></span></button>' +
       '<button type="button" class="frg-ws-act" data-act="ai"><span data-t="AI landmarks"></span></button></div>' +
@@ -57,6 +66,7 @@ export class FacePane {
 
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Look at"></span></div>' +
       '<button type="button" class="frg-ws-toggle frg-ws-wide" data-act="look" aria-pressed="false"><span data-t="Look-at target"></span></button>' +
+      `<div class="frg-ws-seg frg-face-looks">${LOOK_TYPES.map(([v, l]) => `<button type="button" class="frg-ws-segbtn" data-look="${v}" data-t="${l}"></button>`).join('')}</div>` +
       '<div class="frg-ws-prog"></div>' +
       '<div class="frg-ws-bindstatus frg-face-status"></div>' +
       '</div>');
@@ -78,6 +88,10 @@ export class FacePane {
     this.removeBtn = q(host, '[data-act="remove"]');
     this.joints = q(host, '[data-joints]');
     this.lookBtn = q(host, '[data-act="look"]');
+    this.mouth = q(host, '[data-mouth]');
+    this.manual = q(host, '.frg-face-manual');
+    host.querySelectorAll<HTMLButtonElement>('[data-sty]').forEach((b) => this.sty.set(b.dataset.sty as Stylized, b));
+    host.querySelectorAll<HTMLButtonElement>('[data-look]').forEach((b) => this.looks.set(b.dataset.look as LookType, b));
     this.prog = q(host, '.frg-ws-prog');
     this.status = q(host, '.frg-face-status');
 
@@ -91,6 +105,8 @@ export class FacePane {
     this.removeBtn.addEventListener('click', () => { void ctrl.remove(); });
     this.lookBtn.addEventListener('click', () => { void ctrl.toggleLookAt(); });
     for (const [id, b] of this.tiers) b.addEventListener('click', () => ctrl.setTier(id));
+    for (const [id, b] of this.sty) b.addEventListener('click', () => ctrl.setStylized(id));
+    for (const [id, b] of this.looks) b.addEventListener('click', () => { void ctrl.setLookType(id); });
     this.list.addEventListener('change', (e) => {
       const sel = e.target as HTMLSelectElement;
       const part = this.partMap.get(sel.closest<HTMLElement>('.frg-ws-item')?.dataset.key ?? '');
@@ -123,7 +139,7 @@ export class FacePane {
       update: (node, p) => {
         const label = `${p.component !== null ? `${p.component} · ` : ''}${p.name ?? c.meshName(p.mesh)}`;
         setText(q(node, '.frg-ws-item-main'), label);
-        setTitle(node, p.vertices !== undefined ? `${label} · ${p.vertices.toLocaleString()} ${t('vertices')}` : label);
+        setTitle(node, p.vertices !== undefined ? `${label} · ${tn(p.vertices, '{n} vertex', '{n} vertices')}` : label);
         setText(q(node, '.frg-ws-item-meta'), p.auto ? t('auto') : t('set'));
         const sel = q<HTMLSelectElement>(node, 'select');
         Array.from(sel.options).forEach((o) => setText(o, t(ROLE_LABEL[o.value as keyof typeof ROLE_LABEL] ?? o.value)));
@@ -139,6 +155,20 @@ export class FacePane {
     setText(this.placed, placed ? `${placed} / ${c.total()}` : '-');
     setText(this.sources, placed ? c.sources() : '-');
     setText(this.active, c.active ? labelOf(c.active) : '-');
+    const mo = info.mouth;
+    setText(this.mouth, !mo ? '-' : !mo.lipsPresent ? t('No lips') : `${t(MOUTH_SOURCE[mo.source] ?? 'Placed')} · ${Math.round(mo.confidence * 100)} %`);
+    setText(this.manual, c.mouthManual ? t('The mouth was not found. Turn on Edit points and place both mouth corners and the lower lip by hand.') : '');
+    setClass(this.manual, 'is-warn', c.mouthManual);
+    for (const [id, b] of this.sty) {
+      setClass(b, 'is-on', id === c.stylized);
+      b.setAttribute('aria-pressed', id === c.stylized ? 'true' : 'false');
+      setDisabled(b, busy || !mesh || !c.supports('face.landmarks', 'stylized'));
+    }
+    for (const [id, b] of this.looks) {
+      setClass(b, 'is-on', id === c.lookType);
+      b.setAttribute('aria-pressed', id === c.lookType ? 'true' : 'false');
+      setDisabled(b, busy || !mesh || !c.supports('face.lookat', 'type'));
+    }
     setDisabled(this.geoBtn, busy || !mesh);
     setDisabled(this.aiBtn, busy || !mesh);
     setClass(this.editBtn, 'is-on', c.editing);
@@ -155,7 +185,7 @@ export class FacePane {
       setDisabled(b, busy || !mesh);
     }
     setText(this.tierNote, t(TIER_NOTE[c.tier]));
-    setText(this.joints, c.built ? `${info.joints.length} ${t('joints')}` : '');
+    setText(this.joints, c.built ? tn(info.joints.length, '{n} joint', '{n} joints') : '');
     setDisabled(this.buildBtn, busy || !mesh || !c.hasSkeleton || placed === 0);
     setDisabled(this.removeBtn, busy || !mesh || !c.built);
     setClass(this.lookBtn, 'is-on', c.lookAtOn);

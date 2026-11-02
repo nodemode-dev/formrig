@@ -134,7 +134,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const faceOverlay = new FaceOverlay(viewport.poseHost(), face, viewport.paintHost().frameSphere);
   face.frameHook = () => faceOverlay.frameHead();
   new FacePane(q(inspector.pane('Face'), '[data-host="face-setup"]'), face);
-  mountShapes(q(inspector.pane('Face'), '[data-host="face-shapes"]'), deps, viewport, () => { if (rig.mode !== 'view') rig.setMode('view'); });
+  mountShapes(q(inspector.pane('Face'), '[data-host="face-shapes"]'), deps, viewport, rig, () => { if (rig.mode !== 'view') rig.setMode('view'); });
   const faceModel = viewport.onModel;
   viewport.onModel = (root, clips, joints) => { faceModel?.(root, clips, joints); faceOverlay.onModel(root); };
   const faceFrame = viewport.onFrame;

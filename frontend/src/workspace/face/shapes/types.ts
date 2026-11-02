@@ -25,6 +25,11 @@ export interface QaCard { summary: Array<[string, string]>; rows: QaRow[] }
 
 export interface Sel { mesh: number; name: string }
 
+export interface GenCard { rows: Array<[string, string]>; reason: string }
+
+export const TONGUES: Array<[string, string]> = [['auto', 'Automatic'], ['omit', 'Leave out'], ['pad', 'Empty shape']];
+export const LOOKS: Array<[string, string]> = [['none', 'None'], ['morph', 'Shapes']];
+
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
@@ -50,6 +55,32 @@ export function readMorphs(raw: unknown): MorphMeshRec[] {
     });
   });
   return out;
+}
+
+const TONGUE_STATE: Record<string, string> = { absent: 'No tongue', present: 'Present', padded: 'Empty shape' };
+
+export function readGenCard(raw: unknown): GenCard | null {
+  const s = rec(rec(raw).shapes);
+  if (Object.keys(s).length === 0) return null;
+  const jaw = rec(s.jaw);
+  const look = rec(s.look);
+  const used = typeof s.profile_used === 'string' ? s.profile_used : '';
+  const bone = jaw.driver === 'bone';
+  const n = (v: unknown, d: number, unit = ''): string => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(d)}${unit}` : '-');
+  const morphs = Array.isArray(look.morphs) ? look.morphs.length : typeof look.morphs === 'number' ? look.morphs : 0;
+  const warn = Array.isArray(s.warnings) && typeof s.warnings[0] === 'string' ? s.warnings[0] : '';
+  const reason = typeof jaw.reason === 'string' && jaw.reason ? jaw.reason : warn;
+  return {
+    rows: [
+      ['Driver', used === 'hybrid' || bone ? 'Jaw bone' : 'Full shape'],
+      ['Angle', bone ? n(jaw.angle_degrees, 1) : '-'],
+      ['Fit', typeof jaw.r2 === 'number' ? n(jaw.r2 * 100, 0, ' %') : '-'],
+      ['Arc error', typeof jaw.arc_error_percent === 'number' ? n(jaw.arc_error_percent, 2, ' %') : '-'],
+      ['Tongue', TONGUE_STATE[typeof s.tongue === 'string' ? s.tongue : ''] ?? '-'],
+      ['Eye look', morphs > 0 ? `${morphs}` : '-'],
+    ],
+    reason,
+  };
 }
 
 export function readExpressions(raw: unknown): ExprRec[] {

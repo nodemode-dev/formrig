@@ -1,13 +1,14 @@
 import { serviceUrl } from '../../engine/service';
 import type { ShellDeps } from '../../shell/deps';
-import { t } from '../../ui/i18n';
+import { t, tn } from '../../ui/i18n';
 import type { RigController } from '../rig';
 import type { DocSummary, Vec3 } from '../types';
 import { askAddonLicense } from './addon-dialog';
-import { EMPTY_FACE, INTERIOR, LANDMARK_NAMES, readAddon, readFace, readParts, TIERS, type AddonInfo, type FaceInfo, type FaceLandmark, type FacePart, type Tier } from './types';
+import { EMPTY_FACE, INTERIOR, LANDMARK_NAMES, readAddon, readFace, readParts, TIERS, type AddonInfo, type FaceInfo, type FaceLandmark, type FacePart, type LookType, type Stylized, type Tier } from './types';
 
 const TIER_KEY = 'formrig.face.tier';
 const MIRROR_KEY = 'formrig.face.mirror';
+const STYLIZED_KEY = 'formrig.face.stylized';
 const ADDON_ID = 'mediapipe';
 const FALLBACK_ADDON: AddonInfo = { id: ADDON_ID, name: 'MediaPipe Face Landmarker', license: 'Apache-2.0', licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0', sizeMb: null, installed: false, available: true, message: '' };
 
@@ -32,6 +33,9 @@ export class FaceController {
   note = '';
   progress: number | null = null;
   lookAtOn = false;
+  lookType: LookType = 'bone';
+  stylized: Stylized = 'auto';
+  keys = new Map<string, Set<string>>();
   active: string | null = null;
   frameHook: (() => void) | null = null;
   private ticket = 0;
@@ -41,6 +45,8 @@ export class FaceController {
     const tier = load(TIER_KEY);
     if (tier && (TIERS as readonly string[]).includes(tier)) this.tier = tier as Tier;
     this.mirror = load(MIRROR_KEY) !== '0';
+    const sty = load(STYLIZED_KEY);
+    if (sty === 'off' || sty === 'force') this.stylized = sty;
   }
 
   onChange(cb: () => void): void { this.listeners.add(cb); }
@@ -65,6 +71,24 @@ export class FaceController {
     save(TIER_KEY, tier);
     this.emit();
   }
+
+  supports(command: string, key: string): boolean { return this.keys.get(command)?.has(key) === true; }
+
+  setStylized(value: Stylized): void {
+    if (value === this.stylized) return;
+    this.stylized = value;
+    save(STYLIZED_KEY, value);
+    this.emit();
+  }
+
+  async setLookType(type: LookType): Promise<void> {
+    if (type === this.lookType) return;
+    this.lookType = type;
+    this.emit();
+    if (this.info.target) await this.setLookAt(this.info.target);
+  }
+
+  get mouthManual(): boolean { return this.info.mouth?.needsManual === true; }
 
   setMirror(on: boolean): void {
     this.mirror = on;
@@ -94,6 +118,7 @@ export class FaceController {
     try {
       const cat = await this.deps.engine.catalogue();
       this.available = cat.commands.some((c) => c.id === 'face.state');
+      for (const c of cat.commands) if (c.id === 'face.lookat' || c.id === 'face.landmarks' || c.id === 'face.build') this.keys.set(c.id, new Set(Object.keys(c.inputSchema.properties ?? {})));
     } catch { this.available = false; }
     return this.available;
   }
@@ -142,8 +167,10 @@ export class FaceController {
       const o = old.get(`${p.mesh}:${p.component ?? 'x'}`);
       return o ? { ...p, name: p.name ?? o.name, vertices: p.vertices ?? o.vertices } : p;
     });
+    next.mouth ??= this.info.mouth;
     this.info = next;
     this.lookAtOn = next.target !== null;
+    if (next.lookType) this.lookType = next.lookType;
     if (this.active && !next.landmarks.has(this.active)) this.active = null;
   }
 
@@ -190,11 +217,14 @@ export class FaceController {
   async geometric(): Promise<void> {
     await this.run('Find landmarks', async () => {
       if (!this.info.parts.length) await this.deps.engine.call('face.parts');
-      const r = await this.deps.engine.call<unknown>('face.landmarks', { method: 'geometric' });
+      const args: Record<string, unknown> = { method: 'geometric' };
+      if (this.stylized !== 'auto' && this.supports('face.landmarks', 'stylized')) args.stylized = this.stylized;
+      const r = await this.deps.engine.call<unknown>('face.landmarks', args);
       const next = readFace(r);
       if (next.landmarks.size) this.apply({ ...next, parts: next.parts.length ? next.parts : this.info.parts });
+      else if (next.mouth) this.info = { ...this.info, mouth: next.mouth };
       await this.fetchState();
-      this.note = `${this.info.landmarks.size} ${t('landmarks')}`;
+      this.note = tn(this.info.landmarks.size, '{n} landmark', '{n} landmarks');
       return true;
     });
   }
@@ -261,7 +291,7 @@ export class FaceController {
         if (res === 'addon') throw new Error(t('The add-on did not install'));
       }
       await this.fetchState();
-      this.note = `${this.info.landmarks.size} ${t('landmarks')} · ${t('AI')}`;
+      this.note = `${tn(this.info.landmarks.size, '{n} landmark', '{n} landmarks')} · ${t('AI')}`;
       return true;
     });
   }
@@ -290,7 +320,7 @@ export class FaceController {
     await this.run('Build face', async () => {
       await this.deps.engine.call('face.build', { tier: this.tier });
       await this.fetchState();
-      this.note = `${this.info.joints.length} ${t('face joints')}`;
+      this.note = tn(this.info.joints.length, '{n} face joint', '{n} face joints');
       return true;
     });
   }
@@ -321,7 +351,9 @@ export class FaceController {
     this.lookAtOn = target !== null;
     this.emit();
     const ok = await this.run('Look-at target', async () => {
-      await this.deps.engine.call('face.lookat', { target });
+      const args: Record<string, unknown> = { target };
+      if (this.supports('face.lookat', 'type')) args.type = this.lookType;
+      await this.deps.engine.call('face.lookat', args);
       return true;
     });
     if (!ok) {

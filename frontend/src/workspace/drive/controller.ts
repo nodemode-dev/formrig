@@ -157,17 +157,20 @@ export class DriveController {
 
   private async helperAction(label: string, name: string, args: object): Promise<void> {
     if (this.working > 0) return;
+    let left: string[] = [];
     const ok = await this.run(label, async () => {
       const before = await this.measure();
       this.compare = { label, before, after: null };
       this.emit();
-      await this.deps.engine.call(name, args);
+      const reply = await this.deps.engine.call<{ rom?: { left_out?: unknown } }>(name, args);
+      const out = reply?.rom?.left_out;
+      left = Array.isArray(out) ? out.filter((x): x is string => typeof x === 'string') : [];
       return true;
     });
     if (!ok) return;
     const after = await this.run('Skin report', () => this.measure());
     this.compare = { ...this.compare, after: after ?? null };
-    this.note = `${t(label)} · ${t('done')}`;
+    this.note = `${t(label)} · ${t('done')}${left.length ? `. ${t('Left out because it lowered range of motion')}: ${left.map((k) => t(k)).join(', ')}.` : ''}`;
     this.emit();
   }
 

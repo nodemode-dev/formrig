@@ -1,11 +1,11 @@
 import type { ShellDeps } from '../../shell/deps';
 import { nativeDialogs } from '../../shell/file-dialog';
-import { t } from '../../ui/i18n';
+import { t, tn } from '../../ui/i18n';
 import type { ClipStrip } from '../pose/clipstrip';
 import { load as loadLibrary, type LibraryClip } from '../pose/library';
 import type { DocSummary } from '../types';
 import { pickFiles, storeFile } from './store';
-import { DEFAULTS, readBatch, readChains, readClips, readOptions, readOutcome, type ChainRow, type ClipRow, type RetargetOptions, type SourceKind } from './types';
+import { DEFAULTS, optionArgs, readBatch, readChains, readClips, readOptions, readOutcome, STRIDE_DEFAULT, type ChainRow, type ClipRow, type RetargetOptions, type SourceKind, type Stride } from './types';
 
 const STORE = 'formrig.retarget.options';
 const FILTERS = [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc', 'glb', 'gltf'] }];
@@ -45,11 +45,17 @@ export class RetargetController {
   ghostScale = 1;
   ghostOn = false;
   commands: Set<string> | null = null;
+  optionKeys: Set<string> | null = null;
   private readonly cbs: Array<() => void> = [];
   private chainTicket = 0;
 
   constructor(private readonly deps: ShellDeps, private readonly strip: ClipStrip, private readonly redraw: () => void) {
-    void deps.engine.catalogue().then((c) => { this.commands = new Set(c.commands.map((x) => x.id)); this.emit(); }, () => undefined);
+    void deps.engine.catalogue().then((c) => {
+      this.commands = new Set(c.commands.map((x) => x.id));
+      const opts = c.commands.find((x) => x.id === 'anim.retarget')?.inputSchema.properties?.options?.properties;
+      this.optionKeys = new Set(Object.keys(opts ?? {}));
+      this.emit();
+    }, () => undefined);
   }
 
   onChange(cb: () => void): void { this.cbs.push(cb); }
@@ -59,6 +65,15 @@ export class RetargetController {
   has(id: string): boolean { return this.commands !== null && this.commands.has(id); }
 
   get hasDoc(): boolean { return this.joints.length > 0; }
+
+  supports(key: string): boolean { return this.optionKeys !== null && this.optionKeys.has(key); }
+
+  setStride(patch: Partial<Stride> | null): void {
+    const next = patch === null ? null : { ...(this.options.stride ?? STRIDE_DEFAULT), ...patch };
+    this.options = { ...this.options, stride: next };
+    try { localStorage.setItem(STORE, JSON.stringify(this.options)); } catch { return; }
+    this.emit();
+  }
 
   get sourceReady(): boolean {
     if (this.kind === 'library') return this.library[this.libIndex] !== undefined;
@@ -213,8 +228,7 @@ export class RetargetController {
   }
 
   private args(): Record<string, unknown> {
-    const o = this.options;
-    return { feet: o.feet, root_motion: o.root_motion, scale: o.scale, pose: o.pose };
+    return optionArgs(this.options, this.optionKeys);
   }
 
   private sourceArg(): Record<string, unknown> | null {
@@ -261,7 +275,13 @@ export class RetargetController {
       this.ghostScale = out.scale;
       const text = `${t('Retargeted')}${added ? `: ${added}` : ''}`;
       const s = out.slide;
-      this.status = s ? `${text} · ${t('Foot slide')} ${s.source.toFixed(1)} ${t('source')}, ${s.before.toFixed(1)} ${t('before')}, ${s.after.toFixed(1)} ${t('after')} mm` : text;
+      const parts = [text];
+      if (s) parts.push(`${t('Foot slide')} ${s.source.toFixed(1)} ${t('source')}, ${s.before.toFixed(1)} ${t('before')}, ${s.after.toFixed(1)} ${t('after')} mm`);
+      if (out.plants !== null) parts.push(`${t('Plants')} ${out.plants}`);
+      if (out.twistJoints) parts.push(`${t('Twist joints')} ${out.twistJoints}${out.twistError !== null ? `, ${out.twistError.toFixed(2)} ${t('deg error')}` : ''}`);
+      if (out.legs > 0) parts.push(`${t('Legs planted')} ${out.legs}`);
+      if (out.stride !== null) parts.push(`${t('Stride')} x${out.stride.toFixed(2)}`);
+      this.status = parts.join(' · ');
       this.deps.toast(text);
     });
   }
@@ -276,7 +296,7 @@ export class RetargetController {
       const before = new Set(this.clips.map((c) => c.name));
       const out = readBatch(await this.deps.engine.call('anim.retarget.batch', { paths, options: this.args() }));
       const added = await this.land(before, out.selected);
-      const text = `${out.added.length} ${t('clips retargeted')}${out.failed ? ` · ${out.failed} ${t('failed')}` : ''}`;
+      const text = `${tn(out.added.length, '{n} clip retargeted', '{n} clips retargeted')}${out.failed ? ` · ${out.failed} ${t('failed')}` : ''}`;
       this.status = `${text}${added ? `: ${added}` : ''}`;
       this.failed = out.added.length === 0;
       this.deps.toast(text, out.added.length === 0 ? 'error' : 'info');

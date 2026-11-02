@@ -49,9 +49,19 @@ export interface FaceInfo {
   tier: Tier | null;
   joints: string[];
   target: Vec3 | null;
+  lookType: LookType | null;
+  mouth: MouthInfo | null;
 }
 
-export const EMPTY_FACE: FaceInfo = { parts: [], landmarks: new Map(), tier: null, joints: [], target: null };
+export type LookType = 'bone' | 'expression';
+export const LOOK_TYPES: Array<[LookType, string]> = [['bone', 'Eye joints'], ['expression', 'Look shapes']];
+
+export type Stylized = 'auto' | 'off' | 'force';
+export const STYLIZED: Array<[Stylized, string]> = [['auto', 'Auto'], ['off', 'Off'], ['force', 'On']];
+
+export interface MouthInfo { source: string; lipsPresent: boolean; confidence: number; needsManual: boolean }
+
+export const EMPTY_FACE: FaceInfo = { parts: [], landmarks: new Map(), tier: null, joints: [], target: null, lookType: null, mouth: null };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -92,7 +102,18 @@ export function readFace(raw: unknown): FaceInfo {
   const tier = typeof root.tier === 'string' && (TIERS as readonly string[]).includes(root.tier) ? (root.tier as Tier) : null;
   const joints = Array.isArray(root.joints) ? root.joints.filter((j): j is string => typeof j === 'string') : [];
   const look = isRecord(root.lookat) ? vec(root.lookat.target) : null;
-  return { parts: readParts(root), landmarks, tier, joints, target: look };
+  const lt = isRecord(root.lookat) ? root.lookat.type : null;
+  return { parts: readParts(root), landmarks, tier, joints, target: look, lookType: lt === 'bone' || lt === 'expression' ? lt : null, mouth: readMouth(root.mouth ?? (isRecord(root.landmarks) ? root.landmarks.mouth : null)) };
+}
+
+export function readMouth(raw: unknown): MouthInfo | null {
+  if (!isRecord(raw)) return null;
+  return {
+    source: typeof raw.source === 'string' ? raw.source : '',
+    lipsPresent: raw.lipsPresent !== false,
+    confidence: typeof raw.confidence === 'number' && Number.isFinite(raw.confidence) ? raw.confidence : 1,
+    needsManual: raw.needs_manual === true,
+  };
 }
 
 export interface AddonInfo {

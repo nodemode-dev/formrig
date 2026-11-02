@@ -2,12 +2,12 @@ import './motion.css';
 import '../export/export.css';
 import type { ShellDeps } from '../../shell/deps';
 import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setValue } from '../../ui/dom';
-import { onLanguage, t } from '../../ui/i18n';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import { applyLabels, opt, row } from '../skin/labels';
 import type { RigController } from '../rig';
 import type { AddonInfo } from '../lipsync/types';
 import { ExportData } from '../export/controller';
-import { FMT_LABEL, FMT_ORDER, PLAIN, readRun, type Finding, type Fmt, type Profile } from '../export/types';
+import { FMT_LABEL, FMT_ORDER, PLAIN, POSE_MODES, readRun, SKIN_BAKES, TEXTURE_MODES, type Finding, type Fmt, type PoseBake, type Profile, type TextureReport } from '../export/types';
 import { AddonMissing, installUsd, postUsd, removeUsd, usdAddon } from '../export/usd';
 
 const SEL_KEY = 'formrig.export.target';
@@ -17,7 +17,7 @@ const AXIS: Array<[string, string]> = [['y_up', 'Y up'], ['z_up', 'Z up']];
 const UNIT: Array<[string, string]> = [['m', 'Metres'], ['cm', 'Centimetres']];
 const INFL: Array<[string, string]> = [['keep', 'Keep'], ['4', '4 per vertex'], ['8', '8 per vertex'], ['12', '12 per vertex']];
 
-interface Chosen { axis: string; unit: string; influences: string }
+interface Chosen { axis: string; unit: string; influences: string; pose: string; skin_bake: string; arm: string; textures: string }
 
 const META_KEY = 'formrig.motion.vrmmeta';
 const FLAGS: Array<{ id: string; label: string }> = [
@@ -60,8 +60,26 @@ function loadMeta(): Meta {
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+function bakeText(b: PoseBake | null): string {
+  if (!b) return '';
+  const parts: string[] = [];
+  if (b.before !== null && b.after !== null) parts.push(`${t('Arms')} ${b.before.toFixed(1)} ${t('to')} ${b.after.toFixed(1)} ${t('deg')}`);
+  if (b.moved > 0) parts.push(tn(b.moved, '{n} vertex moved', '{n} vertices moved'));
+  if (b.armpit !== null) parts.push(`${t('Armpit volume')} ${Math.round(b.armpit * 100)} %`);
+  if (b.pinch) parts.push(t('The armpit may pinch. Try the volume keeping skin or a smaller arm angle.'));
+  return parts.join(' · ');
+}
+
+function textureText(x: TextureReport | null): string {
+  if (!x || (x.attached === 0 && x.dropped.length === 0)) return '';
+  const parts = [tn(x.attached, '{n} texture written', '{n} textures written')];
+  if (x.folder) parts.push(`${t('Folder')} ${x.folder}`);
+  if (x.dropped.length) parts.push(`${t('Left out')}: ${x.dropped.join(', ')}`);
+  return parts.join(' · ');
+}
+
 function loadChosen(): Chosen {
-  const d: Chosen = { axis: '', unit: '', influences: 'keep' };
+  const d: Chosen = { axis: '', unit: '', influences: 'keep', pose: 'auto', skin_bake: 'dqs', arm: '45', textures: 'copy' };
   try {
     const raw = localStorage.getItem(OPT_KEY);
     return raw ? { ...d, ...(JSON.parse(raw) as Partial<Chosen>) } : d;
@@ -95,6 +113,7 @@ export class ExportPane {
   private readonly note: HTMLElement;
   private readonly metaBox: HTMLElement;
   private readonly optsBox: HTMLElement;
+  private readonly arm: HTMLInputElement;
   private readonly picks = new Map<string, HTMLSelectElement>();
   private readonly usdBox: HTMLElement;
   private readonly usdLabel: HTMLElement;
@@ -125,6 +144,10 @@ export class ExportPane {
       row('Axis', `<select class="cv-input frg-ws-dsel" data-native data-pick="axis" aria-label="Axis">${AXIS.map(([v, l]) => opt(v, l)).join('')}</select>`) +
       row('Unit', `<select class="cv-input frg-ws-dsel" data-native data-pick="unit" aria-label="Unit">${UNIT.map(([v, l]) => opt(v, l)).join('')}</select>`) +
       row('Influences', `<select class="cv-input frg-ws-dsel" data-native data-pick="influences" aria-label="Influences">${INFL.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Pose', `<select class="cv-input frg-ws-dsel" data-native data-pick="pose" aria-label="Pose">${POSE_MODES.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Arm angle (deg)', '<input type="number" class="cv-input frg-ws-num" data-arm min="10" max="80" step="1" aria-label="Arm angle (deg)">') +
+      row('Textures', `<select class="cv-input frg-ws-dsel" data-native data-pick="textures" aria-label="Textures">${TEXTURE_MODES.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Posing skin', `<select class="cv-input frg-ws-dsel" data-native data-pick="skin_bake" aria-label="Posing skin">${SKIN_BAKES.map(([v, l]) => opt(v, l)).join('')}</select>`) +
       '</div>' +
       '<div class="frg-ws-exp-usd" data-off="1"><div class="frg-ws-exp-usd-main"><div class="frg-ws-exp-usd-text"></div><div class="frg-ws-exp-bar"><i></i></div></div>' +
       '<button type="button" class="frg-ws-act" data-act="usd" data-off="1"><span></span></button></div>' +
@@ -144,6 +167,12 @@ export class ExportPane {
     const root = q(host, '.frg-ws-exp');
     this.targets = q(root, '.frg-ws-exp-targets');
     this.optsBox = q(root, '.frg-ws-exp-opts');
+    this.arm = q(root, '[data-arm]');
+    this.arm.addEventListener('change', () => {
+      const v = this.arm.valueAsNumber;
+      if (Number.isFinite(v)) { this.chosen = { ...this.chosen, arm: String(Math.min(80, Math.max(10, Math.round(v)))) }; this.store(OPT_KEY, JSON.stringify(this.chosen)); this.schedule(); }
+      this.paint();
+    });
     root.querySelectorAll<HTMLSelectElement>('[data-pick]').forEach((n) => this.picks.set(n.dataset.pick ?? '', n));
     this.usdBox = q(root, '.frg-ws-exp-usd');
     this.usdLabel = q(root, '.frg-ws-exp-usd-text');
@@ -296,6 +325,13 @@ export class ExportPane {
     if (p.free.includes('unit') && this.chosen.unit) o.unit = this.chosen.unit;
     if (p.allowed.includes(Number(this.chosen.influences))) o.influences = Number(this.chosen.influences);
     if (p.formats.length > 1) o.format = this.fmt;
+    const keys = this.data.optionKeys;
+    if (p.aPose && this.chosen.pose !== 'auto' && keys.has('pose')) {
+      o.pose = this.chosen.pose;
+      if (this.chosen.pose === 'a' && keys.has('a_degrees')) o.a_degrees = Number(this.chosen.arm);
+    }
+    if (p.aPose && this.chosen.skin_bake !== 'dqs' && keys.has('skin_bake')) o.skin_bake = this.chosen.skin_bake;
+    if (this.fmt === 'fbx' && this.chosen.textures !== 'copy' && keys.has('textures')) o.textures = this.chosen.textures;
     return o;
   }
 
@@ -396,7 +432,7 @@ export class ExportPane {
           this.findings = [...reply.findings].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
           this.checked = true;
         }
-        if (reply) this.status = reply.written ? reply.fixed.join(' · ') : reply.message;
+        if (reply) this.status = reply.written ? [...reply.fixed, bakeText(reply.bake), textureText(reply.textures)].filter(Boolean).join(' · ') : reply.message;
       }
     } catch (err) {
       this.status = message(err);
@@ -441,6 +477,17 @@ export class ExportPane {
     }
     const inflPick = this.picks.get('influences');
     if (inflPick) Array.from(inflPick.options).forEach((o) => { const off = plain ? o.value !== 'keep' : !p.allowed.includes(Number(o.value)); if (o.disabled !== off) o.disabled = off; });
+    const posable = !plain && p.aPose;
+    const keys = this.data.optionKeys;
+    const poseOk = posable && keys.has('pose');
+    const poseSel = this.picks.get('pose');
+    if (poseSel) { setValue(poseSel, this.chosen.pose); setDisabled(poseSel, !poseOk); }
+    setValue(this.arm, this.chosen.arm);
+    setDisabled(this.arm, !poseOk || this.chosen.pose !== 'a' || !keys.has('a_degrees'));
+    const bakeSel = this.picks.get('skin_bake');
+    if (bakeSel) { setValue(bakeSel, this.chosen.skin_bake); setDisabled(bakeSel, !posable || !keys.has('skin_bake')); }
+    const texSel = this.picks.get('textures');
+    if (texSel) { setValue(texSel, this.chosen.textures); setDisabled(texSel, plain || this.fmt !== 'fbx' || !keys.has('textures')); }
     const usd = this.fmt === 'usd';
     this.usdBox.dataset.off = usd ? '0' : '1';
     const info = this.usd;
@@ -478,7 +525,11 @@ export class ExportPane {
     const checkable = this.checkable();
     setHidden(this.issueNote, this.findings.length > 0);
     setText(this.issueNote, !checkable ? (plain ? t('Pick a target to run checks') : t('Not available in this engine')) : this.checking ? t('Checking') : this.checked ? t('No problems found') : '');
-    const parts = [[count('error'), 'errors'], [count('warning'), 'warnings'], [count('info'), 'notes']].filter(([n]) => (n as number) > 0).map(([n, w]) => `${n} ${t(w as string)}`);
+    const parts = [
+      count('error') > 0 ? tn(count('error'), '{n} error', '{n} errors') : '',
+      count('warning') > 0 ? tn(count('warning'), '{n} warning', '{n} warnings') : '',
+      count('info') > 0 ? tn(count('info'), '{n} note', '{n} notes') : '',
+    ].filter(Boolean);
     setText(this.sum, parts.join(' · '));
     setDisabled(this.checkBtn, !this.rig.hasMesh || !checkable || this.checking);
     const missing = plain ? (vrm && !this.data.caps.vrm) : !this.data.caps.run;

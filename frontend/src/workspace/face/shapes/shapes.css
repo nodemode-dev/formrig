@@ -37,7 +37,8 @@
 .frg-fs-qa > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frg-ws-item.is-warn .frg-fs-qa-v { color: var(--warn); }
 .frg-fs-qa-v { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.frg-fs-status { min-height: calc(var(--ctl-sm) * 2); }
+.frg-fs-reason { flex: none; height: calc(var(--fs-11) * 4 * 1.4); overflow: hidden; padding: 0 var(--space-2); font-size: var(--fs-11); line-height: 1.4; color: var(--text-muted); text-align: left; }
+.frg-fs-status { min-height: calc(var(--ctl-sm) * 3); }
 .frg-fs-ring { position: absolute; top: 0; left: 0; width: var(--d, 96px); height: var(--d, 96px); box-sizing: border-box; border: 1.5px solid var(--accent-color); border-radius: var(--radius-pill); box-shadow: 0 0 0 1px var(--canvas-bg); pointer-events: none; z-index: var(--z-raised); }
 .frg-fs-ring.is-twin { border-style: dashed; border-color: var(--text-primary); }
 .frg-fs-ring[hidden] { display: none; }

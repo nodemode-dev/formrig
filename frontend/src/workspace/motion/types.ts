@@ -8,7 +8,60 @@ export type ColliderShape =
 
 export interface Collider { name: string; joint: string; shape: ColliderShape }
 
-export interface SpringState { colliders: Collider[]; groups: Array<{ name: string; colliders: string[] }>; springs: SpringChain[] }
+export interface SpringGrid { name: string; chains: string[]; links: number; loop: boolean }
+
+export interface Jiggle { name: string; joint: string; preset: string }
+
+export interface SpringState { colliders: Collider[]; groups: Array<{ name: string; colliders: string[] }>; springs: SpringChain[]; grids: SpringGrid[]; jiggle: Jiggle[] }
+
+export const EMPTY_STATE: SpringState = { colliders: [], groups: [], springs: [], grids: [], jiggle: [] };
+
+export interface ColumnFit { name: string; percent: number; flagged: boolean }
+
+export interface GridFit { grid: string; columns: ColumnFit[]; warning: string }
+
+export interface Budget { ok: boolean; over: string[]; transforms: number; colliders: number }
+
+export const JIGGLE_PRESETS: Array<[string, string]> = [['breast', 'Chest'], ['belly', 'Belly'], ['cheek', 'Cheek'], ['custom', 'Custom']];
+
+const named = (v: unknown): Array<[string, Record<string, unknown>]> => {
+  if (Array.isArray(v)) return v.map((x): [string, Record<string, unknown>] => { const o = rec(x); return [str(o.name), o]; }).filter(([n]) => n);
+  return Object.entries(rec(v)).map(([k, x]): [string, Record<string, unknown>] => { const o = rec(x); return [str(o.name) || k, o]; });
+};
+
+export function readGrids(raw: unknown): SpringGrid[] {
+  return named(raw).map(([name, o]) => ({
+    name,
+    chains: arr(o.chains).map(str).filter(Boolean),
+    links: typeof o.links === 'number' ? o.links : arr(o.links).length,
+    loop: o.loop === true,
+  }));
+}
+
+export function readJiggle(raw: unknown): Jiggle[] {
+  return named(raw).map(([name, o]) => ({ name, joint: str(o.joint), preset: str(o.preset) }));
+}
+
+export function readFit(raw: unknown, grid: string): GridFit {
+  const r = rec(raw);
+  const src = Array.isArray(r.columns) ? r.columns : arr(r.chains);
+  return {
+    grid,
+    columns: src.map((c) => { const o = rec(c); return { name: str(o.name ?? o.chain), percent: num(o.rms_percent), flagged: o.flagged === true }; }).filter((c) => c.name),
+    warning: str(r.warning),
+  };
+}
+
+export function readBudget(raw: unknown): Budget | null {
+  const b = rec(rec(raw).budget);
+  if (Object.keys(b).length === 0) return null;
+  return {
+    ok: b.ok !== false,
+    over: arr(b.over_budget).map((x) => (typeof x === 'string' ? x : str(rec(x).name))).filter(Boolean),
+    transforms: num(b.transforms_per_component),
+    colliders: num(b.global_colliders),
+  };
+}
 
 export interface StepJoint { index: number; name: string; local: number[] }
 
@@ -50,6 +103,8 @@ export function readState(raw: unknown): SpringState {
   const top = rec(raw);
   const r = Object.keys(rec(top.spring)).length ? rec(top.spring) : Object.keys(rec(top.state)).length ? rec(top.state) : top;
   return {
+    grids: readGrids(r.grids),
+    jiggle: readJiggle(r.jiggle),
     colliders: arr(r.colliders).map((c) => { const o = rec(c); return { name: str(o.name), joint: str(o.joint), shape: shapeOf(o.shape) }; }).filter((c) => c.name),
     groups: arr(r.colliderGroups).map((g) => { const o = rec(g); return { name: str(o.name), colliders: arr(o.colliders).map(str) }; }),
     springs: arr(r.springs).map((s) => {
