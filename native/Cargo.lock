@@ -102,13 +102,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-anim"
+version = "0.2.0"
+dependencies = [
+ "frg-core",
+ "glam",
+]
+
+[[package]]
 name = "frg-commands"
 version = "0.2.0"
 dependencies = [
  "frg-analyze",
+ "frg-anim",
  "frg-core",
  "frg-io",
+ "frg-quality",
  "frg-rig",
+ "frg-skin",
+ "frg-weights",
  "glam",
  "serde",
  "serde_json",
@@ -146,7 +158,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-quality"
+version = "0.2.0"
+dependencies = [
+ "frg-core",
+ "glam",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-rig"
+version = "0.2.0"
+dependencies = [
+ "frg-core",
+ "glam",
+]
+
+[[package]]
+name = "frg-skin"
+version = "0.2.0"
+dependencies = [
+ "frg-core",
+ "glam",
+]
+
+[[package]]
+name = "frg-weights"
 version = "0.2.0"
 dependencies = [
  "frg-core",

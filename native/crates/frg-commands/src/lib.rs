@@ -1,11 +1,15 @@
+mod anim_cmds;
 mod args;
 mod doc_cmds;
 mod file_cmds;
 mod history;
 mod history_cmds;
 mod mesh_cmds;
+mod quality_cmds;
 mod rig_cmds;
+mod skin_cmds;
 mod system_cmds;
+mod weights_cmds;
 
 use std::sync::LazyLock;
 
@@ -23,6 +27,8 @@ pub enum Group {
     Doc,
     History,
     Rig,
+    Skin,
+    Anim,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Default)]
@@ -106,6 +112,10 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(mesh_cmds::commands());
     all.extend(history_cmds::commands());
     all.extend(rig_cmds::commands());
+    all.extend(skin_cmds::commands());
+    all.extend(weights_cmds::commands());
+    all.extend(quality_cmds::commands());
+    all.extend(anim_cmds::commands());
     all
 });
 

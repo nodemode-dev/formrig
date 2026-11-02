@@ -78,6 +78,8 @@ pub struct Document {
     pub skeleton: Option<Skeleton>,
     pub warnings: Vec<String>,
     pub rig: crate::Rig,
+    pub clips: Vec<crate::Clip>,
+    pub skin_locks: Vec<usize>,
 }
 
 impl Document {
