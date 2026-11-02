@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core import config, quiet_log
 from app.core.isolation import CrossOriginIsolation
 from app.core.local_guard import LocalGuard
-from app.routers import engine, events, library, system
+from app.routers import addons, audio, engine, events, face, library, system
 from app.services import events as bus
 
 mimetypes.add_type("text/javascript", ".js")
@@ -33,6 +33,10 @@ app.include_router(system.router, prefix="/api")
 app.include_router(engine.router, prefix="/api/engine")
 app.include_router(events.router, prefix="/api")
 app.include_router(library.router, prefix="/api/library")
+app.include_router(addons.router, prefix="/api/addons")
+app.include_router(face.router, prefix="/api/face")
+app.include_router(audio.router, prefix="/api/audio")
+app.include_router(audio.lipsync_router, prefix="/api/lipsync")
 
 dist = config.dist_dir()
 if dist is not None:
