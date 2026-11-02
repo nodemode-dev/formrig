@@ -219,6 +219,10 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
         }
         root.insert("skins".into(), json!([skin]));
     }
+    let clips = animations(doc, &mut b);
+    if !clips.is_empty() {
+        root.insert("animations".into(), Value::Array(clips));
+    }
     if !b.bin.is_empty() {
         while !b.bin.len().is_multiple_of(4) {
             b.bin.push(0);
@@ -232,6 +236,51 @@ fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, Vec<u8>), S
         root.insert("accessors".into(), Value::Array(b.accessors));
     }
     Ok((Value::Object(root), b.bin))
+}
+
+fn animations(doc: &Document, b: &mut Builder) -> Vec<Value> {
+    let Some(skeleton) = doc.skeleton.as_ref() else { return Vec::new() };
+    let mut out = Vec::new();
+    for clip in &doc.clips {
+        let mut samplers: Vec<Value> = Vec::new();
+        let mut channels: Vec<Value> = Vec::new();
+        for track in &clip.tracks {
+            let Some(joint) = skeleton.joints.iter().find(|j| j.name == track.joint) else { continue };
+            let n = track.times.len().min(track.rotations.len());
+            let keep: Vec<usize> = (0..n).filter(|i| *i == 0 || track.times[*i] > track.times[*i - 1]).collect();
+            if keep.is_empty() {
+                continue;
+            }
+            let times: Vec<f32> = keep.iter().map(|i| track.times[*i]).collect();
+            let bounds = (vec![times[0]], vec![times[times.len() - 1]]);
+            let input = b.floats(&times, None, times.len(), "SCALAR", Some(bounds));
+            let rot: Vec<f32> = keep
+                .iter()
+                .flat_map(|i| {
+                    let q = track.rotations[*i];
+                    let len = q.iter().map(|x| x * x).sum::<f32>().sqrt();
+                    if len > 1e-12 {
+                        q.map(|x| x / len)
+                    } else {
+                        [0.0, 0.0, 0.0, 1.0]
+                    }
+                })
+                .collect();
+            let output = b.floats(&rot, None, times.len(), "VEC4", None);
+            samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
+            channels.push(json!({"sampler": samplers.len() - 1, "target": {"node": joint.node, "path": "rotation"}}));
+            if track.translations.len() >= n && n > 0 {
+                let tr: Vec<f32> = keep.iter().flat_map(|i| track.translations[*i]).collect();
+                let output = b.floats(&tr, None, times.len(), "VEC3", None);
+                samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
+                channels.push(json!({"sampler": samplers.len() - 1, "target": {"node": joint.node, "path": "translation"}}));
+            }
+        }
+        if !channels.is_empty() {
+            out.push(json!({"name": clip.name, "samplers": samplers, "channels": channels}));
+        }
+    }
+    out
 }
 
 fn pad(buf: &mut Vec<u8>, with: u8) {

@@ -13,7 +13,7 @@ from app.services import engine
 
 router = APIRouter()
 
-EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".stl", ".ply", ".vrm", ".frig"}
+EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".stl", ".ply", ".vrm", ".frig", ".bvh"}
 UPLOAD_LIMIT = 2 * 1024 * 1024 * 1024
 CHUNK = 1024 * 1024
 _UNSAFE = re.compile(r"[^A-Za-z0-9._ -]")
@@ -75,7 +75,7 @@ def weights(joint: int = Query(-1, ge=-1, le=65535)) -> Response:
 
 
 @router.post("/upload", dependencies=[Depends(require_window)])
-async def upload(request: Request, file: UploadFile) -> dict:
+async def upload(request: Request, file: UploadFile, purpose: str = Query("open", pattern="^(open|clip)$")) -> dict:
     _guard()
     name = safe_name(file.filename)
     ext = Path(name).suffix.lower()
@@ -101,5 +101,10 @@ async def upload(request: Request, file: UploadFile) -> dict:
     except BaseException:
         target.unlink(missing_ok=True)
         raise
-    command = "file.open" if ext == ".frig" else "file.import"
+    if purpose == "clip":
+        command = "anim.import"
+    elif ext == ".bvh":
+        raise HTTPException(status_code=415, detail="a BVH file holds motion only; import it as a clip")
+    else:
+        command = "file.open" if ext == ".frig" else "file.import"
     return await run_in_threadpool(engine.dispatch, command, {"path": str(target)})

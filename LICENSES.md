@@ -54,6 +54,12 @@ Tauri 2, tauri-plugin-shell and tauri-plugin-dialog are MIT OR Apache-2.0.
 
 Build only: maturin 1.11.5 (MIT OR Apache-2.0); PyInstaller 6.22.3 (GPL-2.0 with the bootloader exception, which allows the frozen app to be distributed under any licence; PyInstaller itself is a build tool and its GPL code does not ship).
 
+## Bundled motion data (assets/clips)
+
+| Item | Licence | Obligation |
+| --- | --- | --- |
+| 100STYLE dataset, 6 trimmed BVH clips, Ian Mason, https://www.ianxmason.com/100style/ | CC BY 4.0 | credit "The 100STYLE Dataset - Ian Mason", state the changes (trimmed to 299 frames); see `assets/clips/CREDITS.md` |
+
 ## Not used, by policy
 
 Autodesk FBX SDK, Blender and `bpy`, PyMeshLab, MeshLib, pymeshfix, TetGen, CGAL, Pinocchio's library, SMPL and SMPL-X, AMASS, LAFAN1, Bandai Namco motion data, Mixamo animations, MetaHuman assets, non-commercial model weights. Reasons and sources: `DEV_PLAN.md` (planning sidecar), Dependencies to clear.

@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use frg_core::{Document, Joint, Material, Mesh, Morph, Node, Skeleton, SkinSet};
+use frg_core::{Clip, Document, Joint, Material, Mesh, Morph, Node, Skeleton, SkinSet, Track};
+
+type Keys = (Vec<f32>, Vec<[f32; 4]>, Vec<[f32; 3]>);
 
 const MAX_DATA_URI: usize = 256 << 20;
 const MAX_BUFFER: u64 = 512 << 20;
@@ -196,6 +198,57 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         let made = built[&key].clone();
         doc.nodes[node.index()].skinned = made.iter().any(|m| doc.meshes[*m].skinned());
         doc.nodes[node.index()].meshes = made;
+    }
+    if doc.skeleton.is_some() {
+        for (ai, anim) in src.animations().enumerate() {
+            let mut found: std::collections::BTreeMap<usize, Keys> = std::collections::BTreeMap::new();
+            for channel in anim.channels() {
+                let node = channel.target().node().index();
+                if !joint_of.contains_key(&node) {
+                    continue;
+                }
+                let cubic = channel.sampler().interpolation() == gltf::animation::Interpolation::CubicSpline;
+                let reader = channel.reader(data);
+                let Some(times) = reader.read_inputs().map(|it| it.collect::<Vec<f32>>()) else { continue };
+                let slot = found.entry(node).or_default();
+                match reader.read_outputs() {
+                    Some(gltf::animation::util::ReadOutputs::Rotations(r)) if channel.target().property() == gltf::animation::Property::Rotation => {
+                        let all: Vec<[f32; 4]> = r.into_f32().collect();
+                        let values: Vec<[f32; 4]> = if cubic { all.iter().skip(1).step_by(3).copied().collect() } else { all };
+                        if values.len() == times.len() {
+                            slot.0 = times;
+                            slot.1 = values;
+                        }
+                    }
+                    Some(gltf::animation::util::ReadOutputs::Translations(t)) if channel.target().property() == gltf::animation::Property::Translation => {
+                        let all: Vec<[f32; 3]> = t.collect();
+                        let values: Vec<[f32; 3]> = if cubic { all.iter().skip(1).step_by(3).copied().collect() } else { all };
+                        if values.len() == times.len() {
+                            if slot.0.is_empty() {
+                                slot.0 = times;
+                            }
+                            slot.2 = values;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let mut clip = Clip { name: anim.name().map_or_else(|| format!("Clip {}", ai + 1), str::to_string), source: "glTF".into(), fps: 30.0, ..Clip::default() };
+            for (node, (times, mut rotations, translations)) in found {
+                if times.is_empty() {
+                    continue;
+                }
+                if rotations.len() != times.len() {
+                    rotations = vec![doc.nodes[node].rotation; times.len()];
+                }
+                let translations = if translations.len() == times.len() { translations } else { Vec::new() };
+                clip.duration = clip.duration.max(times[times.len() - 1]);
+                clip.tracks.push(Track { joint: doc.nodes[node].name.clone(), times, rotations, translations });
+            }
+            if !clip.tracks.is_empty() {
+                doc.clips.push(clip);
+            }
+        }
     }
     if doc.meshes.is_empty() && doc.nodes.is_empty() {
         return Err("the glTF file has no meshes".into());

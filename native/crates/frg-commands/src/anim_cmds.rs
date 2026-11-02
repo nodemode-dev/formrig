@@ -1,5 +1,218 @@
-use crate::Command;
+use frg_core::{Clip, Document};
+use serde_json::{json, Value};
+
+use crate::doc_cmds::summary_of;
+use crate::{args, no_args, Command, CommandError, Group, Session, READ, WRITE};
+
+fn list_of(doc: &Document) -> Vec<Value> {
+    doc.clips
+        .iter()
+        .enumerate()
+        .map(|(index, c)| json!({"index": index, "name": c.name, "source": c.source, "fps": c.fps, "duration": c.duration, "tracks": c.tracks.len()}))
+        .collect()
+}
+
+fn with_clips(s: &Session) -> Value {
+    let mut out = summary_of(s);
+    out["clips"] = Value::Array(list_of(&s.doc));
+    out
+}
+
+fn unique(doc: &Document, name: &str) -> String {
+    if !doc.clips.iter().any(|c| c.name == name) {
+        return name.to_string();
+    }
+    (2..).map(|n| format!("{name} {n}")).find(|c| !doc.clips.iter().any(|x| x.name == *c)).unwrap_or_else(|| name.to_string())
+}
+
+fn index_arg(s: &Session, a: &Value) -> Result<usize, CommandError> {
+    let i = a.get("index").and_then(Value::as_u64).ok_or_else(|| CommandError::new("bad_args", "index must be a non-negative integer"))? as usize;
+    if i >= s.doc.clips.len() {
+        return Err(CommandError::new("bad_index", format!("there is no clip {i}; the document has {}", s.doc.clips.len())));
+    }
+    Ok(i)
+}
+
+fn import_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {"path": {"type": "string", "description": "Absolute path of an FBX with animation or a BVH file."}},
+        "required": ["path"],
+        "additionalProperties": false
+    })
+}
+
+fn index_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {"index": {"type": "integer", "description": "Clip index from anim.list."}},
+        "required": ["index"],
+        "additionalProperties": false
+    })
+}
+
+fn rename_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {"index": {"type": "integer", "description": "Clip index from anim.list."}, "name": {"type": "string", "description": "New clip name."}},
+        "required": ["index", "name"],
+        "additionalProperties": false
+    })
+}
+
+fn pose_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "clip": {"type": "integer", "description": "Clip index; the rest pose when absent."},
+            "time": {"type": "number", "description": "Seconds into the clip."}
+        },
+        "required": [],
+        "additionalProperties": false
+    })
+}
+
+fn import(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let path = args::file_path(a, "path", None)?;
+    if !std::path::Path::new(&path).exists() {
+        return Err(CommandError::new("not_found", format!("{path} does not exist")));
+    }
+    if s.doc.skeleton.is_none() {
+        return Err(CommandError::new("no_skeleton", "build a skeleton (rig.build) or import a rigged model before importing a clip"));
+    }
+    let motions = frg_io::import_motions(&path).map_err(|e| CommandError::new("import_failed", e))?;
+    let mut next = s.doc.clone();
+    let mut mapped = 0;
+    let mut unmapped: Vec<String> = Vec::new();
+    for (k, motion) in motions.iter().enumerate() {
+        let done = frg_anim::retarget(&next, motion).map_err(|e| CommandError::new("retarget_failed", e))?;
+        let mut clip: Clip = done.clip;
+        clip.name = unique(&next, &clip.name);
+        next.clips.push(clip);
+        if k == 0 {
+            mapped = done.mapped;
+            unmapped = done.unmapped;
+        }
+    }
+    next.dirty = true;
+    s.replace("Import Clip", next);
+    Ok(json!({"clips": list_of(&s.doc), "mapped": mapped, "unmapped": unmapped}))
+}
+
+fn rom(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
+    let clip = frg_anim::range_of_motion(&s.doc).map_err(|e| CommandError::new("rom_failed", e))?;
+    let mut next = s.doc.clone();
+    next.clips.retain(|c| c.name != frg_anim::ROM_NAME);
+    next.clips.push(clip);
+    next.dirty = true;
+    s.replace("Range of Motion", next);
+    Ok(with_clips(s))
+}
+
+fn list(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
+    Ok(json!({"clips": list_of(&s.doc)}))
+}
+
+fn remove(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let i = index_arg(s, a)?;
+    let mut next = s.doc.clone();
+    next.clips.remove(i);
+    next.dirty = true;
+    s.replace("Remove Clip", next);
+    Ok(with_clips(s))
+}
+
+fn rename(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let i = index_arg(s, a)?;
+    let name = args::string(a, "name")?.trim().to_string();
+    if name.is_empty() {
+        return Err(CommandError::new("bad_args", "name must not be empty"));
+    }
+    let mut next = s.doc.clone();
+    next.clips[i].name = name;
+    next.dirty = true;
+    s.replace("Rename Clip", next);
+    Ok(with_clips(s))
+}
+
+fn pose(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let clip = match a.get("clip").and_then(Value::as_u64) {
+        Some(i) => Some(s.doc.clips.get(i as usize).ok_or_else(|| CommandError::new("bad_index", format!("there is no clip {i}")))?),
+        None => None,
+    };
+    let time = a.get("time").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+    let positions = frg_anim::joint_positions(&s.doc, clip, time).map_err(|e| CommandError::new("pose_failed", e))?;
+    let names: Vec<&str> = s.doc.skeleton.iter().flat_map(|k| k.joints.iter().map(|j| j.name.as_str())).collect();
+    Ok(json!({"joints": names.iter().zip(positions).map(|(n, p)| json!({"name": n, "position": p})).collect::<Vec<_>>()}))
+}
 
 pub(crate) fn commands() -> Vec<Command> {
-    Vec::new()
+    vec![
+        Command {
+            id: "anim.import",
+            mcp: "anim_import",
+            group: Group::Anim,
+            label: "Import Clip",
+            description: "Import an animation from an FBX (ufbx, animation only files allowed) or a BVH file and retarget it to the current skeleton: names are mapped (Mixamo and Xsens names to the VRM humanoid names, identical names), rotations are transferred as world frame deltas from each rest pose, hips translation is scaled by the hip height ratio and unmapped joints keep rest. Returns the clip list, the mapped joint count and the unmapped source names.",
+            keys: &[],
+            hints: WRITE,
+            schema: import_schema,
+            run: import,
+        },
+        Command {
+            id: "anim.rom",
+            mcp: "anim_rom",
+            group: Group::Anim,
+            label: "Range of Motion Clip",
+            description: "Generate a Range of motion clip for the current skeleton: shoulder raise and forward, elbow 140, wrist 70, hip flexion 100 and abduction 45, knee 130, spine bend 30, neck turn 60 each way. Replaces an earlier one. Returns doc.summary plus the clip list.",
+            keys: &[],
+            hints: WRITE,
+            schema: no_args,
+            run: rom,
+        },
+        Command {
+            id: "anim.list",
+            mcp: "anim_list",
+            group: Group::Anim,
+            label: "List Clips",
+            description: "The clips of the document: index, name, source, fps, duration and track count.",
+            keys: &[],
+            hints: READ,
+            schema: no_args,
+            run: list,
+        },
+        Command {
+            id: "anim.remove",
+            mcp: "anim_remove",
+            group: Group::Anim,
+            label: "Remove Clip",
+            description: "Remove a clip by index. Returns doc.summary plus the clip list.",
+            keys: &[],
+            hints: WRITE,
+            schema: index_schema,
+            run: remove,
+        },
+        Command {
+            id: "anim.rename",
+            mcp: "anim_rename",
+            group: Group::Anim,
+            label: "Rename Clip",
+            description: "Rename a clip by index. Returns doc.summary plus the clip list.",
+            keys: &[],
+            hints: WRITE,
+            schema: rename_schema,
+            run: rename,
+        },
+        Command {
+            id: "anim.pose",
+            mcp: "anim_pose",
+            group: Group::Anim,
+            label: "Sample Pose",
+            description: "World positions of every skeleton joint (metres) at a time of a clip, or at rest when no clip is given.",
+            keys: &[],
+            hints: READ,
+            schema: pose_schema,
+            run: pose,
+        },
+    ]
 }

@@ -44,6 +44,7 @@ rm -rf build/pyinstaller dist-engine
 pyinstaller --noconfirm --clean "$mode" --name formrig-engine \
   --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
   --add-data "$src/frontend/dist${sep}frontend_dist" \
+  --add-data "$src/assets/clips${sep}clips" \
   --collect-submodules app --collect-submodules uvicorn --collect-all frg_engine \
   "${extra[@]}" \
   "$src/backend/formrig_engine.py"

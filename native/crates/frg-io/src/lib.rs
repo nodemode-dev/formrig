@@ -1,5 +1,6 @@
 mod b64;
 mod fbx;
+mod fbx_anim;
 mod gltf_in;
 mod gltf_out;
 mod obj;
@@ -23,6 +24,31 @@ fn single(name: &str, mut mesh: Mesh) -> Document {
     }
     let node = Node { name: name.to_string(), meshes: vec![0], ..Node::default() };
     Document { name: name.to_string(), meshes: vec![mesh], nodes: vec![node], ..Document::default() }
+}
+
+pub const MOTION_EXTENSIONS: [&str; 2] = ["fbx", "bvh"];
+const MAX_MOTION: u64 = 256 * 1024 * 1024;
+
+pub fn import_motions(path: &str) -> Result<Vec<frg_anim::Motion>, String> {
+    let location = Path::new(path);
+    let ext = location.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let stem = location.file_stem().and_then(|s| s.to_str()).unwrap_or("Clip").to_string();
+    let meta = std::fs::metadata(location).map_err(|e| format!("could not read {path}: {e}"))?;
+    if !meta.is_file() || meta.len() > MAX_FILE {
+        return Err(format!("{path} is not a regular file under 1 GB"));
+    }
+    match ext.as_str() {
+        "fbx" => fbx_anim::read(path, &stem),
+        "bvh" => {
+            if meta.len() > MAX_MOTION {
+                return Err(format!("{path} is larger than 256 MB"));
+            }
+            let text = std::fs::read(location).map_err(|e| format!("could not read {path}: {e}"))?;
+            let file = location.file_name().and_then(|f| f.to_str()).unwrap_or(&stem);
+            Ok(vec![frg_anim::parse_bvh(&String::from_utf8_lossy(&text), &stem, file)?])
+        }
+        other => Err(format!("cannot import .{other} motion files; supported: fbx, bvh")),
+    }
 }
 
 pub fn import_file(path: &str) -> Result<Document, String> {

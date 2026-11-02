@@ -22,3 +22,8 @@ Public License 2.0. They are distributed unmodified; their source is the publish
 crates.io.
 
 Fonts. Inter and JetBrains Mono are licensed under the SIL Open Font License 1.1.
+
+Motion data. The clips in assets/clips are cut from The 100STYLE Dataset by Ian Mason
+(https://www.ianxmason.com/100style/), licensed under Creative Commons Attribution 4.0
+International. Each clip is trimmed to 299 frames; nothing else is changed. Details in
+assets/clips/CREDITS.md.

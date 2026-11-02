@@ -21,6 +21,12 @@ pub fn save(doc: &Document, app_version: &str) -> Result<Vec<u8>, String> {
     if doc.rig != frg_core::Rig::default() {
         manifest["rig"] = doc.rig.state();
     }
+    if !doc.clips.is_empty() {
+        manifest["clips"] = Value::Array(doc.clips.iter().map(|c| json!({"name": c.name, "source": c.source, "fps": c.fps})).collect());
+    }
+    if !doc.skin_locks.is_empty() {
+        manifest["skin_locks"] = json!(doc.skin_locks);
+    }
     let manifest = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
     let scene = crate::gltf_out::to_glb(doc)?;
     zip.start_file(MANIFEST, options).map_err(|e| e.to_string())?;
@@ -62,6 +68,23 @@ pub fn open(bytes: Vec<u8>) -> Result<Document, String> {
     doc.source_format = Some(EXTENSION.to_string());
     if let Some(rig) = manifest.get("rig") {
         doc.rig = frg_core::Rig::from_state(rig);
+    }
+    if let Some(meta) = manifest.get("clips").and_then(Value::as_array) {
+        let mut used = vec![false; meta.len()];
+        for clip in &mut doc.clips {
+            let hit = meta.iter().enumerate().find(|(i, m)| !used[*i] && m.get("name").and_then(Value::as_str) == Some(clip.name.as_str()));
+            if let Some((i, m)) = hit {
+                used[i] = true;
+                clip.source = m.get("source").and_then(Value::as_str).unwrap_or("").to_string();
+                if let Some(fps) = m.get("fps").and_then(Value::as_f64).filter(|f| *f > 0.0) {
+                    clip.fps = fps as f32;
+                }
+            }
+        }
+    }
+    if let Some(locks) = manifest.get("skin_locks").and_then(Value::as_array) {
+        let count = doc.skeleton.as_ref().map_or(0, |s| s.joints.len());
+        doc.skin_locks = locks.iter().filter_map(Value::as_u64).map(|v| v as usize).filter(|v| *v < count).collect();
     }
     Ok(doc)
 }

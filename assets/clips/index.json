@@ -1,0 +1,8 @@
+[
+  {"file": "Walk_Forward.bvh", "name": "Walk", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (Neutral, forward walking)"},
+  {"file": "Run_Forward.bvh", "name": "Run", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (Neutral, forward running)"},
+  {"file": "Idle.bvh", "name": "Idle", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (Neutral, idling)"},
+  {"file": "Jump_TwoFoot.bvh", "name": "Two foot jump", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (TwoFootJump, forward walking)"},
+  {"file": "Crouch.bvh", "name": "Crouch", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (Crouched, idling)"},
+  {"file": "Reach_Up.bvh", "name": "Reach up", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (ArmsAboveHead, idling)"}
+]
