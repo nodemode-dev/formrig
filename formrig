@@ -33,7 +33,7 @@ case "$cmd" in
   boot|dev) exec setup/boot_all "$@" ;;
   install) exec setup/install_all "$@" ;;
   install-desktop) exec setup/install_desktop "$@" ;;
-  backend) exec setup/boot_backend "$@" ;;
+  backend) cd backend && exec ./boot_backend "$@" ;;
   frontend) exec setup/boot_frontend "$@" ;;
   engine)
     sub="${1:-build}"
