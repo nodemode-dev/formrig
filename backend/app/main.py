@@ -26,7 +26,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=config.cors_origins(), allow_methods=["*"], allow_headers=["*"], expose_headers=["x-frg-epoch"])
+app.add_middleware(CORSMiddleware, allow_origins=config.cors_origins(), allow_methods=["*"], allow_headers=["*"], expose_headers=["x-frg-epoch", "x-frg-counts"])
 app.add_middleware(CrossOriginIsolation)
 app.add_middleware(LocalGuard, origins=config.window_origins())
 app.include_router(system.router, prefix="/api")

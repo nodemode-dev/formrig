@@ -15,5 +15,6 @@ crate-type = ["cdylib"]
 frg-core.workspace = true
 frg-io.workspace = true
 frg-commands.workspace = true
+frg-weights.workspace = true
 serde_json.workspace = true
 pyo3 = { version = "0.29", features = ["extension-module", "abi3-py312"] }

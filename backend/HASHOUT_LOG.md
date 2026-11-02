@@ -2,6 +2,12 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## v0.3.0 · WEIGHTS
+
+- `GET /api/engine/weights?joint=N` (window-guarded read like `/glb`, `joint` from -1 to 65535): `application/octet-stream` of little-endian float32, one value per vertex of every mesh in document order (the order `glb()` writes), `x-frg-epoch`, `x-frg-counts` (comma-separated vertex counts per mesh), `no-store`. `joint=-1` gives the dominant joint index per vertex as float32 (-1 for none). 204 with the epoch when the document has no skin, 400 when the joint does not exist. Bytes, counts and epoch are read under the engine lock.
+- `services/engine.py` gained `weights(joint)` returning `(epoch, counts, bytes)`.
+- `x-frg-counts` must be added to `expose_headers` in `main.py` for the cross-origin dev setup (not done here; main.py is not in this area).
+
 ## v0.1.0 · 2026-11-01
 
 ### Shape

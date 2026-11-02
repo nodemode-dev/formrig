@@ -38,6 +38,8 @@ pub(crate) fn summary_of(s: &Session) -> Value {
         "skeleton": skeleton,
         "warnings": doc.warnings,
         "rig": doc.rig.state(),
+        "skin_locks": doc.skin_locks,
+        "clips": doc.clips.len(),
     })
 }
 

@@ -58,6 +58,20 @@ impl Engine {
         };
         Ok(PyBytes::new(py, &bytes))
     }
+
+    fn weights<'py>(&self, py: Python<'py>, joint: i32) -> PyResult<Bound<'py, PyBytes>> {
+        let session = self.session.lock().unwrap_or_else(|e| e.into_inner());
+        if !frg_weights::has_skin(&session.doc) {
+            return Ok(PyBytes::new(py, &[]));
+        }
+        let bytes = guarded(|| frg_weights::joint_weights(&session.doc, joint), |detail| Err(format!("the engine hit an internal error: {detail}")));
+        Ok(PyBytes::new(py, &bytes.map_err(PyValueError::new_err)?))
+    }
+
+    fn weight_counts(&self) -> PyResult<Vec<usize>> {
+        let session = self.session.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(frg_weights::counts(&session.doc))
+    }
 }
 
 #[pyfunction]

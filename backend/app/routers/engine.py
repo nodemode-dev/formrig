@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -58,6 +58,20 @@ def glb() -> Response:
     if not data:
         return Response(status_code=204, headers=headers)
     return Response(content=data, media_type="model/gltf-binary", headers=headers)
+
+
+@router.get("/weights", dependencies=[Depends(require_window_read)])
+def weights(joint: int = Query(-1, ge=-1, le=65535)) -> Response:
+    _guard()
+    try:
+        epoch, counts, data = engine.weights(joint)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    headers = {"x-frg-epoch": str(epoch), "Cache-Control": "no-store"}
+    if not data:
+        return Response(status_code=204, headers=headers)
+    headers["x-frg-counts"] = ",".join(str(c) for c in counts)
+    return Response(content=data, media_type="application/octet-stream", headers=headers)
 
 
 @router.post("/upload", dependencies=[Depends(require_window)])

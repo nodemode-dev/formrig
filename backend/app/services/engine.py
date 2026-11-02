@@ -79,3 +79,9 @@ def glb() -> tuple[int, bytes]:
     _require()
     with _lock:
         return _epoch, bytes(_engine.glb())
+
+
+def weights(joint: int) -> tuple[int, list[int], bytes]:
+    _require()
+    with _lock:
+        return _epoch, list(_engine.weight_counts()), bytes(_engine.weights(joint))
