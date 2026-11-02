@@ -97,8 +97,10 @@ dependencies = [
 name = "frg-ai"
 version = "0.6.0"
 dependencies = [
+ "frg-convert",
  "frg-core",
  "frg-rig",
+ "frg-skin",
  "glam",
  "serde",
  "serde_json",
@@ -125,7 +127,11 @@ name = "frg-blend"
 version = "0.6.0"
 dependencies = [
  "frg-ai",
+ "frg-convert",
  "frg-core",
+ "frg-quality",
+ "frg-rig",
+ "frg-skin",
  "glam",
  "serde",
  "serde_json",

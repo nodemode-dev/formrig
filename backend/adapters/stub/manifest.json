@@ -1,0 +1,22 @@
+{
+  "id": "stub",
+  "name": "Stub rigger",
+  "kind": "local",
+  "task": "skeleton+skin",
+  "categories": ["humanoid"],
+  "description": "Test adapter. Places a plausible humanoid skeleton from the mesh bounds and can write nearest-bone weights. No model, no download, pure standard library.",
+  "code": {
+    "repo": null,
+    "commit": null,
+    "licence_spdx": "Apache-2.0",
+    "licence_url": "https://www.apache.org/licenses/LICENSE-2.0"
+  },
+  "weights": [],
+  "python": null,
+  "requirements": [],
+  "device": {"cuda_min_vram_gb": 0, "mps": true, "cpu": true},
+  "licence_notes": [
+    {"severity": "info", "text": "FormRig's own code. No model weights and nothing is downloaded.", "source": "backend/adapters/stub/adapter.py"}
+  ],
+  "cites": []
+}
