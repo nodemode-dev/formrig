@@ -11,6 +11,7 @@ publish.workspace = true
 frg-core.workspace = true
 frg-anim.workspace = true
 frg-rig.workspace = true
+frg-convert.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true
