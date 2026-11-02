@@ -33,6 +33,12 @@ def clips() -> dict:
     out = []
     for entry in entries if isinstance(entries, list) else []:
         file = folder / str(entry.get("file", ""))
-        if file.parent == folder and file.suffix == ".bvh" and file.is_file():
-            out.append({"name": entry.get("name", file.stem), "path": str(file.resolve()), "licence": entry.get("licence", ""), "credit": entry.get("credit", "")})
+        skeleton = folder / str(entry["skeleton"]) if entry.get("skeleton") else None
+        root = folder.resolve()
+        paired = file.suffix == ".amc" and skeleton is not None and skeleton.suffix == ".asf" and skeleton.is_file() and skeleton.resolve().is_relative_to(root)
+        if file.resolve().is_relative_to(root) and file.is_file() and (file.suffix == ".bvh" or paired):
+            item = {"name": entry.get("name", file.stem), "path": str(file.resolve()), "licence": entry.get("licence", ""), "credit": entry.get("credit", "")}
+            if paired:
+                item["skeleton"] = str(skeleton.resolve())
+            out.append(item)
     return {"clips": out}

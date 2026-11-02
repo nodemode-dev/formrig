@@ -59,6 +59,13 @@ Build only: maturin 1.11.5 (MIT OR Apache-2.0); PyInstaller 6.22.3 (GPL-2.0 with
 | Item | Licence | Obligation |
 | --- | --- | --- |
 | 100STYLE dataset, 6 trimmed BVH clips, Ian Mason, https://www.ianxmason.com/100style/ | CC BY 4.0 | credit "The 100STYLE Dataset - Ian Mason", state the changes (trimmed to 299 frames); see `assets/clips/CREDITS.md` |
+| CMU Graphics Lab Motion Capture Database, 5 trials as unmodified ASF/AMC in `assets/clips/cmu/` (subjects 16, 143, 141), http://mocap.cs.cmu.edu/ | Own terms, no SPDX id. FAQ (http://mocap.cs.cmu.edu/faqs.php): "The motion capture data may be copied, modified, or redistributed without permission." Home page (http://mocap.cs.cmu.edu/): "This data is free for use in research projects. You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form." | add to acknowledgements: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."; do not sell the data itself; no warranty ("We do not guarantee the quality of the data."); see `assets/clips/CREDITS.md` |
+
+## Bundled face template (native/crates/frg-facefit/assets)
+
+| Item | Licence | Obligation |
+| --- | --- | --- |
+| ICT-FaceKit Light (neutral head, tongue, teeth and eyeball geometry, landmark indices, 53 expression shapes), Copyright (c) 2020 USC Institute for Creative Technologies, https://github.com/ICT-VGL/ICT-FaceKit | MIT | keep the copyright and permission notice (reproduced in `native/crates/frg-facefit/assets/CREDITS.md` and `NOTICE`); changes: geometry converted by `setup/tools/ict_face_template.py` to metres and a compact binary, lacrimal, eye blend, occlusion and eyelash parts dropped, gums and tongue vertices reordered and split into parts, the expression shapes renamed to ARKit names (browInnerUp and cheekPuff are sums of the left and right shapes), and a tongueOut shape added. The 100 identity PCA shapes and the full ICT model (a different USC licence) are not used |
 
 ## Not used, by policy
 

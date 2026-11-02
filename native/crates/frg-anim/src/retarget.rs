@@ -70,6 +70,7 @@ pub fn retarget(doc: &Document, motion: &Motion) -> Result<Retargeted, String> {
     let rest = motion.world(None);
     let src_pos = |s: usize| rest.mat[s].w_axis.truncate();
     let tc = detect(&target.names);
+    let cmu = detect(&source_names) == crate::names::Convention::Cmu;
 
     let mut arc = vec![Quat::IDENTITY; target.names.len()];
     let mut arc_set = vec![false; target.names.len()];
@@ -80,7 +81,7 @@ pub fn retarget(doc: &Document, motion: &Motion) -> Result<Retargeted, String> {
         let mut value = None;
         if canon == "hips" {
             value = Some(Quat::IDENTITY);
-        } else if !inherits(&canon) {
+        } else if !inherits(&canon) && !(cmu && canon.ends_with("Foot")) {
             let mut queue: VecDeque<usize> = target.children[node].iter().copied().collect();
             while let Some(c) = queue.pop_front() {
                 if let Some(cj) = target.joint_of[c] {

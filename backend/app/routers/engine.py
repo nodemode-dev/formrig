@@ -13,7 +13,7 @@ from app.services import engine
 
 router = APIRouter()
 
-EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".stl", ".ply", ".vrm", ".frig", ".bvh"}
+EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".stl", ".ply", ".vrm", ".frig", ".bvh", ".asf", ".amc"}
 UPLOAD_LIMIT = 2 * 1024 * 1024 * 1024
 CHUNK = 1024 * 1024
 _UNSAFE = re.compile(r"[^A-Za-z0-9._ -]")
@@ -102,9 +102,11 @@ async def upload(request: Request, file: UploadFile, purpose: str = Query("open"
         target.unlink(missing_ok=True)
         raise
     if purpose == "clip":
+        if ext == ".asf":
+            return {"ok": True, "result": {"stored": str(target), "waiting_for": "amc"}}
         command = "anim.import"
-    elif ext == ".bvh":
-        raise HTTPException(status_code=415, detail="a BVH file holds motion only; import it as a clip")
+    elif ext in (".bvh", ".asf", ".amc"):
+        raise HTTPException(status_code=415, detail="a BVH, ASF or AMC file holds motion only; import it as a clip")
     else:
         command = "file.open" if ext == ".frig" else "file.import"
     return await run_in_threadpool(engine.dispatch, command, {"path": str(target)})

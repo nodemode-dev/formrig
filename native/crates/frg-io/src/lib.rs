@@ -1,3 +1,4 @@
+mod acclaim_in;
 mod b64;
 mod fbx;
 mod fbx_anim;
@@ -7,6 +8,7 @@ mod obj;
 mod ply;
 mod project;
 mod stl;
+mod vrm;
 
 use std::path::Path;
 
@@ -14,6 +16,7 @@ use frg_core::{Document, Mesh, Node};
 
 pub use gltf_out::{to_glb, to_gltf};
 pub use project::{open as open_project, save as save_project, EXTENSION, MIME};
+pub use vrm::{meta_set as vrm_meta_set, meta_value as vrm_meta, state as vrm_state, to_vrm};
 
 pub const IMPORT_EXTENSIONS: [&str; 7] = ["glb", "gltf", "vrm", "fbx", "obj", "stl", "ply"];
 const MAX_FILE: u64 = 1024 * 1024 * 1024;
@@ -26,10 +29,14 @@ fn single(name: &str, mut mesh: Mesh) -> Document {
     Document { name: name.to_string(), meshes: vec![mesh], nodes: vec![node], ..Document::default() }
 }
 
-pub const MOTION_EXTENSIONS: [&str; 2] = ["fbx", "bvh"];
+pub const MOTION_EXTENSIONS: [&str; 4] = ["fbx", "bvh", "asf", "amc"];
 const MAX_MOTION: u64 = 256 * 1024 * 1024;
 
 pub fn import_motions(path: &str) -> Result<Vec<frg_anim::Motion>, String> {
+    import_motions_with(path, None, None)
+}
+
+pub fn import_motions_with(path: &str, companion: Option<&str>, fps: Option<f32>) -> Result<Vec<frg_anim::Motion>, String> {
     let location = Path::new(path);
     let ext = location.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     let stem = location.file_stem().and_then(|s| s.to_str()).unwrap_or("Clip").to_string();
@@ -47,7 +54,8 @@ pub fn import_motions(path: &str) -> Result<Vec<frg_anim::Motion>, String> {
             let file = location.file_name().and_then(|f| f.to_str()).unwrap_or(&stem);
             Ok(vec![frg_anim::parse_bvh(&String::from_utf8_lossy(&text), &stem, file)?])
         }
-        other => Err(format!("cannot import .{other} motion files; supported: fbx, bvh")),
+        "asf" | "amc" => acclaim_in::read(path, companion, fps),
+        other => Err(format!("cannot import .{other} motion files; supported: fbx, bvh, asf with amc")),
     }
 }
 

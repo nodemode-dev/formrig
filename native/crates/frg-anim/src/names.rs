@@ -3,6 +3,7 @@ pub enum Convention {
     Generic,
     Mixamo,
     Xsens,
+    Cmu,
 }
 
 fn strip_namespace(name: &str) -> &str {
@@ -15,6 +16,9 @@ pub fn detect(names: &[String]) -> Convention {
         return Convention::Mixamo;
     }
     let has = |needle: &str| lower.iter().any(|n| n.ends_with(needle));
+    if lower.iter().any(|n| n == "lfemur") && lower.iter().any(|n| n == "lhumerus") {
+        return Convention::Cmu;
+    }
     if has("collar") && has("elbow") {
         return Convention::Xsens;
     }
@@ -117,7 +121,42 @@ fn central_slot(conv: Convention, base: &str) -> Option<&'static str> {
     })
 }
 
+fn cmu_slot(name: &str) -> Option<String> {
+    let central = match name {
+        "root" => "hips",
+        "lowerback" => "spine",
+        "upperback" => "chest",
+        "thorax" => "upperChest",
+        "lowerneck" => "neck",
+        "head" => "head",
+        _ => "",
+    };
+    if !central.is_empty() {
+        return Some(central.to_string());
+    }
+    let (side, rest) = match name.as_bytes().first()? {
+        b'l' => ("left", &name[1..]),
+        b'r' => ("right", &name[1..]),
+        _ => return None,
+    };
+    let slot = match rest {
+        "clavicle" => "Shoulder",
+        "humerus" => "UpperArm",
+        "radius" => "LowerArm",
+        "hand" => "Hand",
+        "femur" => "UpperLeg",
+        "tibia" => "LowerLeg",
+        "foot" => "Foot",
+        "toes" => "Toes",
+        _ => return None,
+    };
+    Some(format!("{side}{slot}"))
+}
+
 pub fn canonical(name: &str, conv: Convention) -> Option<String> {
+    if conv == Convention::Cmu {
+        return cmu_slot(&strip_namespace(name).to_ascii_lowercase());
+    }
     let (side, rest) = split_side(name);
     let base = clean(&rest);
     match side {

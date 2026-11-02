@@ -4,5 +4,10 @@
   {"file": "Idle.bvh", "name": "Idle", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (Neutral, idling)"},
   {"file": "Jump_TwoFoot.bvh", "name": "Two foot jump", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (TwoFootJump, forward walking)"},
   {"file": "Crouch.bvh", "name": "Crouch", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (Crouched, idling)"},
-  {"file": "Reach_Up.bvh", "name": "Reach up", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (ArmsAboveHead, idling)"}
+  {"file": "Reach_Up.bvh", "name": "Reach up", "licence": "CC BY 4.0", "credit": "The 100STYLE Dataset - Ian Mason (ArmsAboveHead, idling)"},
+  {"file": "cmu/16_21.amc", "skeleton": "cmu/16.asf", "name": "Walk (CMU)", "licence": "CMU mocap terms", "credit": "CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu (16_21, walk)"},
+  {"file": "cmu/16_35.amc", "skeleton": "cmu/16.asf", "name": "Run (CMU)", "licence": "CMU mocap terms", "credit": "CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu (16_35, run/jog)"},
+  {"file": "cmu/16_05.amc", "skeleton": "cmu/16.asf", "name": "Forward jump (CMU)", "licence": "CMU mocap terms", "credit": "CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu (16_05, forward jump)"},
+  {"file": "cmu/143_34.amc", "skeleton": "cmu/143.asf", "name": "Chicken dance (CMU)", "licence": "CMU mocap terms", "credit": "CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu (143_34, Chicken Dance)"},
+  {"file": "cmu/141_16.amc", "skeleton": "cmu/141.asf", "name": "Wave hello (CMU)", "licence": "CMU mocap terms", "credit": "CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu (141_16, Wave Hello)"}
 ]

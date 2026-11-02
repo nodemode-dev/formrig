@@ -27,3 +27,38 @@ Motion data. The clips in assets/clips are cut from The 100STYLE Dataset by Ian 
 (https://www.ianxmason.com/100style/), licensed under Creative Commons Attribution 4.0
 International. Each clip is trimmed to 299 frames; nothing else is changed. Details in
 assets/clips/CREDITS.md.
+
+CMU motion data. The files in assets/clips/cmu are unmodified ASF/AMC trials from the CMU
+Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu/), which states that the data
+"may be copied, modified, or redistributed without permission" and asks that you do not
+"resell this data directly, even in converted form". The data used in this project was obtained from
+mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Details in
+assets/clips/CREDITS.md.
+
+Face template. native/crates/frg-facefit/assets/ict_face.bin is derived from ICT-FaceKit
+Light (https://github.com/ICT-VGL/ICT-FaceKit), released under the MIT licence. Changes:
+converted to metres and a compact binary, some parts dropped, gums and tongue split, shapes
+renamed to ARKit names, tongueOut added. Details in
+native/crates/frg-facefit/assets/CREDITS.md. The licence text:
+
+  MIT License
+
+  Copyright (c) 2020 USC Institute for Creative Technologies
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

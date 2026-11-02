@@ -36,7 +36,12 @@ fn index_arg(s: &Session, a: &Value) -> Result<usize, CommandError> {
 fn import_schema() -> Value {
     json!({
         "type": "object",
-        "properties": {"path": {"type": "string", "description": "Absolute path of an FBX with animation or a BVH file."}},
+        "properties": {
+            "path": {"type": "string", "description": "Absolute path of an FBX with animation, a BVH file, an AMC motion (its ASF skeleton is looked up beside it) or an ASF skeleton (then give amc)."},
+            "asf": {"type": "string", "description": "Absolute path of the ASF skeleton for an AMC path, when it is not beside it."},
+            "amc": {"type": "string", "description": "Absolute path of the AMC motion for an ASF path."},
+            "fps": {"type": "number", "description": "Source frame rate of an AMC motion (default 120, the CMU rate); the clip is resampled to 30."}
+        },
         "required": ["path"],
         "additionalProperties": false
     })
@@ -80,7 +85,18 @@ fn import(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     if s.doc.skeleton.is_none() {
         return Err(CommandError::new("no_skeleton", "build a skeleton (rig.build) or import a rigged model before importing a clip"));
     }
-    let motions = frg_io::import_motions(&path).map_err(|e| CommandError::new("import_failed", e))?;
+    let mut companion: Option<String> = None;
+    for key in ["asf", "amc"] {
+        if a.get(key).is_some_and(|v| !v.is_null()) {
+            let other = args::file_path(a, key, None)?;
+            if !std::path::Path::new(&other).exists() {
+                return Err(CommandError::new("not_found", format!("{other} does not exist")));
+            }
+            companion = Some(other);
+        }
+    }
+    let fps = a.get("fps").and_then(Value::as_f64).map(|v| v as f32);
+    let motions = frg_io::import_motions_with(&path, companion.as_deref(), fps).map_err(|e| CommandError::new("import_failed", e))?;
     let mut next = s.doc.clone();
     let mut mapped = 0;
     let mut unmapped: Vec<String> = Vec::new();
@@ -153,7 +169,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "anim_import",
             group: Group::Anim,
             label: "Import Clip",
-            description: "Import an animation from an FBX (ufbx, animation only files allowed) or a BVH file and retarget it to the current skeleton: names are mapped (Mixamo and Xsens names to the VRM humanoid names, identical names), rotations are transferred as world frame deltas from each rest pose, hips translation is scaled by the hip height ratio and unmapped joints keep rest. Returns the clip list, the mapped joint count and the unmapped source names.",
+            description: "Import an animation from an FBX (ufbx, animation only files allowed), a BVH file or a CMU style ASF skeleton with an AMC motion (an AMC path finds its ASF beside it, or give asf or amc; read at 120 fps unless fps is given, resampled to 30, lengths in metres, the clip starts at the origin with its lowest foot on the floor) and retarget it to the current skeleton: names are mapped (Mixamo, Xsens and CMU names to the VRM humanoid names, identical names), rotations are transferred as world frame deltas from each rest pose, hips translation is scaled by the hip height ratio and unmapped joints keep rest. Returns the clip list, the mapped joint count and the unmapped source names.",
             keys: &[],
             hints: WRITE,
             schema: import_schema,
