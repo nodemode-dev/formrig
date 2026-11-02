@@ -145,9 +145,6 @@ fn finger_name(limb: &Limb, n: usize) -> String {
 pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result<Build, String> {
     let sk = doc.skeleton.as_ref().filter(|s| !s.joints.is_empty()).ok_or("the document has no skeleton to build controls on")?;
     let limbs = frg_rig::limbs(doc);
-    if limbs.is_empty() {
-        return Err("no limbs were recognised on this skeleton".into());
-    }
     let name = |i: usize| sk.joints[i].name.clone();
     let mut warnings = Vec::new();
     let mut taken: HashSet<String> = HashSet::new();
@@ -373,7 +370,16 @@ pub fn build(doc: &Document, options: Options, previous: Option<&Rig>) -> Result
         recs.push(rec);
     }
 
-    if spine.is_none() {
+    if limbs.is_empty() {
+        warnings.push("no limbs were recognised, so every joint gets a forward kinematics control".into());
+        for (i, j) in sk.joints.iter().enumerate() {
+            if Some(i) == root || j.parent.is_none() {
+                continue;
+            }
+            let n = unique(&mut taken, format!("{}_fk", j.name.replace([':', ' ', '.'], "_")));
+            controls.push(control(Spec { name: &n, kind: "fk", shape: "circle", layer: "body", limb: "", joint: &j.name, side: Side::Center, size: 0.9, gizmo: "rotate" }));
+        }
+    } else if spine.is_none() {
         warnings.push("no spine was recognised, so there is no hips or chest control".into());
     }
     let layers = ["body", "arms", "legs", "fingers", "face", "tweaks"].iter().map(|n| Layer { name: n.to_string(), visible: true }).collect();
