@@ -69,7 +69,8 @@ export class Inspector {
       '</div></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Skin" hidden></section>' +
       '<section class="frg-ws-pane frg-ws-skin" data-pane="Controls" hidden></section>' +
-      TABS.filter((id) => id !== 'Skeleton' && id !== 'Check' && id !== 'Skin' && id !== 'Controls').map((id) => `<section class="frg-ws-pane" data-pane="${id}" hidden><div class="frg-ws-note frg-ws-later"></div></section>`).join('') +
+      '<section class="frg-ws-pane frg-ws-skin" data-pane="Face" hidden></section>' +
+      '<section class="frg-ws-pane frg-ws-skin" data-pane="Export" hidden></section>' +
       '</div>');
     this.subMarkers = q(root, '.frg-ws-sub-markers');
     this.subJoints = q(root, '.frg-ws-sub-joints');
@@ -133,7 +134,6 @@ export class Inspector {
     for (const key of Object.keys(this.sum)) setText(this.sum[key]?.previousElementSibling ?? null, t(key));
     for (const key of Object.keys(this.info)) setText(this.info[key]?.previousElementSibling ?? null, t(key));
     this.filter.placeholder = t('Filter joints');
-    this.panes.forEach((pane, id) => { if (id !== 'Skeleton' && id !== 'Check' && id !== 'Skin' && id !== 'Controls') setText(q(pane, '.frg-ws-later'), t('Arrives in a later version')); });
     const names: Record<string, string> = { add: 'Add child', rename: 'Rename', remove: 'Remove', 'mirror-left': 'Mirror L to R', 'mirror-right': 'Mirror R to L', roll: 'Roll' };
     for (const [id, b] of this.tools) setText(b, t(names[id] ?? id));
     for (const r of ROLLS) setText(this.rolls.get(r.id) ?? null, t(r.label));
@@ -225,6 +225,12 @@ export class Inspector {
   private skinnedText = '-';
 
   showTab(id: TabId): void { this.setTab(id); }
+
+  pane(id: TabId): HTMLElement {
+    const p = this.panes.get(id);
+    if (!p) throw new Error(`no pane ${id}`);
+    return p;
+  }
 
   private setTab(id: TabId): void {
     if (id === this.tab) return;
