@@ -17,6 +17,7 @@ export class BrushTool {
   private readonly raycaster = new THREE.Raycaster();
   private stroke: Stroke | null = null;
   private mode: BrushMode = 'replace';
+  private removing = false;
   private pointer = -1;
   private last: { x: number; y: number } | null = null;
   private at: { x: number; y: number } | null = null;
@@ -80,7 +81,14 @@ export class BrushTool {
     if (joint === null) return;
     e.stopImmediatePropagation();
     e.preventDefault();
-    if (this.ctl.isLocked(joint)) { this.ctl.notify(`${this.ctl.jointName(joint)}: ${t('Joint is locked')}`); return; }
+    if (this.ctl.ops.picking) {
+      const hit = this.ctl.surface.raycast(this.ray(e.clientX - this.host.canvas.getBoundingClientRect().left, e.clientY - this.host.canvas.getBoundingClientRect().top));
+      if (hit) this.ctl.ops.pick(hit.point.toArray());
+      return;
+    }
+    const selecting = this.ctl.ops.selecting;
+    this.removing = selecting && (this.ctl.ops.selectMode === 'remove' || e.shiftKey);
+    if (!selecting && this.ctl.isLocked(joint)) { this.ctl.notify(`${this.ctl.jointName(joint)}: ${t('Joint is locked')}`); return; }
     this.host.canvas.setPointerCapture(e.pointerId);
     this.pointer = e.pointerId;
     this.stroke = new Map();
@@ -101,7 +109,8 @@ export class BrushTool {
     this.stroke = null;
     this.last = null;
     if (this.host.canvas.hasPointerCapture(e.pointerId)) this.host.canvas.releasePointerCapture(e.pointerId);
-    void this.ctl.commitStroke(stroke, this.mode);
+    if (this.ctl.ops.selecting) this.ctl.ops.commit(stroke, this.removing);
+    else void this.ctl.commitStroke(stroke, this.mode);
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -161,7 +170,8 @@ export class BrushTool {
       if (hit) this.ctl.surface.collect(stroke, hit, b.radius * this.unit(hit.t), b.falloff, b.strength);
     }
     this.last = { x, y };
-    this.ctl.surface.preview(stroke, this.mode, b.value);
+    if (this.ctl.ops.selecting) this.ctl.ops.live(stroke, this.removing);
+    else this.ctl.surface.preview(stroke, this.mode, b.value);
     this.mirrorRing(this.ctl.surface.raycast(this.ray(x, y)), x, y);
   }
 

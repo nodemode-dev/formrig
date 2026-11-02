@@ -66,6 +66,8 @@ export class PaintSurface {
   enabled = false;
   zero = new THREE.Color(0.18, 0.18, 0.2);
   tint = 0.78;
+  selectColor = new THREE.Color(1, 1, 1);
+  private sel: { mesh: number; verts: Set<number> } | null = null;
   onDirty: () => void = () => undefined;
   private root: THREE.Object3D | null = null;
   private found: THREE.Mesh[] = [];
@@ -131,8 +133,11 @@ export class PaintSurface {
     const nm = new THREE.Matrix3().getNormalMatrix(p.mesh.matrixWorld);
     p.min.set(Infinity, Infinity, Infinity);
     p.max.set(-Infinity, -Infinity, -Infinity);
+    const skinned = p.mesh instanceof THREE.SkinnedMesh ? p.mesh : null;
     for (let i = 0; i < n; i++) {
-      v.fromBufferAttribute(pa, i).applyMatrix4(p.mesh.matrixWorld);
+      if (skinned) skinned.getVertexPosition(i, v);
+      else v.fromBufferAttribute(pa, i);
+      v.applyMatrix4(p.mesh.matrixWorld);
       pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
       p.min.min(v);
       p.max.max(v);
@@ -247,17 +252,48 @@ export class PaintSurface {
     a[v * 3] = c.r; a[v * 3 + 1] = c.g; a[v * 3 + 2] = c.b;
   }
 
-  private fillAll(): void {
+  private paintBase(p: Part, v: number): void {
     const src = this.showDominant ? this.dominant : this.joint;
+    const x = src?.data[p.offset + v] ?? 0;
+    if (this.showDominant) this.paintDominant(p, v, src ? Math.round(x) : -1);
+    else this.paintVertex(p, v, src ? x : 0);
+  }
+
+  private paintSelected(p: Part, v: number): void {
+    const a = p.color?.array as Float32Array | undefined;
+    if (!a) return;
+    const k = 0.62;
+    a[v * 3] = (a[v * 3] as number) * (1 - k) + this.selectColor.r * k;
+    a[v * 3 + 1] = (a[v * 3 + 1] as number) * (1 - k) + this.selectColor.g * k;
+    a[v * 3 + 2] = (a[v * 3 + 2] as number) * (1 - k) + this.selectColor.b * k;
+  }
+
+  private fillAll(): void {
     for (const p of this.parts) {
       if (!p?.color) continue;
-      for (let v = 0; v < p.count; v++) {
-        const x = src?.data[p.offset + v] ?? 0;
-        if (this.showDominant) this.paintDominant(p, v, src ? Math.round(x) : -1);
-        else this.paintVertex(p, v, src ? x : 0);
-      }
+      for (let v = 0; v < p.count; v++) this.paintBase(p, v);
       p.color.needsUpdate = true;
     }
+    const s = this.sel;
+    const sp = s ? this.parts[s.mesh] : undefined;
+    if (s && sp?.color) for (const v of s.verts) if (v < sp.count) this.paintSelected(sp, v);
+  }
+
+  setSelection(next: { mesh: number; verts: Set<number> } | null): void {
+    const prev = this.sel;
+    this.sel = next;
+    if (!this.enabled) return;
+    const pp = prev ? this.parts[prev.mesh] : undefined;
+    if (prev && pp?.color) {
+      for (const v of prev.verts) if (v < pp.count && !(next && next.mesh === prev.mesh && next.verts.has(v))) this.paintBase(pp, v);
+      pp.color.needsUpdate = true;
+    }
+    const np = next ? this.parts[next.mesh] : undefined;
+    if (next && np?.color) {
+      for (const v of next.verts) if (v < np.count && !(prev && prev.mesh === next.mesh && prev.verts.has(v))) { this.paintBase(np, v); this.paintSelected(np, v); }
+      np.color.needsUpdate = true;
+    }
+    this.onDirty();
   }
 
   preview(stroke: Stroke, mode: BrushMode, value: number): void {

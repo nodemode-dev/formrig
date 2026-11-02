@@ -15,7 +15,9 @@ export interface ViewApi {
 }
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
-const EMPTY: ControlState = { exists: false, controls: [], layers: [] };
+const EMPTY: ControlState = { exists: false, controls: [], layers: [], limbs: [], eyes: null, pistons: [] };
+
+export interface FitResult { k: number; rms: number }
 
 function numeric(attrs: Record<string, number | string | boolean>): Record<string, number | string> {
   const out: Record<string, number | string> = {};
@@ -367,6 +369,43 @@ export class ControlsController {
     });
     await this.refreshState();
     this.solve({});
+  }
+
+  private async advanced(label: string, name: string, args: object): Promise<unknown> {
+    const out = await this.run(label, async () => ({ r: await this.deps.engine.call<unknown>(name, args) }));
+    await this.refreshState();
+    this.solve({});
+    return out?.r;
+  }
+
+  async setLimb(limb: string, settings: Record<string, unknown>): Promise<void> {
+    if (!this.exists || !limb) return;
+    await this.advanced('Limb settings', 'control.limb', { limb, settings });
+  }
+
+  async setEyes(patch: Record<string, unknown>): Promise<void> {
+    if (!this.exists) return;
+    await this.advanced('Eyes', 'control.eyes', patch);
+  }
+
+  async setPiston(args: Record<string, unknown>): Promise<void> {
+    if (!this.exists) return;
+    await this.advanced('Piston', 'control.piston', args);
+  }
+
+  async removePiston(name: string): Promise<void> {
+    if (!this.exists || !name) return;
+    if (this.selected === name) this.select(null);
+    await this.advanced('Piston', 'control.piston_remove', { name });
+  }
+
+  async fitCoupling(limb: string, clip: number): Promise<FitResult | null> {
+    if (!this.exists || !limb) return null;
+    const r = await this.advanced('Fit coupling', 'control.fit_coupling', { limb, clip });
+    const rec = r && typeof r === 'object' ? (r as Record<string, unknown>) : {};
+    const k = Number(rec.k);
+    const rms = Number(rec.rms_hock_error_deg ?? rec.rms_deg ?? rec.rms);
+    return Number.isFinite(k) ? { k, rms: Number.isFinite(rms) ? rms : 0 } : null;
   }
 
   async setLayer(layer: string, visible: boolean): Promise<void> {

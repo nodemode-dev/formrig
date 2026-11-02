@@ -1,5 +1,5 @@
 export type Side = 'left' | 'right' | 'center';
-export type ShapeName = 'circle' | 'square' | 'cube' | 'arrow' | 'sphere' | 'gear';
+export type ShapeName = 'circle' | 'square' | 'cube' | 'arrow' | 'sphere' | 'gear' | 'eye' | 'knot' | 'rod';
 export type GizmoMode = 'translate' | 'rotate';
 
 export interface AttrInfo {
@@ -31,11 +31,78 @@ export interface ControlInfo {
 
 export interface LayerInfo { name: string; visible: boolean }
 
+export type Solver = 'two_bone' | 'leg3' | 'spline' | 'fk';
+export type FitMode = 'fixed' | 'stretch' | 'blend';
+export type CurveKind = 'bezier' | 'catmull_rom' | 'bspline';
+export type EaseKind = 'linear' | 'ease_in' | 'ease_out' | 'ease_in_out';
+
+export const SOLVERS: Solver[] = ['two_bone', 'leg3', 'spline', 'fk'];
+export const FITS: FitMode[] = ['fixed', 'stretch', 'blend'];
+export const CURVES: CurveKind[] = ['bezier', 'catmull_rom', 'bspline'];
+export const EASES: EaseKind[] = ['linear', 'ease_in', 'ease_out', 'ease_in_out'];
+
+export interface LimbSettings {
+  solver: Solver;
+  coupling_k: number;
+  bias: [number, number];
+  hock_min: number;
+  hock_max: number;
+  soft_reach: number;
+  stretch: boolean;
+  fit: FitMode;
+  stretch_amount: number;
+  curve: CurveKind;
+  even_divisions: boolean;
+  twist_start: number;
+  twist_end: number;
+  twist_ease: EaseKind;
+}
+
+export interface LimbRecord {
+  id: string;
+  kind: string;
+  side: Side;
+  name: string;
+  solver: Solver;
+  settings: LimbSettings;
+}
+
+export interface EyeRanges { inner: number; outer: number; up: number; down: number }
+
+export interface EyeRecord {
+  present: boolean;
+  enabled: boolean;
+  convergence: number;
+  head_follow: number;
+  distance: number;
+  ranges: EyeRanges;
+}
+
+export interface PistonRecord {
+  name: string;
+  body: string;
+  rod: string;
+  mode: 'fixed' | 'stretch';
+  stroke_min: number;
+  stroke_max: number;
+  max_aim: number;
+}
+
 export interface ControlState {
   exists: boolean;
   controls: ControlInfo[];
   layers: LayerInfo[];
+  limbs: LimbRecord[];
+  eyes: EyeRecord | null;
+  pistons: PistonRecord[];
 }
+
+export const DEFAULT_LIMB: LimbSettings = {
+  solver: 'two_bone', coupling_k: 1, bias: [1, 1], hock_min: 5, hock_max: 160, soft_reach: 0.97, stretch: false,
+  fit: 'fixed', stretch_amount: 0, curve: 'catmull_rom', even_divisions: false, twist_start: 0, twist_end: 0, twist_ease: 'linear',
+};
+
+export const DEFAULT_EYES: EyeRecord = { present: false, enabled: true, convergence: 1, head_follow: 0, distance: 1, ranges: { inner: 20, outer: 30, up: 20, down: 25 } };
 
 export interface PoseJoint { index: number; local: number[]; world: number[] }
 export interface PoseMorph { mesh: number; weights: number[] }
@@ -58,7 +125,9 @@ export interface PoseArgs {
 export const LAYER_ORDER = ['body', 'arms', 'legs', 'fingers', 'face', 'tweaks'];
 export const LAYER_LABEL: Record<string, string> = { body: 'Body', arms: 'Arms', legs: 'Legs', fingers: 'Fingers', face: 'Face', tweaks: 'Tweaks' };
 
-const SHAPES: ShapeName[] = ['circle', 'square', 'cube', 'arrow', 'sphere', 'gear'];
+const SHAPES: ShapeName[] = ['circle', 'square', 'cube', 'arrow', 'sphere', 'gear', 'eye', 'knot', 'rod'];
+const KIND_SHAPE: Record<string, ShapeName> = { eye_target: 'eye', spline_ctl: 'knot', piston: 'rod' };
+const SHAPE_ALIAS: Record<string, ShapeName> = { target: 'eye', piston: 'rod', curve: 'knot', knot: 'knot' };
 
 function asRecord(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -129,8 +198,9 @@ export function readControls(raw: unknown): ControlInfo[] {
     const r = asRecord(item);
     const name = asString(r.name);
     if (!name) continue;
-    const shape = asString(r.shape, 'circle') as ShapeName;
     const kind = asString(r.kind, 'fk').toLowerCase();
+    const named = asString(r.shape);
+    const shape = (SHAPES.includes(named as ShapeName) ? named : SHAPE_ALIAS[named] ?? KIND_SHAPE[kind] ?? 'circle') as ShapeName;
     const mode = asString(r.gizmo ?? r.mode).toLowerCase();
     const spaces = Array.isArray(r.spaces) ? r.spaces.map((s) => String(s)) : [];
     const space = asString(r.space ?? r.parent_space);
@@ -173,8 +243,77 @@ export function readLayers(raw: unknown, controls: ControlInfo[]): LayerInfo[] {
   return Array.from(out, ([name, visible]) => ({ name, visible }));
 }
 
+function num(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
+function pick<T extends string>(v: unknown, list: readonly T[], fallback: T): T {
+  return typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : fallback;
+}
+
+function readSettings(solver: unknown, raw: unknown): LimbSettings {
+  const s = asRecord(raw);
+  const d = DEFAULT_LIMB;
+  const bias = Array.isArray(s.bias) ? s.bias : [];
+  return {
+    solver: pick(solver ?? s.solver, SOLVERS, d.solver),
+    coupling_k: num(s.coupling_k, d.coupling_k),
+    bias: [num(bias[0], d.bias[0]), num(bias[1], d.bias[1])],
+    hock_min: num(s.hock_min, d.hock_min),
+    hock_max: num(s.hock_max, d.hock_max),
+    soft_reach: num(s.soft_reach, d.soft_reach),
+    stretch: s.stretch === true || (typeof s.stretch === 'number' && s.stretch > 0),
+    fit: pick(s.fit, FITS, d.fit),
+    stretch_amount: num(s.stretch_amount, d.stretch_amount),
+    curve: pick(s.curve, CURVES, d.curve),
+    even_divisions: s.even_divisions === true,
+    twist_start: num(s.twist_start, d.twist_start),
+    twist_end: num(s.twist_end, d.twist_end),
+    twist_ease: pick(s.twist_ease, EASES, d.twist_ease),
+  };
+}
+
+export function readLimbs(raw: unknown): LimbRecord[] {
+  const list = Array.isArray(raw) ? raw : Object.entries(asRecord(raw)).map(([id, v]) => ({ id, ...asRecord(v) }));
+  const out: LimbRecord[] = [];
+  for (const item of list) {
+    const r = asRecord(item);
+    const id = asString(r.id ?? r.limb ?? r.name);
+    if (!id) continue;
+    out.push({ id, kind: asString(r.kind), side: sideOf(r, id), name: asString(r.name, id), solver: pick(r.solver, SOLVERS, 'two_bone'), settings: readSettings(r.solver, r.settings) });
+  }
+  return out;
+}
+
+export function readEyes(raw: unknown): EyeRecord | null {
+  const r = asRecord(raw);
+  if (!Object.keys(r).length) return null;
+  const g = asRecord(r.ranges);
+  const d = DEFAULT_EYES;
+  return {
+    present: r.present !== false,
+    enabled: r.enabled !== false,
+    convergence: num(r.convergence, d.convergence),
+    head_follow: num(r.head_follow, d.head_follow),
+    distance: num(r.distance, d.distance),
+    ranges: { inner: num(g.inner, d.ranges.inner), outer: num(g.outer, d.ranges.outer), up: num(g.up, d.ranges.up), down: num(g.down, d.ranges.down) },
+  };
+}
+
+export function readPistons(raw: unknown): PistonRecord[] {
+  const list = Array.isArray(raw) ? raw : Object.entries(asRecord(raw)).map(([name, v]) => ({ name, ...asRecord(v) }));
+  const out: PistonRecord[] = [];
+  for (const item of list) {
+    const r = asRecord(item);
+    const name = asString(r.name);
+    if (!name) continue;
+    out.push({ name, body: asString(r.body), rod: asString(r.rod), mode: r.mode === 'stretch' ? 'stretch' : 'fixed', stroke_min: num(r.stroke_min, 0), stroke_max: num(r.stroke_max, 0.2), max_aim: num(r.max_aim, 35) });
+  }
+  return out;
+}
+
 export function readState(raw: unknown): ControlState {
   const r = asRecord(raw);
   const controls = readControls(r.controls);
-  return { exists: controls.length > 0, controls, layers: readLayers(r.layers, controls) };
+  return { exists: controls.length > 0, controls, layers: readLayers(r.layers, controls), limbs: readLimbs(r.limbs), eyes: readEyes(r.eyes ?? r.eye), pistons: readPistons(r.pistons) };
 }

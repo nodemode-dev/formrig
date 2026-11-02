@@ -22,6 +22,7 @@ export interface OverlayEvents {
 interface Item { info: ControlInfo; line: THREE.LineSegments; key: string; verts: Float32Array; world: THREE.Matrix4 | null }
 
 const SIDE_TOKEN: Record<Side, string> = { left: '--accent-color', right: '--danger-soft', center: '--ok' };
+const KIND_TOKEN: Record<string, string> = { eye_target: '--warn', spline_ctl: '--accent-color', piston: '--text-secondary' };
 const PICK_PX = 9;
 
 export class ControlOverlay {
@@ -102,7 +103,7 @@ export class ControlOverlay {
       return c;
     };
     for (const it of this.items.values()) {
-      const token = it.info.color.startsWith('--') ? it.info.color : SIDE_TOKEN[it.info.side];
+      const token = it.info.color.startsWith('--') ? it.info.color : KIND_TOKEN[it.info.kind] ?? SIDE_TOKEN[it.info.side];
       const base = tone(token);
       const mat = it.line.material as THREE.LineBasicMaterial;
       mat.color.copy(it.info.name === this.selected ? this.pick : it.info.name === this.hover ? base.clone().lerp(this.pick, 0.55) : base);
@@ -119,7 +120,7 @@ export class ControlOverlay {
     const seen = new Set<string>();
     for (const info of infos) {
       seen.add(info.name);
-      const key = `${info.shape}|${info.color}|${info.side}`;
+      const key = `${info.shape}|${info.color}|${info.side}|${info.kind}`;
       let it = this.items.get(info.name);
       if (!it || it.key !== key) {
         if (it) this.drop(it);
@@ -223,7 +224,7 @@ export class ControlOverlay {
   private syncProxy(): void {
     if (this.dragging) return;
     const it = this.selected ? this.items.get(this.selected) : undefined;
-    if (this.enabled && it?.world && it.line.visible && it.info.kind !== 'props') {
+    if (this.enabled && it?.world && it.line.visible && it.info.kind !== 'props' && it.info.kind !== 'piston') {
       it.world.decompose(this.tmpP, this.tmpQ, this.tmpS);
       this.proxy.position.copy(this.tmpP);
       this.proxy.quaternion.copy(this.tmpQ);

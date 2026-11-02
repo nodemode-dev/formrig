@@ -41,6 +41,18 @@ function build(shape: ShapeName): number[] {
     loop(ring('xz', 1, 36), out);
     loop(ring('xy', 1, 36), out);
     loop(ring('yz', 1, 36), out);
+  } else if (shape === 'eye') {
+    loop(ring('xy', 1, 40), out);
+    loop(ring('xy', 0.35, 20), out);
+    out.push(-1.5, 0, 0, -1, 0, 0, 1, 0, 0, 1.5, 0, 0, 0, -1.5, 0, 0, -1, 0, 0, 1, 0, 0, 1.5, 0);
+  } else if (shape === 'knot') {
+    const k = 1;
+    const v: P3[] = [[k, 0, 0], [-k, 0, 0], [0, k, 0], [0, -k, 0], [0, 0, k], [0, 0, -k]];
+    for (const a of [0, 1]) for (const b of [2, 3]) for (const c of [4, 5]) out.push(...(v[a] as P3), ...(v[b] as P3), ...(v[b] as P3), ...(v[c] as P3), ...(v[c] as P3), ...(v[a] as P3));
+  } else if (shape === 'rod') {
+    out.push(0, -1.6, 0, 0, 1.6, 0);
+    loop(ring('xz', 0.6, 20).map((p): P3 => [p[0], -1.6, p[2]]), out);
+    loop(ring('xz', 0.6, 20).map((p): P3 => [p[0], 1.6, p[2]]), out);
   } else {
     const teeth = 12;
     const pts: P3[] = [];

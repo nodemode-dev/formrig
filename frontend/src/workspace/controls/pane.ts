@@ -3,6 +3,7 @@ import { anyDialogOpen } from '../../ui/dialogs';
 import { onLanguage, t } from '../../ui/i18n';
 import { applyLabels, opt } from '../skin/labels';
 import type { ControlsController } from './controller';
+import { LimbPane } from './limb-pane';
 import { ControlPicker } from './picker';
 import { LAYER_LABEL, LAYER_ORDER, type AttrInfo, type ControlInfo } from './types';
 
@@ -30,6 +31,10 @@ function pretty(name: string): string {
   const words = name.replace(/[_-]+/g, ' ').trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
 }
+
+const KIND_WORD: Record<string, string> = { eye_target: 'Eye target', spline_ctl: 'Curve point', piston: 'Piston' };
+
+const kindWord = (kind: string): string => (KIND_WORD[kind] ? t(KIND_WORD[kind] as string) : kind);
 
 function limbOf(c: ControlInfo): string {
   if (c.limb) return c.limb;
@@ -83,6 +88,7 @@ export class ControlsPane {
       '<button type="button" class="frg-ws-mini" data-act="reset-sel" data-t="Reset (R)"></button>' +
       '<button type="button" class="frg-ws-mini" data-act="reset-all" data-t="Reset all"></button></div>' +
       '</div>' +
+      '<div class="frg-ws-ctl-adv"></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Keying"></span></div>' +
       '<div class="frg-ws-block frg-ws-ctl-key">' +
       `<label class="frg-ws-kv"><span class="frg-ws-k" data-t="Clip"></span><select class="cv-input frg-ws-sel" data-native data-sel="target" aria-label="Clip">${opt('', 'New clip')}</select></label>` +
@@ -111,6 +117,7 @@ export class ControlsPane {
     this.time = q(root, '[data-num="time"]');
     this.keyBtn = q(root, '[data-act="key"]');
     new ControlPicker(q(root, '.frg-ws-ctl-picker'), ctl);
+    new LimbPane(q(root, '.frg-ws-ctl-adv'), ctl);
 
     this.build.addEventListener('click', () => { void ctl.build(); });
     this.remove.addEventListener('click', () => { void ctl.remove(); });
@@ -271,7 +278,7 @@ export class ControlsPane {
       update: (node, i) => {
         if (i.head) { setText(node, i.label); return; }
         setText(q(node, '.frg-ws-item-main'), i.label);
-        setText(q(node, '.frg-ws-item-meta'), i.info?.kind ?? '');
+        setText(q(node, '.frg-ws-item-meta'), kindWord(i.info?.kind ?? ''));
         node.dataset.side = i.info?.side ?? 'center';
         setClass(node, 'is-selected', i.info?.name === c.selected);
       },
@@ -284,7 +291,7 @@ export class ControlsPane {
     setText(this.listNote, t('No controls yet'));
     const info = c.selectedInfo;
     setText(this.selName, info?.name ?? '-');
-    setText(this.selMeta, info ? `${info.kind} · ${info.side}` : '-');
+    setText(this.selMeta, info ? `${kindWord(info.kind)} · ${info.side}` : '-');
     patchList(this.attrs, c.attrsFor(info), {
       key: (x) => `${x.owner}:${x.attr.kind}:${x.attr.name}`,
       create: (x) => this.attrRow(x.attr),
@@ -300,7 +307,7 @@ export class ControlsPane {
     setValue(this.space, info?.space ?? '');
     setDisabled(this.space, !info || spaces.length < 2 || c.working > 0);
     const mode = c.gizmoFor(info);
-    for (const [id, b] of this.modes) { setClass(b, 'is-on', id === mode); setDisabled(b, !info || info.kind === 'props'); b.setAttribute('aria-pressed', id === mode ? 'true' : 'false'); }
+    for (const [id, b] of this.modes) { setClass(b, 'is-on', id === mode); setDisabled(b, !info || info.kind === 'props' || info.kind === 'piston'); b.setAttribute('aria-pressed', id === mode ? 'true' : 'false'); }
     setDisabled(this.snapIk, !info || c.working > 0);
     setDisabled(this.snapFk, !info || c.working > 0);
     setDisabled(this.resetSel, !info || c.working > 0);

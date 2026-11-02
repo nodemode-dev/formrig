@@ -6,6 +6,7 @@ import type { RigController } from '../rig';
 import type { DocSummary, JointInfo } from '../types';
 import { BrushTool } from './brush';
 import { PaintSurface, type Stroke } from './surface';
+import { WeightOps } from './weight-ops';
 import type { BindResult, BindSettings, BrushMode, BrushSettings, DisplayMode, PaintHost, PartOverride, SkinPart, SkinReport, StrokeMesh, WeightData, ReportWorst } from './types';
 import { fetchWeights } from './weight-data';
 
@@ -34,6 +35,7 @@ function save(key: string, value: object): void {
 
 export class SkinController {
   readonly surface = new PaintSurface();
+  readonly ops = new WeightOps(this);
   summary: DocSummary | null = null;
   parts: SkinPart[] = [];
   overrides = new Map<number, PartOverride>();
@@ -119,6 +121,7 @@ export class SkinController {
     if (key !== this.partsKey) {
       this.partsKey = key;
       this.overrides = new Map();
+      this.ops.reset();
       void this.loadParts();
     }
     if (this.joint !== null && !this.joints.some((j) => j.index === this.joint)) this.joint = null;
@@ -181,6 +184,10 @@ export class SkinController {
       end();
       this.emit();
     }
+  }
+
+  call<T>(label: string, name: string, args: object): Promise<T | undefined> {
+    return this.run(label, () => this.deps.engine.call<T>(name, args));
   }
 
   async bind(): Promise<void> {
@@ -320,6 +327,7 @@ export class SkinController {
   private async enter(): Promise<void> {
     if (this.joint === null) { this.joint = this.defaultJoint(); this.link?.(this.joint); }
     this.surface.setZero(this.tokenColor('--text-muted').multiplyScalar(0.45));
+    this.surface.selectColor.copy(this.tokenColor('--text-primary'));
     await this.fetchData();
     if (!this.painting) return;
     this.pushData();

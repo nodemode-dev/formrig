@@ -5,6 +5,7 @@ import type { JointInfo } from '../types';
 import type { SkinController } from './controller';
 import { applyLabels, opt, row } from './labels';
 import { jointColor } from './surface';
+import { WeightTools } from './weight-tools';
 import { BRUSH_MODES, FALLOFFS, NORMALIZES, type BrushMode, type FalloffShape, type NormalizeMode } from './types';
 
 const MODE_LABEL: Record<BrushMode, string> = { replace: 'Replace', add: 'Add', subtract: 'Subtract', scale: 'Scale', smooth: 'Smooth', sharpen: 'Sharpen' };
@@ -84,6 +85,8 @@ export class PaintPanel {
     root.querySelectorAll<HTMLInputElement>('[data-pnum]').forEach((n) => this.nums.set(n.dataset.pnum ?? '', n));
     root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((n) => this.views.set(n.dataset.view ?? '', n));
     root.querySelectorAll<HTMLButtonElement>('[data-ptool]').forEach((n) => this.tools.set(n.dataset.ptool ?? '', n));
+
+    new WeightTools(root, ctl);
 
     this.filter.addEventListener('input', () => { ctl.filter = this.filter.value.trim().toLowerCase(); this.paint(); });
     this.list.addEventListener('click', (e) => this.onList(e));
