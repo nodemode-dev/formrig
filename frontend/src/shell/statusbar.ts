@@ -13,6 +13,7 @@ export class StatusBar {
   private readonly doc: HTMLElement;
   private readonly joints: HTMLElement;
   private readonly tris: HTMLElement;
+  private readonly stage: HTMLElement;
   private readonly selected: HTMLElement;
   private readonly hint: HTMLElement;
   private readonly busy: HTMLButtonElement;
@@ -27,11 +28,12 @@ export class StatusBar {
   private jointCount: number | null = null;
   private triCount: number | null = null;
   private pick: string | null = null;
+  private stageName: string | null = null;
 
   constructor(root: HTMLElement) {
     root.insertAdjacentHTML('beforeend',
       '<span class="cv-st-engine"></span><span class="cv-st-gpu"></span>' +
-      '<span class="cv-st-doc"></span><span class="cv-st-joints"></span><span class="cv-st-tris"></span><span class="cv-st-sel"></span>' +
+      '<span class="cv-st-doc"></span><span class="cv-st-joints"></span><span class="cv-st-tris"></span><span class="cv-st-stage"></span><span class="cv-st-sel"></span>' +
       '<span class="cv-st-hint"></span>' +
       `<button class="cv-st-busy" type="button" title="Jobs" aria-label="Jobs">${icon('loading', 12)}<span class="cv-st-busy-text"></span></button>`);
     this.engine = q(root, '.cv-st-engine');
@@ -40,6 +42,7 @@ export class StatusBar {
     this.joints = q(root, '.cv-st-joints');
     this.tris = q(root, '.cv-st-tris');
     this.selected = q(root, '.cv-st-sel');
+    this.stage = q(root, '.cv-st-stage');
     this.hint = q(root, '.cv-st-hint');
     this.busy = q(root, '.cv-st-busy');
     this.list = new JobsList(this.busy);
@@ -68,6 +71,8 @@ export class StatusBar {
 
   setSelected(name: string | null): void { this.pick = name; this.paintSelected(); }
 
+  setStage(stage: string | null): void { this.stageName = stage; this.paintStage(); }
+
   setHint(text: string, error = false): void {
     window.clearTimeout(this.hintTimer);
     setText(this.hint, text.split(' · ').map(t).join(' · '));
@@ -94,6 +99,12 @@ export class StatusBar {
     this.paintDoc();
     this.paintCounts();
     this.paintSelected();
+    this.paintStage();
+  }
+
+  private paintStage(): void {
+    const names: Record<string, string> = { none: 'Check', markers: 'Markers', skeleton: 'Skeleton', bound: 'Bind' };
+    setText(this.stage, this.stageName === null ? '' : `${t('Stage')}: ${t(names[this.stageName] ?? this.stageName)}`);
   }
 
   private paintEngine(): void {

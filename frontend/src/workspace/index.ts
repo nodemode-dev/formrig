@@ -1,14 +1,17 @@
 import type { ShellDeps } from '../shell/deps';
-import { q, setClass, setHidden, setText, setTitle } from '../ui/dom';
+import { q, setClass, setDisabled, setHidden, setText, setTitle } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { onLanguage, t } from '../ui/i18n';
+import { anyDialogOpen } from '../ui/dialogs';
 import { Inspector } from './inspector';
+import { markerState, RigController } from './rig';
+import { RigStrip } from './strip';
 import { Viewport } from './viewport';
-import type { DocSummary, Tool, ViewMode, WorkspaceHandle } from './types';
+import type { DocSummary, RigMode, Tool, ViewMode, WorkspaceHandle } from './types';
 
 export type { WorkspaceHandle } from './types';
 
-interface RailItem { id: string; icon: string; label: string; group: 'tool' | 'view' | 'action' | 'toggle' | 'later'; value?: string }
+interface RailItem { id: string; icon: string; label: string; group: 'tool' | 'view' | 'action' | 'toggle' | 'rig' | 'later'; value?: string }
 
 const RAIL: RailItem[] = [
   { id: 'select', icon: 'select', label: 'Select', group: 'tool', value: 'select' },
@@ -18,7 +21,7 @@ const RAIL: RailItem[] = [
   { id: 'wire', icon: 'wireframe', label: 'Wireframe (2)', group: 'view', value: 'wire' },
   { id: 'xray', icon: 'xray', label: 'X-ray (3)', group: 'view', value: 'xray' },
   { id: 'skeleton', icon: 'skeleton', label: 'Skeleton (Shift+S)', group: 'toggle' },
-  { id: 'markers', icon: 'markers', label: 'Markers', group: 'later' },
+  { id: 'markers', icon: 'markers', label: 'Markers', group: 'rig', value: 'markers' },
   { id: 'paint', icon: 'paint', label: 'Paint weights', group: 'later' },
 ];
 
@@ -31,13 +34,14 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   host.classList.add('frg-ws');
   host.insertAdjacentHTML('beforeend',
     `<nav class="frg-ws-rail" aria-label="Tools">${railHtml()}</nav>` +
-    '<div class="frg-ws-view"><canvas class="frg-ws-canvas" data-tool="select"></canvas>' +
+    '<div class="frg-ws-main"><div class="frg-ws-strip" aria-label="Rig workflow"></div>' +
+    '<div class="frg-ws-view"><canvas class="frg-ws-canvas" data-tool="select" data-rig="view"></canvas>' +
     '<div class="frg-ws-tip" hidden></div>' +
     '<div class="frg-ws-fail" hidden></div>' +
     `<div class="frg-ws-empty" hidden><div class="frg-ws-card"><div class="frg-ws-card-title"></div><div class="frg-ws-card-sub"></div><div class="frg-ws-card-actions">` +
     `<button type="button" class="frg-ws-cta" data-cmd="file.import">${icon('import', 14)}<span></span></button>` +
     `<button type="button" class="frg-ws-ghost" data-cmd="file.open">${icon('folderOpen', 14)}<span></span></button>` +
-    '</div></div></div></div>' +
+    '</div></div></div></div></div>' +
     '<aside class="frg-ws-inspector"></aside>');
 
   const view = q(host, '.frg-ws-view');
@@ -62,8 +66,13 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
     for (const cb of selectCbs) cb(index);
   };
 
+  const rig = new RigController(deps);
   const viewport = new Viewport(canvas, view, {
     onPick: (i) => setSelection(i, true),
+    onMarkerPick: (id) => rig.setActive(id),
+    onMarkerMove: (id, p) => { void rig.placeMarker(id, p); },
+    onPlace: (p) => { if (rig.active) void rig.placeMarker(rig.active, p); },
+    onJointMove: (i, p) => { void rig.moveJoint(i, p, rig.mirror); },
     onHover: (i, x, y) => {
       if (i === null) { setHidden(tip, true); return; }
       setText(tip, viewport.jointName(i));
@@ -75,15 +84,26 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const inspector = new Inspector(q(host, '.frg-ws-inspector'), {
     onSelect: (i) => setSelection(i, false),
     onHover: (i) => viewport.setHoverFromList(i),
-  });
+  }, rig);
+  new RigStrip(q(host, '.frg-ws-strip'), rig, { onCheck: () => inspector.showTab('Check') });
+
+  let lastMode: RigMode = 'view';
+  const syncRig = (): void => {
+    if (rig.mode !== lastMode) { lastMode = rig.mode; viewport.setRigMode(rig.mode); }
+    viewport.setMarkers(rig.markers.map((m) => ({ id: m.id, label: m.label, state: markerState(m), position: m.position, active: m.id === rig.active })));
+    deps.status.setStage(rig.hasMesh ? rig.stage : null);
+    paintRail();
+  };
+  rig.onChange(syncRig);
 
   const paintRail = (): void => {
     for (const [id, b] of buttons) {
       const item = RAIL.find((r) => r.id === id);
       if (!item) continue;
-      const on = item.group === 'tool' ? item.value === tool : item.group === 'view' ? item.value === mode : id === 'skeleton' ? skeletonOn : false;
+      const on = item.group === 'tool' ? item.value === tool : item.group === 'view' ? item.value === mode : item.group === 'rig' ? item.value === rig.mode : id === 'skeleton' ? skeletonOn : false;
       setClass(b, 'is-on', on);
       b.setAttribute('aria-pressed', item.group === 'action' || item.group === 'later' ? 'false' : on ? 'true' : 'false');
+      if (item.group === 'rig') setDisabled(b, !rig.hasMesh);
       setTitle(b, item.group === 'later' ? `${t(item.label)}: ${t('Arrives in a later version')}` : t(item.label));
     }
   };
@@ -97,6 +117,9 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   };
 
   const handle: WorkspaceHandle = {
+    setRigMode: (m) => rig.setMode(m),
+    rigMode: () => rig.mode,
+    applyTemplate: (kind, face) => rig.template({ kind, face }),
     frame: () => viewport.frame(),
     setView(next) {
       mode = next;
@@ -119,6 +142,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
     if (!b || !item || b.disabled) return;
     if (item.group === 'tool') { tool = item.value as Tool; viewport.setTool(tool); paintRail(); }
     else if (item.group === 'view') handle.setView(item.value as ViewMode);
+    else if (item.group === 'rig') rig.setMode(rig.mode === item.value ? 'view' : (item.value as RigMode));
     else if (item.id === 'frame') handle.frame();
     else if (item.id === 'skeleton') handle.toggleSkeleton();
   });
@@ -144,6 +168,8 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       if (mine !== ticket) return;
       loaded = glb ? glb.epoch : epoch;
       inspector.setSummary(hasDoc ? summary : null);
+      rig.setSummary(hasDoc ? summary : null);
+      void rig.runCheck();
       if (selected !== null && !(summary.skeleton?.joints[selected])) setSelection(null, false);
       setHidden(empty, hasDoc);
     } catch (err) {
@@ -152,6 +178,13 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   };
 
   deps.engine.onEngineChanged((e) => { void refresh(false, e.epoch, /^file\.(new|import|open)$/.test(e.name) || e.name === 'file_new' || e.name === 'file_import' || e.name === 'file_open'); });
+  document.addEventListener('keydown', (e) => {
+    if (rig.mode !== 'markers' || e.defaultPrevented || anyDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === 'Tab') { e.preventDefault(); rig.step(e.shiftKey ? -1 : 1); }
+    else if (e.key.toLowerCase() === 'm' && !e.shiftKey) { e.preventDefault(); rig.toggleMirror(); }
+  });
   paintText();
   onLanguage(paintText);
   void refresh(true, 0, true);

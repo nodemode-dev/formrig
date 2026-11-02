@@ -35,6 +35,17 @@ const FONT_BASE = [9, 10, 11, 12, 13, 14, 16, 18];
 const FONT_SCALE = { small: 0.92, normal: 1, large: 1.1 };
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const RIG_WHY = 'Arrives in a later version';
+const RIG_LATER = ['rig.skin', 'rig.controls', 'rig.face'];
+const TILE_KINDS: Record<string, { kind: string; face: boolean }> = {
+  Humanoid: { kind: 'humanoid', face: false },
+  'Humanoid with face': { kind: 'humanoid', face: true },
+  Quadruped: { kind: 'quadruped', face: false },
+  Bird: { kind: 'bird', face: false },
+  'Multi-leg': { kind: 'multileg', face: false },
+  Tentacle: { kind: 'tentacle', face: false },
+  Prop: { kind: 'prop', face: false },
+  Mechanical: { kind: 'mechanical', face: false },
+};
 type ViewMode = 'shaded' | 'wire' | 'xray';
 
 class AboutDialog extends Dialog {
@@ -72,7 +83,7 @@ export function startApp(): void {
   let viewMode: ViewMode = loadPrefs().defaultView;
   let skeletonOn = true;
   let native: NativeMenus | null = null;
-  commands.blocked = (cmd) => (cmd.id.startsWith('rig.') ? RIG_WHY : link === 'down' && !cmd.id.startsWith('app.') && !cmd.id.startsWith('view.') ? t('The engine is not running') : '');
+  commands.blocked = (cmd) => (RIG_LATER.includes(cmd.id) ? RIG_WHY : link === 'down' && !cmd.id.startsWith('app.') && !cmd.id.startsWith('view.') ? t('The engine is not running') : '');
 
   const prefsListeners: Array<(p: Prefs, keys: string[]) => void> = [];
   const deps: ShellDeps = {
@@ -116,10 +127,20 @@ export function startApp(): void {
     hasProject: () => session.active,
     can: (id) => { const c = commands.get(id); return !!c && commands.enabled(c); },
     run: (id) => { commands.run(id); },
-    template: (name) => {
-      void commands.call('file.new').then((r) => { if (r.ran) toast(`${t(name)}: ${t('templates arrive in v0.2.0')}`); });
-    },
+    template: (name) => { void applyTile(name); },
   });
+
+  const applyTile = async (name: string): Promise<void> => {
+    const tile = TILE_KINDS[name];
+    if (!tile || !handle) return;
+    await files.refresh();
+    if (!summary || summary.meshes.length === 0) {
+      toast(`${t(name)}: ${t('a mesh is needed first, choose one to import')}`);
+      commands.run('file.import');
+      return;
+    }
+    if (await handle.applyTemplate(tile.kind, tile.face)) { await files.refresh(); home.sync(); }
+  };
 
   const setMode = (mode: ViewMode): void => { viewMode = mode; handle?.setView(mode); };
   commands.add(
@@ -129,7 +150,17 @@ export function startApp(): void {
     { id: 'view.wire', label: 'Wire', keys: ['2'], icon: 'wireframe', checked: () => viewMode === 'wire', run: () => setMode('wire') },
     { id: 'view.xray', label: 'X-ray', keys: ['3'], icon: 'xray', checked: () => viewMode === 'xray', run: () => setMode('xray') },
     { id: 'view.skeleton', label: 'Skeleton', keys: ['Shift+S'], icon: 'skeleton', checked: () => skeletonOn, run: () => { if (handle) skeletonOn = handle.toggleSkeleton(); } },
-    ...(['markers', 'skeleton', 'skin', 'controls', 'face'] as const).map((id) => ({ id: `rig.${id}`, label: id[0].toUpperCase() + id.slice(1), icon: id === 'markers' ? 'joint' : id === 'skeleton' ? 'bone' : id, enabled: () => false, run: () => undefined })),
+    ...(['markers', 'skeleton', 'skin', 'controls', 'face'] as const).map((id) => {
+      const live = id === 'markers' || id === 'skeleton';
+      return {
+        id: `rig.${id}`,
+        label: id[0].toUpperCase() + id.slice(1),
+        icon: id === 'markers' ? 'joint' : id === 'skeleton' ? 'bone' : id,
+        enabled: () => live && !!handle && (summary?.meshes.length ?? 0) > 0,
+        checked: () => live && handle?.rigMode() === id,
+        run: () => { if (live && handle) handle.setRigMode(handle.rigMode() === id ? 'view' : id); },
+      };
+    }),
   );
 
   registerWindowCommands({

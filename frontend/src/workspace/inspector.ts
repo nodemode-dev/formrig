@@ -1,6 +1,9 @@
-import { el, patchList, q, setClass, setHidden, setStyleVar, setText } from '../ui/dom';
+import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText } from '../ui/dom';
 import { icon } from '../ui/icons';
+import { promptName } from '../ui/dialogs';
 import { t, onLanguage } from '../ui/i18n';
+import { CheckPane, MarkersPane } from './panes';
+import type { RigController, RollMode } from './rig';
 import { jointPosition, type DocSummary, type JointInfo } from './types';
 
 export interface InspectorEvents {
@@ -8,7 +11,8 @@ export interface InspectorEvents {
   onHover(index: number | null): void;
 }
 
-const TABS = ['Skeleton', 'Skin', 'Controls', 'Face', 'Export'] as const;
+const TABS = ['Check', 'Skeleton', 'Skin', 'Controls', 'Face', 'Export'] as const;
+const ROLLS: Array<{ id: RollMode; label: string }> = [{ id: 'auto', label: 'Auto' }, { id: 'world_up', label: 'World up' }, { id: 'plane', label: 'Plane' }];
 type TabId = (typeof TABS)[number];
 const TAB_KEY = 'formrig.workspace.tab';
 
@@ -36,21 +40,39 @@ export class Inspector {
   private collapsed = new Set<number>();
   private selected: number | null = null;
   private query = '';
-  private tab: TabId = 'Skeleton';
+  private tab: TabId = 'Check';
+  private readonly subMarkers: HTMLElement;
+  private readonly subJoints: HTMLElement;
+  private readonly tools = new Map<string, HTMLButtonElement>();
+  private readonly rolls = new Map<RollMode, HTMLButtonElement>();
+  private dragIndex: number | null = null;
+  private lastMode = 'view';
 
-  constructor(root: HTMLElement, private readonly events: InspectorEvents) {
+  constructor(root: HTMLElement, private readonly events: InspectorEvents, private readonly rig: RigController) {
+    const toolBtn = (id: string): string => `<button type="button" class="frg-ws-mini" data-tool="${id}"></button>`;
     root.insertAdjacentHTML('beforeend',
       '<div class="frg-ws-tabs" role="tablist"></div>' +
       '<div class="frg-ws-panes">' +
-      '<section class="frg-ws-pane" data-pane="Skeleton">' +
+      '<section class="frg-ws-pane" data-pane="Check"></section>' +
+      '<section class="frg-ws-pane" data-pane="Skeleton" hidden>' +
+      '<div class="frg-ws-sub frg-ws-sub-markers" hidden></div>' +
+      '<div class="frg-ws-sub frg-ws-sub-joints">' +
       '<div class="frg-ws-block frg-ws-sum"></div>' +
       `<div class="frg-ws-filter">${icon('search', 14)}<input type="text" class="frg-ws-filter-input" spellcheck="false" autocomplete="off"></div>` +
       '<div class="frg-ws-tree" role="tree"></div>' +
       '<div class="frg-ws-note frg-ws-tree-empty"></div>' +
+      `<div class="frg-ws-actions frg-ws-tools">${['add', 'rename', 'remove', 'mirror-left', 'mirror-right', 'roll'].map(toolBtn).join('')}</div>` +
+      `<div class="frg-ws-seg frg-ws-rolls">${ROLLS.map((r) => `<button type="button" class="frg-ws-segbtn" data-roll="${r.id}"></button>`).join('')}</div>` +
       '<div class="frg-ws-block frg-ws-info"></div>' +
-      '</section>' +
-      TABS.filter((id) => id !== 'Skeleton').map((id) => `<section class="frg-ws-pane" data-pane="${id}" hidden><div class="frg-ws-note frg-ws-later"></div></section>`).join('') +
+      '</div></section>' +
+      TABS.filter((id) => id !== 'Skeleton' && id !== 'Check').map((id) => `<section class="frg-ws-pane" data-pane="${id}" hidden><div class="frg-ws-note frg-ws-later"></div></section>`).join('') +
       '</div>');
+    this.subMarkers = q(root, '.frg-ws-sub-markers');
+    this.subJoints = q(root, '.frg-ws-sub-joints');
+    new CheckPane(q(root, '[data-pane="Check"]'), rig);
+    new MarkersPane(this.subMarkers, rig);
+    root.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => this.tools.set(b.dataset.tool ?? '', b));
+    root.querySelectorAll<HTMLButtonElement>('[data-roll]').forEach((b) => this.rolls.set(b.dataset.roll as RollMode, b));
     const bar = q(root, '.frg-ws-tabs');
     for (const id of TABS) {
       const b = el<HTMLButtonElement>(`<button type="button" class="frg-ws-tab" role="tab" data-tab="${id}"></button>`);
@@ -80,6 +102,14 @@ export class Inspector {
     this.tree.addEventListener('click', (e) => this.onTreeClick(e));
     this.tree.addEventListener('pointerover', (e) => this.onTreeHover(e));
     this.tree.addEventListener('pointerleave', () => this.events.onHover(null));
+    this.tree.addEventListener('dragstart', (e) => this.onDragStart(e));
+    this.tree.addEventListener('dragover', (e) => this.onDragOver(e));
+    this.tree.addEventListener('dragleave', (e) => this.dropMark(e.target, false));
+    this.tree.addEventListener('dragend', () => this.clearDrop());
+    this.tree.addEventListener('drop', (e) => this.onDrop(e));
+    for (const [id, b] of this.tools) b.addEventListener('click', () => { void this.onTool(id); });
+    for (const [id, b] of this.rolls) b.addEventListener('click', () => this.rig.setRoll(id));
+    rig.onChange(() => this.onRig());
 
     let saved: string | null = null;
     try { saved = localStorage.getItem(TAB_KEY); } catch { saved = null; }
@@ -96,7 +126,89 @@ export class Inspector {
     for (const key of Object.keys(this.sum)) setText(this.sum[key]?.previousElementSibling ?? null, t(key));
     for (const key of Object.keys(this.info)) setText(this.info[key]?.previousElementSibling ?? null, t(key));
     this.filter.placeholder = t('Filter joints');
-    this.panes.forEach((pane, id) => { if (id !== 'Skeleton') setText(q(pane, '.frg-ws-later'), t('Arrives in a later version')); });
+    this.panes.forEach((pane, id) => { if (id !== 'Skeleton' && id !== 'Check') setText(q(pane, '.frg-ws-later'), t('Arrives in a later version')); });
+    const names: Record<string, string> = { add: 'Add child', rename: 'Rename', remove: 'Remove', 'mirror-left': 'Mirror L to R', 'mirror-right': 'Mirror R to L', roll: 'Roll' };
+    for (const [id, b] of this.tools) setText(b, t(names[id] ?? id));
+    for (const r of ROLLS) setText(this.rolls.get(r.id) ?? null, t(r.label));
+  }
+
+  private selectedJoint(): JointInfo | undefined {
+    return this.selected === null ? undefined : this.rows.find((r) => r.joint.index === this.selected)?.joint;
+  }
+
+  private onRig(): void {
+    const mode = this.rig.mode;
+    setHidden(this.subMarkers, mode !== 'markers');
+    setHidden(this.subJoints, mode === 'markers');
+    if (mode !== this.lastMode) {
+      this.lastMode = mode;
+      if (mode !== 'view') this.setTab('Skeleton');
+    }
+    this.paintTools();
+  }
+
+  private paintTools(): void {
+    const has = this.rows.length > 0 && !this.rig.busy;
+    const sel = this.selectedJoint();
+    setDisabled(this.tools.get('add') as HTMLButtonElement, !has || !sel);
+    setDisabled(this.tools.get('rename') as HTMLButtonElement, !has || !sel);
+    setDisabled(this.tools.get('remove') as HTMLButtonElement, !has || !sel);
+    setDisabled(this.tools.get('mirror-left') as HTMLButtonElement, !has);
+    setDisabled(this.tools.get('mirror-right') as HTMLButtonElement, !has);
+    setDisabled(this.tools.get('roll') as HTMLButtonElement, !has);
+    for (const [id, b] of this.rolls) { setClass(b, 'is-on', id === this.rig.roll); b.setAttribute('aria-pressed', id === this.rig.roll ? 'true' : 'false'); }
+  }
+
+  private async onTool(id: string): Promise<void> {
+    const sel = this.selectedJoint();
+    if (id === 'mirror-left') { await this.rig.mirrorJoints('left'); return; }
+    if (id === 'mirror-right') { await this.rig.mirrorJoints('right'); return; }
+    if (id === 'roll') { await this.rig.rollJoints(); return; }
+    if (!sel) return;
+    if (id === 'remove') { await this.rig.removeJoint(sel.index); return; }
+    if (id === 'rename') {
+      const name = await promptName(t('Rename joint'), sel.name, t('Rename'));
+      if (name && name !== sel.name) await this.rig.renameJoint(sel.index, name);
+      return;
+    }
+    const name = await promptName(t('Add child joint'), `${sel.name}_child`, t('Add'));
+    if (!name) return;
+    const [x, y, z] = jointPosition(sel);
+    await this.rig.addJoint(sel.index, name, [x, y + 0.05, z]);
+  }
+
+  private dropMark(target: EventTarget | null, on: boolean): void {
+    const row = (target as HTMLElement | null)?.closest<HTMLElement>('.frg-ws-row');
+    if (row) setClass(row, 'is-drop', on);
+  }
+
+  private clearDrop(): void {
+    this.dragIndex = null;
+    this.tree.querySelectorAll('.is-drop').forEach((n) => n.classList.remove('is-drop'));
+  }
+
+  private onDragStart(e: DragEvent): void {
+    const index = this.rowIndex(e.target);
+    if (index === null || !e.dataTransfer) return;
+    this.dragIndex = index;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(index));
+  }
+
+  private onDragOver(e: DragEvent): void {
+    const index = this.rowIndex(e.target);
+    if (this.dragIndex === null || index === null || index === this.dragIndex) return;
+    e.preventDefault();
+    this.dropMark(e.target, true);
+  }
+
+  private onDrop(e: DragEvent): void {
+    const parent = this.rowIndex(e.target);
+    const index = this.dragIndex;
+    this.clearDrop();
+    if (index === null || parent === null || parent === index) return;
+    e.preventDefault();
+    void this.rig.reparentJoint(index, parent);
   }
 
   private paintSummaryStatic(): void {
@@ -104,6 +216,8 @@ export class Inspector {
   }
 
   private skinnedText = '-';
+
+  showTab(id: TabId): void { this.setTab(id); }
 
   private setTab(id: TabId): void {
     if (id === this.tab) return;
@@ -152,6 +266,7 @@ export class Inspector {
     if (this.selected !== null && !byIndex.has(this.selected)) this.selected = null;
     this.paintTree();
     this.paintInfo();
+    this.paintTools();
   }
 
   private visible(row: Row): boolean {
@@ -177,7 +292,7 @@ export class Inspector {
     const shown = this.rows.filter((r) => this.visible(r));
     patchList(this.tree, shown, {
       key: (r) => String(r.joint.index),
-      create: () => el('<div class="frg-ws-row" role="treeitem"><button type="button" class="frg-ws-twist" tabindex="-1"></button><span class="frg-ws-row-name"></span></div>'),
+      create: () => el('<div class="frg-ws-row" role="treeitem" draggable="true"><button type="button" class="frg-ws-twist" tabindex="-1"></button><span class="frg-ws-row-name"></span></div>'),
       update: (node, r) => {
         setStyleVar(node, '--depth', String(this.query ? 0 : r.depth));
         setText(q(node, '.frg-ws-row-name'), r.joint.name);
@@ -225,6 +340,7 @@ export class Inspector {
     }
     this.paintSelection();
     this.paintInfo();
+    this.paintTools();
     if (index !== null && reveal) {
       const node = this.tree.querySelector<HTMLElement>(`[data-key="${index}"]`);
       node?.scrollIntoView({ block: 'nearest' });

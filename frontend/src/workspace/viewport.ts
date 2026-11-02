@@ -1,13 +1,28 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { jointPosition, type DocSummary, type JointInfo, type Tool, type ViewMode } from './types';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { jointPosition, type DocSummary, type JointInfo, type RigMode, type Tool, type Vec3, type ViewMode } from './types';
 
 export interface ViewportEvents {
   onPick(index: number | null): void;
   onHover(index: number | null, x: number, y: number): void;
   onFail(message: string): void;
+  onMarkerPick(id: string): void;
+  onMarkerMove(id: string, position: Vec3): void;
+  onPlace(position: Vec3): void;
+  onJointMove(index: number, position: Vec3): void;
 }
+
+export interface MarkerView {
+  id: string;
+  label: string;
+  state: 'user' | 'guess' | 'missing' | 'optional';
+  position: Vec3 | null;
+  active: boolean;
+}
+
+interface MarkerSprite { sprite: THREE.Sprite; key: string; w: number; h: number }
 
 interface MaterialState { transparent: boolean; opacity: number; depthWrite: boolean }
 type Wireable = THREE.Material & { wireframe?: boolean };
@@ -65,6 +80,15 @@ export class Viewport {
   private colors = { accent: new THREE.Color(), accentHover: new THREE.Color(), pick: new THREE.Color() };
   private readonly scratch = new THREE.Object3D();
   private themeRaf = 0;
+  private gizmo: TransformControls | null = null;
+  private readonly gizmoTarget = new THREE.Object3D();
+  private gizmoFrom = new THREE.Vector3();
+  private readonly sprites = new Map<string, MarkerSprite>();
+  private markerList: MarkerView[] = [];
+  private themeRev = 0;
+  private rigMode: RigMode = 'view';
+  private drag: { id: string; moved: boolean; pos: THREE.Vector3 | null; pointer: number } | null = null;
+  private viewH = 1;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly view: HTMLElement, private readonly events: ViewportEvents) {
     this.probe = document.createElement('span');
@@ -92,6 +116,20 @@ export class Viewport {
     this.controls.screenSpacePanning = true;
     this.controls.minDistance = 0.02;
     this.controls.addEventListener('change', () => this.request());
+    this.scene.add(this.gizmoTarget);
+    this.gizmo = new TransformControls(this.camera, canvas);
+    this.gizmo.setMode('translate');
+    this.gizmo.setSize(0.75);
+    this.gizmo.addEventListener('change', () => this.request());
+    this.gizmo.addEventListener('dragging-changed', (ev) => {
+      if (this.controls) this.controls.enabled = !ev.value;
+      if (ev.value) this.gizmoFrom.copy(this.gizmoTarget.position);
+      else this.finishGizmo();
+    });
+    const helper = this.gizmo.getHelper();
+    helper.renderOrder = 13;
+    this.scene.add(helper);
+    canvas.addEventListener('pointerdown', (e) => this.onDownCapture(e), true);
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     canvas.addEventListener('pointerup', (e) => this.onUp(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
@@ -135,6 +173,8 @@ export class Viewport {
     this.colors.pick.copy(this.token('--text-primary'));
     (this.bonesLine.material as THREE.LineBasicMaterial).color.copy(this.colors.accent);
     this.markersDirty = true;
+    this.themeRev++;
+    this.setMarkers(this.markerList);
     this.request();
   }
 
@@ -161,6 +201,7 @@ export class Viewport {
     const w = Math.max(1, this.view.clientWidth);
     const h = Math.max(1, this.view.clientHeight);
     this.renderer.setSize(w, h, false);
+    this.viewH = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.draw();
@@ -175,6 +216,7 @@ export class Viewport {
     if (!this.renderer) return;
     const moving = this.controls?.update() ?? false;
     this.syncMarkers();
+    this.syncSprites();
     this.renderer.render(this.scene, this.camera);
     if (moving) this.request();
   }
@@ -254,6 +296,7 @@ export class Viewport {
     this.collectMaterials();
     this.applyMode();
     this.buildOverlay(summary?.skeleton?.joints ?? []);
+    this.updateGizmo();
     const box = new THREE.Box3();
     if (summary?.bounds) box.set(new THREE.Vector3(...(summary.bounds.min as [number, number, number])), new THREE.Vector3(...(summary.bounds.max as [number, number, number])));
     else if (next) box.setFromObject(next);
@@ -313,6 +356,7 @@ export class Viewport {
     if (index === this.selected) return;
     this.selected = index;
     this.markersDirty = true;
+    this.updateGizmo();
     this.request();
   }
 
@@ -347,7 +391,7 @@ export class Viewport {
   }
 
   private pick(e: PointerEvent): number | null {
-    if (!this.markers || !this.skeletonOn || !this.renderer) return null;
+    if (!this.markers || !this.skeletonOn || !this.renderer || this.rigMode === 'markers') return null;
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.camera.updateMatrixWorld();
@@ -378,14 +422,22 @@ export class Viewport {
   }
 
   private onUp(e: PointerEvent): void {
+    if (this.drag) { this.endDrag(); return; }
     const d = this.down;
     this.down = null;
     if (!d || this.tool !== 'select') return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+    if (this.rigMode === 'markers') {
+      const at = this.surfacePoint(e);
+      if (at) this.events.onPlace([at.x, at.y, at.z]);
+      return;
+    }
+    if (this.gizmo && (this.gizmo.dragging || this.gizmo.axis)) return;
     this.events.onPick(this.pick(e));
   }
 
   private onMove(e: PointerEvent): void {
+    if (this.drag) { this.dragTo(e); return; }
     if (this.tool !== 'select' || e.buttons !== 0) return;
     this.pendingMove = e;
     if (this.moveRaf) return;
@@ -401,5 +453,190 @@ export class Viewport {
 
   jointName(index: number): string {
     return this.joints[index]?.name ?? '';
+  }
+
+  setRigMode(mode: RigMode): void {
+    this.rigMode = mode;
+    this.setHover(null, 0, 0);
+    this.canvas.dataset.rig = mode;
+    for (const s of this.sprites.values()) s.sprite.visible = mode === 'markers' && s.sprite.userData.placed === true;
+    this.updateGizmo();
+    this.request();
+  }
+
+  private updateGizmo(): void {
+    if (!this.gizmo || this.gizmo.dragging) return;
+    const j = this.selected === null ? undefined : this.joints[this.selected];
+    if (this.rigMode === 'skeleton' && j) {
+      const [x, y, z] = jointPosition(j);
+      this.gizmoTarget.position.set(x, y, z);
+      this.gizmoTarget.updateMatrixWorld();
+      this.gizmo.attach(this.gizmoTarget);
+    } else this.gizmo.detach();
+    this.request();
+  }
+
+  private finishGizmo(): void {
+    if (this.rigMode !== 'skeleton' || this.selected === null) return;
+    const p = this.gizmoTarget.position;
+    if (p.distanceTo(this.gizmoFrom) < 1e-5) return;
+    this.events.onJointMove(this.selected, [p.x, p.y, p.z]);
+  }
+
+  private markerStyle(state: MarkerView['state']): string {
+    const name = state === 'user' ? '--accent-color' : state === 'guess' ? '--text-secondary' : state === 'missing' ? '--warn' : '--text-muted';
+    return this.token(name).getStyle(THREE.SRGBColorSpace);
+  }
+
+  private makeSprite(m: MarkerView): MarkerSprite {
+    const dpr = 2;
+    const family = getComputedStyle(this.view).fontFamily || 'sans-serif';
+    const fs = 12 * dpr;
+    const r = 7 * dpr;
+    const pad = 3 * dpr;
+    const gap = 5 * dpr;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    ctx.font = `600 ${fs}px ${family}`;
+    const text = m.active ? ctx.measureText(m.label).width : 0;
+    const w = m.active ? Math.ceil(pad * 2 + r * 2 + gap + text + gap * 2) : Math.ceil(pad * 2 + r * 2);
+    const h = Math.ceil(pad * 2 + r * 2);
+    canvas.width = w;
+    canvas.height = h;
+    ctx.font = `600 ${fs}px ${family}`;
+    ctx.textBaseline = 'middle';
+    const tagX = pad + r * 2 + gap;
+    if (m.active) {
+      ctx.fillStyle = this.token('--surface-2').getStyle(THREE.SRGBColorSpace);
+      ctx.globalAlpha = 0.86;
+      ctx.beginPath();
+      ctx.roundRect(tagX, pad, w - tagX - pad, h - pad * 2, 4 * dpr);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = this.token('--text-primary').getStyle(THREE.SRGBColorSpace);
+      ctx.fillText(m.label, tagX + gap, h / 2 + dpr * 0.5);
+    }
+    ctx.beginPath();
+    ctx.arc(pad + r, h / 2, r, 0, Math.PI * 2);
+    ctx.fillStyle = this.markerStyle(m.state);
+    ctx.fill();
+    ctx.lineWidth = (m.active ? 2.5 : 1.5) * dpr;
+    ctx.strokeStyle = m.active ? this.token('--text-primary').getStyle(THREE.SRGBColorSpace) : this.token('--canvas-bg').getStyle(THREE.SRGBColorSpace);
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true });
+    const sprite = new THREE.Sprite(mat);
+    sprite.center.set((pad + r) / w, 0.5);
+    sprite.renderOrder = m.active ? 15 : 14;
+    sprite.name = m.id;
+    sprite.frustumCulled = false;
+    return { sprite, key: '', w: w / dpr, h: h / dpr };
+  }
+
+  private dropSprite(s: MarkerSprite): void {
+    this.scene.remove(s.sprite);
+    s.sprite.material.map?.dispose();
+    s.sprite.material.dispose();
+  }
+
+  setMarkers(list: MarkerView[]): void {
+    this.markerList = list;
+    if (!this.renderer) return;
+    const seen = new Set<string>();
+    for (const m of list) {
+      seen.add(m.id);
+      const key = `${m.label}|${m.state}|${m.active ? 1 : 0}|${this.themeRev}`;
+      let entry = this.sprites.get(m.id);
+      if (!entry || entry.key !== key) {
+        if (entry) this.dropSprite(entry);
+        entry = this.makeSprite(m);
+        entry.key = key;
+        this.sprites.set(m.id, entry);
+        this.scene.add(entry.sprite);
+      }
+      entry.sprite.userData.placed = m.position !== null;
+      if (m.position && !(this.drag && this.drag.id === m.id)) entry.sprite.position.set(m.position[0], m.position[1], m.position[2]);
+      entry.sprite.visible = this.rigMode === 'markers' && m.position !== null;
+    }
+    for (const [id, entry] of this.sprites) {
+      if (seen.has(id)) continue;
+      this.dropSprite(entry);
+      this.sprites.delete(id);
+    }
+    this.request();
+  }
+
+  private syncSprites(): void {
+    if (!this.sprites.size || !this.controls) return;
+    const dist = this.camera.position.distanceTo(this.controls.target);
+    const unit = (2 * dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / Math.max(1, this.viewH);
+    for (const s of this.sprites.values()) s.sprite.scale.set(s.w * unit, s.h * unit, 1);
+  }
+
+  private pickSprite(e: PointerEvent): string | null {
+    if (this.rigMode !== 'markers' || !this.sprites.size) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const live = Array.from(this.sprites.values()).filter((s) => s.sprite.visible).map((s) => s.sprite);
+    const hit = this.raycaster.intersectObjects(live, false)[0];
+    return hit ? hit.object.name : null;
+  }
+
+  surfacePoint(e: PointerEvent): THREE.Vector3 | null {
+    if (!this.model || !this.renderer) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const meshes: THREE.Mesh[] = [];
+    this.model.traverse((o) => { if (o instanceof THREE.Mesh && o.visible) meshes.push(o); });
+    const sides = meshes.map((m) => (m.material as THREE.Material).side);
+    for (const m of meshes) (m.material as THREE.Material).side = THREE.DoubleSide;
+    const hits = this.raycaster.intersectObjects(meshes, false);
+    meshes.forEach((m, i) => { (m.material as THREE.Material).side = sides[i] ?? THREE.FrontSide; });
+    if (!hits.length) return null;
+    const dir = this.raycaster.ray.direction;
+    const facing = (h: THREE.Intersection): number => (h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(dir) : 0);
+    const enterAt = Math.max(0, hits.findIndex((h) => facing(h) < 0));
+    const entry = hits[enterAt] as THREE.Intersection;
+    const exit = hits.slice(enterAt + 1).find((h) => facing(h) > 0);
+    return exit ? entry.point.clone().add(exit.point).multiplyScalar(0.5) : entry.point.clone();
+  }
+
+  private onDownCapture(e: PointerEvent): void {
+    if (e.button !== 0 || this.tool !== 'select' || this.rigMode !== 'markers') return;
+    const id = this.pickSprite(e);
+    if (!id) return;
+    e.stopImmediatePropagation();
+    this.down = null;
+    this.drag = { id, moved: false, pos: null, pointer: e.pointerId };
+    if (this.controls) this.controls.enabled = false;
+    this.canvas.setPointerCapture(e.pointerId);
+    this.events.onMarkerPick(id);
+  }
+
+  private dragTo(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d) return;
+    const at = this.surfacePoint(e);
+    if (!at) return;
+    d.moved = true;
+    d.pos = at;
+    const entry = this.sprites.get(d.id);
+    if (entry) entry.sprite.position.copy(at);
+    this.request();
+  }
+
+  private endDrag(): void {
+    const d = this.drag;
+    this.drag = null;
+    if (!d) return;
+    if (this.controls) this.controls.enabled = true;
+    if (this.canvas.hasPointerCapture(d.pointer)) this.canvas.releasePointerCapture(d.pointer);
+    if (d.moved && d.pos) this.events.onMarkerMove(d.id, [d.pos.x, d.pos.y, d.pos.z]);
+    else this.setMarkers(this.markerList);
   }
 }

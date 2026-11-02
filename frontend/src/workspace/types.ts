@@ -1,12 +1,70 @@
 export type ViewMode = 'shaded' | 'wire' | 'xray';
 export type Tool = 'select' | 'orbit';
 
+export type RigMode = 'view' | 'markers' | 'skeleton';
+export type Vec3 = [number, number, number];
+
 export interface JointInfo {
   index: number;
   name: string;
   parent: number | null;
   local: number[];
   world: number[];
+  roll?: number;
+  length?: number;
+}
+
+export interface RigMarker {
+  id: string;
+  label: string;
+  side: string;
+  mirror: string | null;
+  required: boolean;
+  position: Vec3 | null;
+  source: string;
+}
+
+export interface RigTemplate {
+  kind: string;
+  fingers: number;
+  spine: number;
+  neck: number;
+  tail: number;
+  face: boolean;
+}
+
+export interface RigState {
+  template: RigTemplate | null;
+  stage: string;
+  markers: RigMarker[];
+  provisional_skin: boolean;
+  confidence?: Record<string, number>;
+}
+
+export interface CheckIssue { code: string; message: string; fix: string | null }
+
+export interface CheckComponent {
+  index: number;
+  mesh: string;
+  vertices: number;
+  triangles: number;
+  closed: boolean;
+  kind: string;
+}
+
+export interface CheckResult {
+  components: CheckComponent[];
+  open_edges: number;
+  non_manifold_edges: number;
+  degenerate: number;
+  height_m: number;
+  unit_hint: string;
+  facing: string;
+  up: string;
+  symmetry: { axis: string; error: number };
+  pose: string;
+  arm_angle_deg: number | null;
+  issues: CheckIssue[];
 }
 
 export interface MeshInfo {
@@ -29,9 +87,13 @@ export interface DocSummary {
   meshes: MeshInfo[];
   skeleton: { joints: JointInfo[] } | null;
   warnings: string[];
+  rig?: RigState;
 }
 
 export interface WorkspaceHandle {
+  setRigMode(mode: RigMode): void;
+  rigMode(): RigMode;
+  applyTemplate(kind: string, face: boolean): Promise<boolean>;
   frame(): void;
   setView(mode: ViewMode): void;
   toggleSkeleton(): boolean;
