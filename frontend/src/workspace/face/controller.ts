@@ -33,6 +33,7 @@ export class FaceController {
   mirror = true;
   working = 0;
   note = '';
+  addonNote = '';
   progress: number | null = null;
   lookAtOn = false;
   lookType: LookType = 'bone';
@@ -147,6 +148,15 @@ export class FaceController {
   setSummary(s: DocSummary | null): void {
     this.summary = s;
     void this.fetchState();
+    if (s) void this.loadAddonNote();
+    this.emit();
+  }
+
+  private async loadAddonNote(): Promise<void> {
+    const info = await this.addonInfo();
+    const note = info?.installed ? info.note ?? '' : '';
+    if (note === this.addonNote) return;
+    this.addonNote = note;
     this.emit();
   }
 

@@ -1,6 +1,6 @@
 import { serviceUrl } from '../engine/service';
 
-export type PathKind = 'project' | 'model' | 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd' | 'weights';
+export type PathKind = 'project' | 'model' | 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd' | 'weights' | 'mayaxml' | 'mayajson';
 
 const FILTERS: Record<PathKind, Array<{ name: string; extensions: string[] }>> = {
   project: [{ name: 'FormRig project', extensions: ['frig'] }],
@@ -11,9 +11,11 @@ const FILTERS: Record<PathKind, Array<{ name: string; extensions: string[] }>> =
   fbx: [{ name: 'FBX', extensions: ['fbx'] }],
   usd: [{ name: 'OpenUSD', extensions: ['usd', 'usdc', 'usda'] }],
   weights: [{ name: 'Weight file', extensions: ['json', 'xml'] }],
+  mayaxml: [{ name: 'Maya XML weights', extensions: ['xml'] }],
+  mayajson: [{ name: 'Maya JSON weights', extensions: ['json'] }],
 };
 
-const SUFFIX: Partial<Record<PathKind, string>> = { project: '.frig', glb: '.glb', gltf: '.gltf', vrm: '.vrm', fbx: '.fbx', weights: '.frweights.json' };
+const SUFFIX: Partial<Record<PathKind, string>> = { project: '.frig', glb: '.glb', gltf: '.gltf', vrm: '.vrm', fbx: '.fbx', weights: '.frweights.json', mayaxml: '.xml', mayajson: '.json' };
 
 export const MODEL_EXT = /\.(glb|gltf|fbx|obj|vrm|ply|stl)$/i;
 export const PROJECT_EXT = /\.frig$/i;

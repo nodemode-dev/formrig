@@ -709,6 +709,7 @@
 .frg-face-tiers { width: 100%; }
 .frg-face-tiernote { flex: none; min-height: calc(var(--fs-12) * 2.8); padding: var(--space-1) var(--space-2); }
 .frg-face-status { min-height: calc(var(--ctl-sm) * 2 + var(--space-1)); }
+.frg-face-addonnote { flex: none; min-height: calc(var(--fs-12) * 1.4 * 4 + var(--space-2)); padding: var(--space-1) var(--space-2); text-align: left; }
 .frg-ws-prog.is-det { background: linear-gradient(var(--accent-color), var(--accent-color)) 0 0 / calc(var(--p, 0) * 100%) 100% no-repeat; }
 .frg-ws-canvas[data-face="1"] { cursor: crosshair; }
 .frg-ws-canvas[data-face="1"][data-face-hover="1"] { cursor: grab; }

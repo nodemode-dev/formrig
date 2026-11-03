@@ -1,14 +1,18 @@
+import './addon-dialog.css';
 import { Dialog } from '../../ui/dialogs';
 import { el, patchList, q, setChecked, setClass, setDisabled, setHidden, setText } from '../../ui/dom';
 import { t } from '../../ui/i18n';
+import { paintParts, type LicencePart } from './licence-parts';
 
 export interface AddonNote { severity: 'info' | 'warn' | 'conflict'; text: string; source: string }
-export interface AddonPrompt { name: string; license: string; licenseUrl: string; sizeMb: number | null; notes?: AddonNote[] }
+export interface AddonPrompt { name: string; license: string; licenseUrl: string; sizeMb: number | null; notes?: AddonNote[]; parts?: LicencePart[]; sourceBuilds?: string[] }
 
 class AddonLicense extends Dialog {
   private readonly note = el<HTMLElement>('<p class="cv-note"></p>');
   private readonly name = el<HTMLElement>('<div class="cv-dialog-row"><span></span><strong></strong></div>');
   private readonly license = el<HTMLElement>('<div class="cv-dialog-row"><span></span><a target="_blank" rel="noopener noreferrer"></a></div>');
+  private readonly parts = el<HTMLElement>('<div class="frg-lic-parts" hidden></div>');
+  private readonly builds = el<HTMLElement>('<p class="cv-note frg-lic-builds" hidden></p>');
   private readonly size = el<HTMLElement>('<div class="cv-dialog-row"><span></span><strong></strong></div>');
   private readonly after = el<HTMLElement>('<p class="cv-note"></p>');
   private readonly notes = el<HTMLElement>('<div class="frg-lic-notes" hidden></div>');
@@ -18,8 +22,8 @@ class AddonLicense extends Dialog {
   private resolve: ((v: boolean) => void) | null = null;
 
   constructor() {
-    super('Download add-on', 440);
-    this.body.append(this.note, this.name, this.license, this.size, this.notes, this.ack, this.after);
+    super('Download add-on', 520);
+    this.body.append(this.note, this.name, this.license, this.parts, this.builds, this.size, this.notes, this.ack, this.after);
     this.cancel = this.button('Cancel', 'ghost', () => this.finish(false));
     this.ok = this.button('Accept and install', 'primary', () => this.finish(true));
     q<HTMLInputElement>(this.ack, 'input').addEventListener('change', () => this.gate());
@@ -35,6 +39,13 @@ class AddonLicense extends Dialog {
     setText(link, info.license || '-');
     if (info.licenseUrl) link.href = info.licenseUrl;
     else link.removeAttribute('href');
+    const parts = info.parts ?? [];
+    setHidden(this.license, parts.length > 0);
+    paintParts(this.parts, parts);
+    setHidden(this.parts, parts.length === 0);
+    const builds = info.sourceBuilds ?? [];
+    setText(this.builds, builds.length ? `${t('These packages are only published as source and will be built on your computer')}: ${builds.join(', ')}` : '');
+    setHidden(this.builds, builds.length === 0);
     setText(q(this.size, 'span'), t('Download size'));
     setText(q(this.size, 'strong'), info.sizeMb ? `${Math.round(info.sizeMb)} MB` : '-');
     setText(this.after, t('You can remove it again from the add-ons list.'));

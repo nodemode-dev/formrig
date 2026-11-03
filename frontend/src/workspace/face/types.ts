@@ -1,4 +1,5 @@
 import type { Vec3 } from '../types';
+import { readLicenceParts, type LicencePart } from './licence-parts';
 
 export const ROLES = ['skin', 'eyeball_l', 'eyeball_r', 'teeth_upper', 'teeth_lower', 'tongue', 'lashes', 'brows', 'hair', 'other'] as const;
 export type Role = (typeof ROLES)[number];
@@ -121,10 +122,12 @@ export interface AddonInfo {
   name: string;
   license: string;
   licenseUrl: string;
+  parts?: LicencePart[];
   sizeMb: number | null;
   installed: boolean;
   available: boolean;
   message: string;
+  note?: string;
 }
 
 export function readAddon(raw: unknown): AddonInfo | null {
@@ -137,9 +140,11 @@ export function readAddon(raw: unknown): AddonInfo | null {
     name: typeof raw.name === 'string' ? raw.name : raw.id,
     license: typeof raw.license_name === 'string' ? raw.license_name : typeof raw.license === 'string' ? raw.license : '',
     licenseUrl: typeof raw.license_url === 'string' ? raw.license_url : '',
+    parts: readLicenceParts(raw.license_parts),
     sizeMb: Number.isFinite(size) && size > 0 ? size : null,
     installed: st.installed === true || state === 'installed',
     available: st.installable !== false,
     message: typeof st.message === 'string' ? st.message : '',
+    note: typeof st.note === 'string' ? st.note : '',
   };
 }

@@ -1,5 +1,5 @@
 import { serviceUrl } from '../../engine/service';
-import { readJob, readModels, readOptions, readProbe, rec, type JobState, type ModelInfo, type OptionSpec, type Probe } from './types';
+import { readConsent, readJob, readModels, readOptions, readProbe, readRecipes, rec, type ConsentPlan, type JobState, type ModelInfo, type OptionSpec, type Probe, type Recipe } from './types';
 
 export class HttpError extends Error {
   constructor(readonly status: number, message: string, readonly detail: unknown = null) {
@@ -35,6 +35,14 @@ const id = encodeURIComponent;
 
 export async function listModels(): Promise<ModelInfo[]> {
   return readModels(await (await send('/api/models')).json());
+}
+
+export async function modelConsent(model: string): Promise<ConsentPlan> {
+  return readConsent(await (await send(`/api/models/${id(model)}/consent`)).json());
+}
+
+export async function listRecipes(): Promise<Recipe[]> {
+  return readRecipes(await (await send('/api/models/recipes')).json());
 }
 
 export async function modelOptions(model: string): Promise<OptionSpec[]> {

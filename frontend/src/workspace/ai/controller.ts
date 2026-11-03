@@ -3,7 +3,7 @@ import { t } from '../../ui/i18n';
 import { askAddonLicense, lastConflictAccepted } from '../face/addon-dialog';
 import type { DocSummary } from '../types';
 import * as api from './api';
-import { readCandidates, readCompare, rec, type Candidate, type CompareResult, type JobState, type ModelInfo, type OptionSpec } from './types';
+import { readCandidates, readCompare, rec, type Candidate, type CompareResult, type ConsentPlan, type JobState, type ModelInfo, type OptionSpec, type Recipe } from './types';
 
 const SELECT_KEY = 'formrig.ai.model';
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -23,6 +23,8 @@ export class AiController {
   summary: DocSummary | null = null;
   models: ModelInfo[] = [];
   candidates: Candidate[] = [];
+  recipes: Recipe[] = [];
+  recipe: string | null = null;
   limbs: string[] = [];
   job: JobState | null = null;
   selected: string | null = load(SELECT_KEY);
@@ -60,6 +62,20 @@ export class AiController {
   get hasSkeleton(): boolean { return (this.summary?.skeleton?.joints.length ?? 0) > 0; }
   get running(): boolean { return this.job?.state === 'running'; }
   get current(): ModelInfo | null { return this.models.find((m) => m.id === this.selected) ?? null; }
+  get currentRecipe(): Recipe | null { return this.recipes.find((r) => r.id === this.recipe) ?? this.recipes[0] ?? null; }
+
+  pickRecipe(id: string): void {
+    if (id === this.recipe) return;
+    this.recipe = id;
+    this.emit();
+  }
+
+  async copyInstallLine(r: Recipe): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(r.installLine);
+      this.deps.toast(t('Install line copied'), 'info');
+    } catch { this.deps.toast(t('Could not copy. Select the line and copy it by hand.'), 'error'); }
+  }
 
   select(id: string | null): void {
     if (id === this.selected) return;
@@ -129,6 +145,7 @@ export class AiController {
       try { keys = await api.keyStatus(); } catch { keys = {}; }
       this.models = list.map((m) => ({ ...m, keySet: keys[m.id] === true }));
       this.hostReady = true;
+      try { this.recipes = await api.listRecipes(); } catch { this.recipes = []; }
       void this.probeAll();
       if (!this.selected || !this.models.some((m) => m.id === this.selected)) this.selected = this.models[0]?.id ?? null;
     } catch (err) {
@@ -197,7 +214,9 @@ export class AiController {
     if (this.blocked(m)) return;
     const licence = m.weights.find((w) => w.licence)?.licence ?? m.codeLicence;
     const url = m.weights.find((w) => w.licenceUrl)?.licenceUrl ?? m.codeLicenceUrl;
-    const agreed = await askAddonLicense({ name: m.name, license: licence, licenseUrl: url, sizeMb: m.sizeMb > 0 ? m.sizeMb : null, notes: m.notes });
+    let plan: ConsentPlan = { parts: [], sourceBuilds: [] };
+    try { plan = await api.modelConsent(m.id); } catch { plan = { parts: [], sourceBuilds: [] }; }
+    const agreed = await askAddonLicense({ name: m.name, license: licence, licenseUrl: url, sizeMb: m.sizeMb > 0 ? m.sizeMb : null, notes: m.notes, parts: plan.parts, sourceBuilds: plan.sourceBuilds });
     if (!agreed) { this.note = t('Install cancelled'); this.emit(); return; }
     const conflicts = lastConflictAccepted();
     const started = await this.guarded('Installing model', async () => { await api.installModel(m.id, true, conflicts); return true; });

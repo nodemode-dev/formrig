@@ -41,7 +41,7 @@ export class ReceivedCard {
       '<div class="frg-ws-block frg-ws-ret-card">' +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="From"></span><select class="cv-input frg-ws-sel frg-ws-ret-pick" data-native aria-label="From"></select></div>' +
       '<div class="frg-ws-ret-from"></div>' +
-      ROWS.map((k) => `<div class="frg-ws-kv"><span class="frg-ws-k" data-t="${k}"></span><span class="frg-ws-v frg-ws-ret-v"></span></div>`).join('') +
+      ROWS.map((k) => `<div class="frg-ws-kv frg-ws-ret-kv"><span class="frg-ws-k" data-t="${k}"></span><span class="frg-ws-v frg-ws-ret-v"></span></div>`).join('') +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Take changed shapes"></span><button type="button" class="frg-ws-toggle" data-ret="shapes" aria-pressed="false"><span></span></button></div>' +
       '<div class="frg-ws-pair"><button type="button" class="frg-ws-act" data-ret="review"><span data-t="Review again"></span></button><button type="button" class="frg-ws-act is-primary" data-ret="apply"><span data-t="Apply edits"></span></button><button type="button" class="frg-ws-act" data-ret="ignore"><span data-t="Ignore"></span></button></div>' +
       '<div class="frg-ws-note frg-ws-ret-note"></div>' +
@@ -108,7 +108,7 @@ export class ReceivedCard {
     setClass(this.badge, 'is-found', cur?.status === 'applied');
     setText(this.from, cur ? [appName(cur), cur.file, when(cur.sent)].filter(Boolean).join(' · ') : t('Edits sent back from Unity or Unreal appear here'));
     setTitle(this.from, cur?.file ?? '');
-    this.lines(rep).forEach((s, i) => setText(this.cells[i] ?? null, s));
+    this.lines(rep).forEach((s, i) => { setText(this.cells[i] ?? null, s); if (i !== 3 && i !== 5) setTitle(this.cells[i] ?? null, s); });
     setTitle(this.cells[3] as HTMLElement, rep?.touched.map((x) => `${x.joint}: ${tn(x.rows, '{n} row', '{n} rows')}`).join('\n') ?? '');
     setTitle(this.cells[5] as HTMLElement, rep?.shapesChanged.map((x) => x.name).join('\n') ?? '');
     const busy = g.returnBusy !== '';
@@ -130,6 +130,7 @@ export class ReceivedCard {
       if (!rep.linedUp) lines.push(rep.reason || t('The returned mesh does not line up with this one. Weights will be moved over by closest point.'));
       if (rep.sameDocument === false) lines.push(t('This file was sent from a different model'));
       if (rep.alsoEditedHere > 0) lines.push(tn(rep.alsoEditedHere, '{n} row was also changed here', '{n} rows were also changed here'));
+      if (rep.twinsFollowing > 0) lines.push(tn(rep.twinsFollowing, '{n} vertex on a hard edge follows an edited vertex', '{n} vertices on a hard edge follow an edited vertex'));
       if (rep.overLimit > 0) lines.push(tn(rep.overLimit, '{n} row has more influences than the engine keeps', '{n} rows have more influences than the engine keeps'));
       lines.push(...rep.warnings);
     }

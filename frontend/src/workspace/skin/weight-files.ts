@@ -6,7 +6,7 @@ import { onLanguage, t, tn } from '../../ui/i18n';
 import type { SkinController } from './controller';
 import { applyLabels, opt, row } from './labels';
 
-const FORMATS: Array<[string, string]> = [['formrig', 'FormRig weights'], ['gltf', 'glTF with weights']];
+const FORMATS: Array<[string, string]> = [['formrig', 'FormRig weights'], ['gltf', 'glTF with weights'], ['maya_xml', 'Maya XML'], ['maya_json', 'Maya JSON']];
 const KEEP: Array<[string, string]> = [['evaluated', 'Composite only'], ['all', 'Every layer']];
 const IN_FORMATS: Array<[string, string]> = [['auto', 'Automatic'], ['formrig', 'FormRig weights'], ['maya_xml', 'Maya XML'], ['maya_json', 'Maya JSON']];
 const MATCHES: Array<[string, string]> = [['auto', 'Automatic'], ['index', 'Vertex number'], ['position', 'Position'], ['uv', 'UV']];
@@ -80,6 +80,8 @@ export class WeightFiles {
       '<div class="frg-ws-block frg-ws-wf">' +
       sel('outFormat', 'Format', FORMATS) + sel('outLayers', 'Layers', KEEP) +
       row('Influences per vertex', '<input type="number" class="cv-input frg-ws-num" data-wf="maxInfluences" min="1" max="8" step="1">') +
+      row('Decimals', '<input type="number" class="cv-input frg-ws-num" data-wf="precision" min="1" max="9" step="1" aria-label="Decimals">') +
+      row('Skip weights below', '<input type="number" class="cv-input frg-ws-num" data-wf="weightTolerance" min="0" max="1" step="0.001" aria-label="Skip weights below">') +
       '<div class="frg-ws-actions"><button type="button" class="frg-ws-act is-primary" data-wfact="export"><span data-t="Export weights"></span></button></div>' +
       '<div class="frg-ws-note frg-ws-wf-note" data-wf-out></div>' +
       '</div>' +
@@ -107,6 +109,7 @@ export class WeightFiles {
     this.cells = Array.from(this.card.querySelectorAll<HTMLElement>('.frg-ws-v'));
     (this.nodes.get('maxInfluences') as HTMLInputElement).value = '4';
     (this.nodes.get('tolerance') as HTMLInputElement).value = '0.001';
+    (this.nodes.get('weightTolerance') as HTMLInputElement).value = '0';
 
     this.nodes.get('file')?.addEventListener('input', () => { this.file = (this.nodes.get('file') as HTMLInputElement).value.trim(); this.paint(); });
     for (const [id, n] of this.nodes) if (id !== 'file') n.addEventListener('change', () => this.paint());
@@ -116,8 +119,10 @@ export class WeightFiles {
     this.acts.get('choose')?.addEventListener('click', () => { void this.choose(); });
 
     ctl.onChange(() => this.paint());
-    onLanguage(() => { applyLabels(root); this.meshKey = ''; this.paint(); });
+    const exact = this.nodes.get('precision') as HTMLInputElement;
+    onLanguage(() => { applyLabels(root); exact.placeholder = t('Exact'); this.meshKey = ''; this.paint(); });
     applyLabels(root);
+    exact.placeholder = t('Exact');
     this.paint();
   }
 
@@ -148,13 +153,16 @@ export class WeightFiles {
   private async doExport(): Promise<void> {
     const mesh = this.mesh();
     if (mesh < 0) return;
-    const gltf = this.value('outFormat') === 'gltf';
+    const format = this.value('outFormat');
+    const gltf = format === 'gltf';
+    const maya = format === 'maya_xml' || format === 'maya_json';
     const meshName = this.ctl.summary?.meshes[mesh]?.name || `mesh${mesh + 1}`;
     const base = `${(this.ctl.summary?.name || 'weights').replace(/[\\/:*?"<>|]/g, '_')}_${meshName.replace(/[\\/:*?"<>|]/g, '_')}`;
-    const ext = gltf ? '.glb' : '.frweights.json';
+    const ext = gltf ? '.glb' : format === 'maya_xml' ? '.xml' : format === 'maya_json' ? '.json' : '.frweights.json';
+    const kind = gltf ? 'glb' : format === 'maya_xml' ? 'mayaxml' : format === 'maya_json' ? 'mayajson' : 'weights';
     let path: string | null = null;
     try {
-      if (nativeDialogs()) path = await pickSave(gltf ? 'glb' : 'weights', null, `${base}${ext}`);
+      if (nativeDialogs()) path = await pickSave(kind, null, `${base}${ext}`);
       else {
         const folder = await exportFolder();
         path = folder ? `${folder}${base}${ext}` : null;
@@ -164,9 +172,14 @@ export class WeightFiles {
       return;
     }
     if (!path) { if (!nativeDialogs()) this.ctl.notify(t('The export folder is not known yet')); return; }
-    const args: Record<string, unknown> = { mesh, format: gltf ? 'gltf' : 'formrig', file: path };
+    const args: Record<string, unknown> = { mesh, format, file: path };
     if (gltf) args.max_influences = Math.min(8, Math.max(1, Math.round(Number(this.value('maxInfluences')) || 4)));
-    else args.layers = this.value('outLayers');
+    else if (maya) {
+      const digits = Math.round(Number(this.value('precision')));
+      if (this.value('precision') !== '' && Number.isFinite(digits)) args.precision = Math.min(9, Math.max(1, digits));
+      const floor = Number(this.value('weightTolerance'));
+      if (Number.isFinite(floor) && floor > 0) args.weight_tolerance = Math.min(1, floor);
+    } else args.layers = this.value('outLayers');
     const r = await this.ctl.attempt<{ file?: string; bytes?: number }>('Exporting weights', 'weights.export', args);
     this.saved = r.error ? r.error : `${t('Saved')}: ${r.value?.file ?? path}${r.value?.bytes ? ` · ${(r.value.bytes / 1048576).toFixed(2)} MB` : ''}`;
     this.paint();
@@ -199,12 +212,14 @@ export class WeightFiles {
       meshSel.textContent = '';
       for (const i of skinned) meshSel.add(new Option(c.summary?.meshes[i]?.name || `${t('Mesh')} ${i + 1}`, String(i)));
     }
-    const gltf = this.value('outFormat') === 'gltf';
+    const outFormat = this.value('outFormat');
+    const gltf = outFormat === 'gltf';
+    const outMaya = outFormat === 'maya_xml' || outFormat === 'maya_json';
     const maya = /^maya/.test(this.value('inFormat')) || /\.xml$/i.test(this.file);
     const spatial = this.value('vertexMatch') !== 'index';
     const fr = !maya && this.value('inFormat') !== 'maya_json';
     for (const [id, n] of this.nodes) {
-      const off = idle || (id === 'outLayers' && gltf) || (id === 'maxInfluences' && !gltf) || (id === 'tolerance' && !spatial) || (id === 'fileLayers' && !fr) || (id === 'mesh' && skinned.length < 2);
+      const off = idle || (id === 'outLayers' && (gltf || outMaya)) || (id === 'maxInfluences' && !gltf) || ((id === 'precision' || id === 'weightTolerance') && !outMaya) || (id === 'tolerance' && !spatial) || (id === 'fileLayers' && !fr) || (id === 'mesh' && skinned.length < 2);
       setDisabled(n, off);
     }
     setClass(this.norm, 'is-on', this.normalize);

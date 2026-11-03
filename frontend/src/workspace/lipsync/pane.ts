@@ -108,7 +108,8 @@ export class LipsyncPane {
     if (c.method === 'basic') return t('Always available. The mouth opens and closes with the loudness and tone of the audio.');
     if (c.method === 'rhubarb') {
       if (!a) return t('The Rhubarb add-on is not available in this build');
-      const base = `${a.name} · ${a.licenseName}`;
+      const spdx = Array.from(new Set(a.parts.map((p) => p.spdx).filter(Boolean)));
+      const base = `${a.name} · ${spdx.length > 1 ? spdx.join(' + ') : a.licenseName}`;
       return a.installed ? `${base} · ${a.ready === false ? t('Installed, not ready') : a.ready === true ? t('Installed and ready') : t('Installed')}${a.ready === false && a.note ? ` · ${a.note}` : ''}` : `${base} · ${a.sizeMb} MB · ${t('Not installed')}`;
     }
     return a?.note ? a.note : t('Not available on this platform');

@@ -17,7 +17,7 @@ export async function usdAddon(): Promise<AddonInfo | null> {
 }
 
 export async function installUsd(info: AddonInfo, progress: (fraction: number, text: string) => void): Promise<boolean> {
-  if (!(await askAddonLicense({ name: info.name, license: info.licenseName, licenseUrl: info.licenseUrl, sizeMb: info.sizeMb > 0 ? info.sizeMb : null }))) return false;
+  if (!(await askAddonLicense({ name: info.name, license: info.licenseName, licenseUrl: info.licenseUrl, parts: info.parts, sizeMb: info.sizeMb > 0 ? info.sizeMb : null }))) return false;
   progress(0, t('Starting download'));
   let job = await installAddon(info.id);
   for (let i = 0; i < POLL_LIMIT && (job.state === 'running' || job.state === 'idle'); i++) {

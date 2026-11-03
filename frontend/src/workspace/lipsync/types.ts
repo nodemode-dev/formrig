@@ -1,3 +1,5 @@
+import { readLicenceParts, type LicencePart } from '../face/licence-parts';
+
 export type Method = 'basic' | 'rhubarb' | 'audio2face';
 
 export const METHODS: Method[] = ['basic', 'rhubarb', 'audio2face'];
@@ -15,6 +17,7 @@ export interface AddonInfo {
   name: string;
   licenseName: string;
   licenseUrl: string;
+  parts: LicencePart[];
   sizeMb: number;
   installed: boolean;
   available: boolean;
@@ -69,6 +72,7 @@ export function readAddons(raw: unknown): AddonInfo[] {
       name: str(r.name, id),
       licenseName: str(r.license_name ?? r.licenseName ?? r.license),
       licenseUrl: str(r.license_url ?? r.licenseUrl),
+      parts: readLicenceParts(r.license_parts),
       sizeMb: num(r.size_mb ?? r.sizeMb),
       installed,
       available,

@@ -1,0 +1,9 @@
+.frg-lic-parts { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; max-height: min(calc(var(--ctl-md) * 14), 52vh); overflow-y: auto; }
+.frg-lic-parts[hidden], .frg-lic-builds[hidden] { display: none; }
+.frg-lic-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-2); row-gap: 2px; padding: var(--space-1) var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-11); }
+.frg-lic-part > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font-size: var(--fs-12); }
+.frg-lic-chip { align-self: center; padding: 0 var(--space-2); border: 1px solid var(--line-2); border-radius: var(--radius-pill); color: var(--text-secondary); white-space: nowrap; }
+.frg-lic-scope { grid-column: 1 / -1; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.frg-lic-part > a { grid-column: 1 / -1; width: fit-content; max-width: 100%; color: var(--text-secondary); }
+.frg-lic-part > a[hidden] { display: none; }
+.frg-lic-builds { color: var(--warn); }

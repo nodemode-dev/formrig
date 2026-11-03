@@ -1,3 +1,5 @@
+import { readLicenceParts, type LicencePart } from '../face/licence-parts';
+
 export type Severity = 'info' | 'warn' | 'conflict';
 export type ModelKind = 'local' | 'cloud' | 'byo';
 
@@ -24,6 +26,22 @@ export interface ModelInfo {
   installing: boolean;
   needsConsent: boolean;
   hardwareOk: boolean;
+}
+
+export interface ConsentPlan { parts: LicencePart[]; sourceBuilds: string[] }
+
+export interface Recipe {
+  id: string;
+  name: string;
+  task: string;
+  description: string;
+  placed: boolean;
+  installLine: string;
+  downloadMb: number;
+  python: string;
+  sourceBuilds: string[];
+  parts: LicencePart[];
+  notes: LicenceNote[];
 }
 
 export interface JobState {
@@ -139,6 +157,44 @@ export function readModels(raw: unknown): ModelInfo[] {
   const r = rec(raw);
   const list = Array.isArray(raw) ? raw : arr(r.items ?? r.models);
   return list.map(readModel).filter((m): m is ModelInfo => m !== null);
+}
+
+const names = (v: unknown): string[] => arr(v).filter((x): x is string => typeof x === 'string');
+
+export function readConsent(raw: unknown): ConsentPlan {
+  const r = rec(raw);
+  const plan = Object.keys(rec(r.plan)).length ? rec(r.plan) : r;
+  return { parts: readLicenceParts(plan.licence_parts), sourceBuilds: names(plan.source_builds) };
+}
+
+export function readRecipes(raw: unknown): Recipe[] {
+  const out: Recipe[] = [];
+  for (const item of arr(rec(raw).items)) {
+    const r = rec(item);
+    const id = str(r.id);
+    if (!id) continue;
+    const seen = new Set<string>();
+    const notes = [...arr(r.notes), ...arr(r.conflicts), ...arr(r.warnings)].map(readNote).filter((n) => {
+      const key = `${n.severity}|${n.text}`;
+      if (!n.text || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    out.push({
+      id,
+      name: str(r.name, id),
+      task: str(r.task),
+      description: str(r.description),
+      placed: r.recipe_installed === true,
+      installLine: str(r.install_line),
+      downloadMb: num(r.download_mb) ?? 0,
+      python: str(r.python),
+      sourceBuilds: names(r.source_builds),
+      parts: readLicenceParts(r.licence_parts),
+      notes,
+    });
+  }
+  return out;
 }
 
 export function readJob(raw: unknown): JobState {

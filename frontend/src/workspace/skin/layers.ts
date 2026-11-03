@@ -5,6 +5,10 @@ export const CHANNEL_LABEL: Record<PaintChannel, string> = { weights: 'Weights',
 
 export const BASE_LAYER = -1;
 
+export type LayerMode = 'over' | 'add' | 'replace_influences';
+
+export const MODES: Array<[LayerMode, string]> = [['over', 'Over'], ['add', 'Add'], ['replace_influences', 'Replace influences']];
+
 export interface LayerRow {
   index: number;
   name: string;
@@ -12,6 +16,7 @@ export interface LayerRow {
   opacity: number;
   mode: string;
   locked: number[];
+  influences: number[];
   hasMask: boolean;
   hasBlend: boolean;
   coverage: number;
@@ -43,6 +48,7 @@ export function readMeshLayers(raw: unknown): MeshLayers | null {
       opacity: num(l.opacity, 1),
       mode: str(l.mode, 'over'),
       locked: (Array.isArray(l.locked_influences) ? l.locked_influences : []).filter((x): x is number => typeof x === 'number'),
+      influences: (Array.isArray(l.influences) ? l.influences : []).filter((x): x is number => typeof x === 'number'),
       hasMask: l.has_mask === true,
       hasBlend: l.has_blend === true,
       coverage: num(l.coverage),

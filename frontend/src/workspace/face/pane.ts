@@ -32,6 +32,7 @@ export class FacePane {
   private readonly lookBtn: HTMLButtonElement;
   private readonly prog: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly addonNote: HTMLElement;
   private readonly mouth: HTMLElement;
   private readonly manual: HTMLElement;
   private readonly mp = new Map<string, HTMLButtonElement>();
@@ -73,6 +74,7 @@ export class FacePane {
       `<div class="frg-ws-seg frg-face-looks">${LOOK_TYPES.map(([v, l]) => `<button type="button" class="frg-ws-segbtn" data-look="${v}" data-t="${l}"></button>`).join('')}</div>` +
       '<div class="frg-ws-prog"></div>' +
       '<div class="frg-ws-bindstatus frg-face-status"></div>' +
+      '<div class="frg-ws-note frg-face-addonnote"></div>' +
       '</div>');
     this.list = q(host, '.frg-face-parts');
     this.listNote = q(host, '.frg-ws-parts-note');
@@ -98,6 +100,7 @@ export class FacePane {
     host.querySelectorAll<HTMLButtonElement>('[data-look]').forEach((b) => this.looks.set(b.dataset.look as LookType, b));
     this.prog = q(host, '.frg-ws-prog');
     this.status = q(host, '.frg-face-status');
+    this.addonNote = q(host, '.frg-face-addonnote');
 
     host.querySelectorAll<HTMLButtonElement>('[data-mp]').forEach((b) => {
       this.mp.set(b.dataset.mp ?? '', b);
@@ -214,6 +217,7 @@ export class FacePane {
     setClass(this.prog, 'is-det', det);
     setStyleVar(this.prog, '--p', det ? String(c.progress) : '0');
     setText(this.status, c.note || this.hint());
+    setText(this.addonNote, c.addonNote);
   }
 
   private hint(): string {

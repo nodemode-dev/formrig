@@ -28,6 +28,7 @@ export interface ReturnReport {
   edited: number;
   editedTotal: number;
   alsoEditedHere: number;
+  twinsFollowing: number;
   overLimit: number;
   histogram: number[];
   jointsOriginal: number;
@@ -101,6 +102,7 @@ export function readReport(raw: unknown): ReturnReport {
     edited: num(rows.edited),
     editedTotal: num(rows.edited_total, num(rows.edited)),
     alsoEditedHere: num(rows.also_edited_here),
+    twinsFollowing: num(rows.twins_following),
     overLimit: num(rows.over_limit_skipped),
     histogram: BINS.map((b) => num(hist[b])),
     jointsOriginal: num(jt.original),

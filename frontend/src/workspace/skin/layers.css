@@ -17,10 +17,20 @@
 .frg-ws-lay-eye .icon:last-child { display: none; }
 .frg-ws-lay-eye[aria-pressed="true"] .icon:first-child { display: none; }
 .frg-ws-lay-eye[aria-pressed="true"] .icon:last-child { display: inline-block; }
-.frg-ws-lay-op { max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.frg-ws-lay-read { flex: 1 1 0; }
+.frg-ws-lay-row.is-base .frg-ws-lay-op { display: none; }
+.frg-ws-lay-op { flex: none; width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 .frg-ws-lay-acts .frg-ws-mini { flex: 1 1 calc(33% - var(--space-1)); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .frg-ws-lay-set .frg-ws-actions .frg-ws-mini { flex: 1 1 calc(50% - var(--space-1)); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .frg-ws-lay-blend .frg-ws-actions .frg-ws-mini { flex: 1 1 calc(50% - var(--space-1)); }
+.frg-ws-lay-extra { flex: none; display: grid; min-width: 0; }
+.frg-ws-lay-x { grid-area: 1 / 1; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; visibility: hidden; pointer-events: none; }
+.frg-ws-lay-x.is-on { visibility: visible; pointer-events: auto; }
+.frg-ws-lay-xnote { padding: var(--space-1) var(--space-2); text-align: left; }
+.frg-ws-lay-infl { flex: none; height: calc(var(--ctl-md) * 5); }
+.frg-ws-lay-joint { cursor: pointer; min-height: var(--ctl-md); padding-block: 0; }
+.frg-ws-lay-joint input { flex: none; margin: 0; accent-color: var(--accent-color); }
+.frg-ws-lay-x .frg-ws-actions .frg-ws-mini { flex: 1 1 calc(50% - var(--space-1)); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .frg-ws-lay-status { padding: var(--space-1) var(--space-2); min-height: calc(var(--fs-12) * 1.4 + var(--space-2)); }
 .frg-ws-lay-blendnote { padding: var(--space-1) var(--space-2); min-height: calc(var(--fs-12) * 1.4 * 2 + var(--space-2)); text-align: left; }
 .frg-ws-lay-previewnote { padding: var(--space-1) var(--space-2); min-height: calc(var(--fs-12) * 1.4 + var(--space-2)); text-align: left; }

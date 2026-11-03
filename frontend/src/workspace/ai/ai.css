@@ -12,6 +12,15 @@
 .frg-ai-wrap > .frg-ws-list { flex: 1 1 auto; }
 .frg-ai-wrap-models { height: calc(var(--ctl-md) * 5); }
 .frg-ai-wrap-cands { height: calc(var(--ctl-md) * 3); }
+.frg-ai-wrap-recipes { height: calc(var(--ctl-md) * 5 + var(--space-2)); }
+.frg-ai-recipe { flex: none; min-height: calc(var(--ctl-md) * 16); }
+.frg-ai-recipe-desc { flex: none; height: calc(var(--fs-11) * 1.4 * 4); overflow: hidden; color: var(--text-secondary); font-size: var(--fs-11); line-height: 1.4; }
+.frg-ai-line { flex: none; display: flex; align-items: flex-start; gap: var(--space-1); min-width: 0; }
+.frg-ai-code { flex: 1 1 0; min-width: 0; height: calc(var(--fs-11) * 1.4 * 4 + var(--space-2)); overflow: auto; padding: var(--space-1) var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--text-primary); font-family: var(--font-mono); font-size: var(--fs-11); line-height: 1.4; overflow-wrap: anywhere; user-select: text; }
+.frg-ai-copy { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-sm); height: var(--ctl-sm); padding: 0; }
+.frg-ai-recipe-builds { flex: none; height: calc(var(--fs-11) * 1.4 * 3); overflow: hidden; color: var(--warn); font-size: var(--fs-11); line-height: 1.4; }
+.frg-ai-recipe-parts { height: calc(var(--ctl-md) * 4); max-height: none; }
+.frg-ai-recipe-notes { height: calc(var(--ctl-md) * 3); overflow-y: auto; }
 .frg-ai-wrap-regions { height: calc(var(--ctl-md) * 5); }
 .frg-ai-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; text-align: center; }
 .frg-ai-overlay[hidden] { display: none; }

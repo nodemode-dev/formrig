@@ -1,6 +1,7 @@
 import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle, setValue } from '../../ui/dom';
 import { icon } from '../../ui/icons';
 import { onLanguage, t, tn } from '../../ui/i18n';
+import { paintParts } from '../face/licence-parts';
 import { applyLabels } from '../skin/labels';
 import type { AiController } from './controller';
 import type { ModelInfo } from './types';
@@ -48,6 +49,14 @@ export class AiPane {
   private readonly blend: HTMLButtonElement;
   private readonly scores: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly recipes: HTMLElement;
+  private readonly recipesNote: HTMLElement;
+  private readonly recipeDesc: HTMLElement;
+  private readonly recipeKv: Record<string, HTMLElement> = {};
+  private readonly recipeCopy: HTMLButtonElement;
+  private readonly recipeBuilds: HTMLElement;
+  private readonly recipeParts: HTMLElement;
+  private readonly recipeNotes: HTMLElement;
   private chevState = '';
   private open = loadFold();
 
@@ -78,6 +87,18 @@ export class AiPane {
       '<button type="button" class="frg-ws-act" data-act="cancel"><span data-t="Cancel"></span></button></div>' +
       '<div class="frg-ai-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="frg-ai-fill"></div></div>' +
       '<div class="frg-ai-stage"></div>' +
+      '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Models you set up yourself"></span></div>' +
+      '<div class="frg-ai-wrap frg-ai-wrap-recipes"><div class="frg-ws-list frg-ai-recipes"></div><div class="frg-ws-note frg-ai-overlay frg-ai-recipes-note"></div></div>' +
+      '<div class="frg-ws-block frg-ai-recipe">' +
+      '<div class="frg-ai-recipe-desc"></div>' +
+      '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Task"></span><span class="frg-ws-v" data-r="task">-</span></div>' +
+      '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Download size"></span><span class="frg-ws-v" data-r="size">-</span></div>' +
+      '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Python"></span><span class="frg-ws-v" data-r="python">-</span></div>' +
+      '<div class="frg-ai-line"><code class="frg-ai-code" data-r="line"></code><button type="button" class="frg-ws-mini frg-ai-copy" data-act="copyline" aria-label="Copy install line">' + icon('copy', 12) + '</button></div>' +
+      '<div class="frg-ai-recipe-builds"></div>' +
+      '<div class="frg-lic-parts frg-ai-recipe-parts"></div>' +
+      '<div class="frg-ai-recipe-notes frg-ai-notes"></div>' +
+      '</div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Candidates"></span></div>' +
       '<div class="frg-ai-wrap frg-ai-wrap-cands"><div class="frg-ws-list frg-ai-cands"></div><div class="frg-ws-note frg-ai-overlay frg-ai-cands-note"></div></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Compare and blend"></span><span class="frg-ws-item-meta frg-ai-scores"></span></div>' +
@@ -118,6 +139,19 @@ export class AiPane {
     this.blend = q(host, '[data-act="blend"]');
     this.scores = q(host, '.frg-ai-scores');
     this.status = q(host, '.frg-ai-status');
+    this.recipes = q(host, '.frg-ai-recipes');
+    this.recipesNote = q(host, '.frg-ai-recipes-note');
+    this.recipeDesc = q(host, '.frg-ai-recipe-desc');
+    for (const k of ['task', 'size', 'python', 'line']) this.recipeKv[k] = q(host, `[data-r="${k}"]`);
+    this.recipeCopy = q(host, '[data-act="copyline"]');
+    this.recipeBuilds = q(host, '.frg-ai-recipe-builds');
+    this.recipeParts = q(host, '.frg-ai-recipe-parts');
+    this.recipeNotes = q(host, '.frg-ai-recipe-notes');
+    this.recipes.addEventListener('click', (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>('.frg-ws-item')?.dataset.key;
+      if (id) ctl.pickRecipe(id);
+    });
+    this.recipeCopy.addEventListener('click', () => { const r = ctl.currentRecipe; if (r) void ctl.copyInstallLine(r); });
 
     this.fold.addEventListener('click', () => { this.open = !this.open; saveFold(this.open); this.paint(); });
     this.chip.addEventListener('click', () => actions.openPrefs());
@@ -309,6 +343,7 @@ export class AiPane {
     setHidden(this.candsNote, c.candidates.length > 0);
     setText(this.candsNote, c.can.apply ? t('Results of a model run appear here') : t('Candidates are not in this engine build'));
 
+    this.paintRecipes();
     this.paintFrom();
     setDisabled(this.cmp, busy || !c.can.compare || !c.hasSkeleton);
     setText(this.scores, !c.compare ? '' : [c.compare.overall !== null ? `${c.compare.overall.toFixed(1)}%` : '', c.compare.scoreA !== null && c.compare.scoreB !== null ? `${Math.round(c.compare.scoreA)} / ${Math.round(c.compare.scoreB)}` : ''].filter(Boolean).join(' · '));
@@ -336,6 +371,43 @@ export class AiPane {
     setDisabled(this.amount, busy);
     setDisabled(this.blend, busy || !c.can.blend || !c.hasSkeleton || c.regions.size === 0);
     setText(this.status, c.note || (c.can.blend ? '' : t('Blend is not in this engine build')));
+  }
+
+  private paintRecipes(): void {
+    const c = this.ctl;
+    const cur = c.currentRecipe;
+    patchList(this.recipes, c.recipes, {
+      key: (r) => r.id,
+      create: () => el('<div class="frg-ws-item frg-ai-row" role="option"><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span></div>'),
+      update: (node, r) => {
+        setText(q(node, '.frg-ws-item-main'), r.name);
+        setText(q(node, '.frg-ws-item-meta'), r.placed ? t('Recipe placed') : t('Recipe not placed'));
+        setClass(node, 'is-selected', r.id === cur?.id);
+        node.setAttribute('aria-selected', r.id === cur?.id ? 'true' : 'false');
+      },
+    });
+    setHidden(this.recipesNote, c.recipes.length > 0);
+    setText(this.recipesNote, t('No recipes listed'));
+    setText(this.recipeDesc, cur?.description ?? '');
+    setText(this.recipeKv.task, cur?.task || '-');
+    setText(this.recipeKv.size, cur && cur.downloadMb > 0 ? `${Math.round(cur.downloadMb)} MB` : '-');
+    setText(this.recipeKv.python, cur?.python || '-');
+    setText(this.recipeKv.line, cur?.installLine ?? '');
+    setTitle(this.recipeKv.line, cur?.installLine ?? '');
+    setDisabled(this.recipeCopy, !cur?.installLine);
+    const builds = cur?.sourceBuilds ?? [];
+    setText(this.recipeBuilds, builds.length ? `${t('These packages are only published as source and will be built on your computer')}: ${builds.join(', ')}` : '');
+    paintParts(this.recipeParts, cur?.parts ?? []);
+    patchList(this.recipeNotes, cur?.notes ?? [], {
+      key: (n) => `${n.severity}|${n.text}`,
+      create: () => el('<div class="frg-lic-note"><strong></strong><span></span></div>'),
+      update: (node, n) => {
+        node.dataset.severity = n.severity;
+        setText(q(node, 'strong'), t(n.severity === 'conflict' ? 'Licence conflict' : n.severity === 'warn' ? 'Warning' : 'Note'));
+        setText(q(node, 'span'), n.text);
+        setTitle(node, n.source);
+      },
+    });
   }
 
   private paintFrom(): void {
