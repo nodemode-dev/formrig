@@ -6,9 +6,10 @@ import type { RigController } from '../rig';
 import type { DocSummary, JointInfo } from '../types';
 import { BrushTool } from './brush';
 import { PaintSurface, type Stroke } from './surface';
-import { WeightOps } from './weight-ops';
+import { ALL_MESHES, WeightOps } from './weight-ops';
 import type { BindResult, BindSettings, BrushMode, BrushSettings, DisplayMode, PaintHost, PartOverride, SkinPart, SkinReport, StrokeMesh, WeightData, ReportWorst } from './types';
 import { fetchWeights } from './weight-data';
+import { BASE_LAYER, decodeMask, readLayerList, readReply, CHANNEL_LABEL, type MeshLayers, type PaintChannel } from './layers';
 
 const BIND_KEY = 'formrig.skin.bind';
 const BRUSH_KEY = 'formrig.skin.brush';
@@ -43,6 +44,9 @@ export class SkinController {
   brush: BrushSettings = load(BRUSH_KEY, DEFAULT_BRUSH);
   tools: ToolSettings = { smoothIterations: 3, smoothStrength: 0.5, pruneThreshold: 0.01, limitMax: 4 };
   display: DisplayMode = 'joint';
+  channel: PaintChannel = 'weights';
+  layerMeshes: MeshLayers[] = [];
+  maskHook: () => void = () => undefined;
   bindResult: BindResult | null = null;
   report: SkinReport | null = null;
   reportMode: 'quick' | 'rom' = 'quick';
@@ -70,7 +74,7 @@ export class SkinController {
 
   constructor(private readonly deps: ShellDeps, readonly rig: RigController) {
     rig.onChange(() => this.onRig());
-    void deps.engine.catalogue().then((c) => { this.commands = new Set(c.commands.map((x) => x.id)); this.emit(); }, () => undefined);
+    void deps.engine.catalogue().then((c) => { this.commands = new Set(c.commands.map((x) => x.id)); this.emit(); void this.refreshLayers(); }, () => undefined);
   }
 
   has(id: string): boolean { return this.commands !== null && this.commands.has(id); }
@@ -216,6 +220,17 @@ export class SkinController {
     return this.deps.engine.call<T>(name, args);
   }
 
+  async attempt<T>(label: string, name: string, args: object): Promise<{ value?: T; error?: string }> {
+    const end = this.deps.status.working(label);
+    this.working++;
+    this.emit();
+    try { return { value: await this.deps.engine.call<T>(name, args) }; } catch (err) { return { error: message(err) }; } finally {
+      this.working--;
+      end();
+      this.emit();
+    }
+  }
+
   callMany<T>(label: string, name: string, list: object[]): Promise<T[] | undefined> {
     return this.run(label, async () => {
       const out: T[] = [];
@@ -321,15 +336,19 @@ export class SkinController {
   }
 
   private async fetchData(): Promise<void> {
+    const blend = this.channel !== 'weights';
+    const layers = this.refreshLayers();
+    if (this.channel === 'mask') await layers;
     const [joint, dom] = await Promise.all([
-      this.joint === null ? Promise.resolve(null) : fetchWeights(this.joint).catch(() => null),
+      blend ? this.fetchBlend() : this.joint === null ? Promise.resolve(null) : fetchWeights(this.joint).catch(() => null),
       fetchWeights(-1).catch(() => null),
     ]);
+    await layers;
     this.jointData = joint;
     this.domData = dom;
     const present = new Set<number>();
     if (dom) for (let i = 0; i < dom.data.length; i++) { const j = Math.round(dom.data[i] as number); if (j >= 0) present.add(j); }
-    if (joint && this.joint !== null) { let any = false; for (let i = 0; i < joint.data.length; i++) if ((joint.data[i] as number) > 1e-4) { any = true; break; } if (any) present.add(this.joint); }
+    if (joint && this.joint !== null && !blend) { let any = false; for (let i = 0; i < joint.data.length; i++) if ((joint.data[i] as number) > 1e-4) { any = true; break; } if (any) present.add(this.joint); }
     this.present = present;
     this.emit();
   }
@@ -394,6 +413,7 @@ export class SkinController {
     const meshes = this.strokeBody(stroke);
     if (!meshes.length || this.joint === null) { this.surface.clearPreview(); return; }
     const b = this.brush;
+    if (this.channel !== 'weights') { await this.commitChannel(meshes, mode); return; }
     const ok = await this.run('Painting weights', async () => {
       await this.deps.engine.call('weights.stroke', { joint: this.joint, mode, value: b.value, meshes, normalize: b.normalize, mirror: b.mirror });
       return true;
@@ -410,6 +430,7 @@ export class SkinController {
   }
 
   flood(): Promise<void> {
+    if (this.channel !== 'weights') return this.floodChannel();
     if (this.joint === null) return Promise.resolve();
     return this.act('Flood', 'weights.flood', { joint: this.joint, mode: this.brush.mode, value: this.brush.value });
   }
@@ -436,5 +457,136 @@ export class SkinController {
   async weightsAt(mesh: number, vertex: number): Promise<Array<{ joint: number; name: string; weight: number }>> {
     const r = await this.deps.engine.call<{ influences: Array<{ joint: number; name: string; weight: number }> }>('weights.at', { mesh, vertex });
     return r.influences ?? [];
+  }
+
+  paintLabel(): string {
+    return t(CHANNEL_LABEL[this.channel]);
+  }
+
+  layersOf(mesh: number): MeshLayers | null {
+    return this.layerMeshes.find((m) => m.mesh === mesh) ?? null;
+  }
+
+  skinnedMeshes(): number[] {
+    return (this.summary?.meshes ?? []).map((m, i) => (m.skinned ? i : -1)).filter((i) => i >= 0);
+  }
+
+  maskReady(): boolean {
+    return this.scopeMeshes().some((m) => (this.layersOf(m)?.active ?? BASE_LAYER) >= 0);
+  }
+
+  private scopeMeshes(): number[] {
+    const m = this.ops.activeMesh;
+    const all = this.skinnedMeshes();
+    return m === ALL_MESHES ? all : all.filter((x) => x === m);
+  }
+
+  async refreshLayers(): Promise<void> {
+    if (!this.has('layers.list') || !this.skinnedMeshes().length) {
+      if (this.layerMeshes.length) { this.layerMeshes = []; this.emit(); }
+      return;
+    }
+    try { this.layerMeshes = readLayerList(await this.deps.engine.call<unknown>('layers.list', {})); } catch { this.layerMeshes = []; }
+    this.emit();
+  }
+
+  private async fetchBlend(): Promise<WeightData | null> {
+    const meshes = this.summary?.meshes ?? [];
+    const layer = this.channel === 'mask';
+    if (!meshes.length || !this.has(layer ? 'layers.get' : 'dq.get')) return null;
+    const total = meshes.reduce((n, m) => n + m.vertices, 0);
+    const data = new Float32Array(total);
+    if (layer) data.fill(1);
+    let offset = 0;
+    for (let i = 0; i < meshes.length; i++) {
+      const count = meshes[i]?.vertices ?? 0;
+      const above = this.layersOf(i)?.active ?? BASE_LAYER;
+      if (meshes[i]?.skinned && (!layer || above >= 0)) {
+        try {
+          const r = await this.deps.engine.call<{ mask?: string }>(layer ? 'layers.get' : 'dq.get', layer ? { mesh: i, layer: above } : { mesh: i });
+          const values = typeof r.mask === 'string' ? decodeMask(r.mask) : null;
+          if (values && values.length === count) data.set(values, offset);
+        } catch { offset += count; continue; }
+      }
+      offset += count;
+    }
+    return { epoch: 0, counts: meshes.map((m) => m.vertices), data };
+  }
+
+  setChannel(next: PaintChannel): void {
+    if (next === this.channel) return;
+    this.channel = next;
+    if (next !== 'weights' && (this.brush.mode === 'smooth' || this.brush.mode === 'sharpen')) this.setBrush({ mode: 'replace' });
+    this.emit();
+    void this.refreshData();
+  }
+
+  private blendMode(): string {
+    const m = this.brush.mode;
+    return m === 'smooth' || m === 'sharpen' ? 'replace' : m;
+  }
+
+  private async commitChannel(meshes: StrokeMesh[], mode: BrushMode): Promise<void> {
+    const b = this.brush;
+    const blend = this.channel === 'blend';
+    const list: Array<{ name: string; args: object }> = [];
+    for (const m of meshes) {
+      if (blend) list.push({ name: 'dq.paint', args: { mesh: m.mesh, indices: m.indices, falloff: m.falloff, value: b.value, mode: mode === 'smooth' || mode === 'sharpen' ? 'replace' : mode } });
+      else {
+        const layer = this.layersOf(m.mesh)?.active ?? BASE_LAYER;
+        if (layer >= 0) list.push({ name: 'layers.mask', args: { mesh: m.mesh, layer, op: 'paint', value: b.value, indices: m.indices, falloff: m.falloff } });
+      }
+    }
+    if (!list.length) { this.surface.clearPreview(); this.notify(t('Choose a layer above the base to paint its mask')); return; }
+    const ok = await this.run(blend ? 'Painting the blend mask' : 'Painting the layer mask', async () => {
+      for (const c of list) this.absorb(await this.deps.engine.call<unknown>(c.name, c.args));
+      return true;
+    });
+    if (!ok) this.surface.clearPreview();
+  }
+
+  private async floodChannel(): Promise<void> {
+    const blend = this.channel === 'blend';
+    const value = this.brush.value;
+    const list: Array<{ name: string; args: object }> = [];
+    for (const mesh of this.scopeMeshes()) {
+      if (blend) list.push({ name: 'dq.flood', args: { mesh, value, mode: this.blendMode() } });
+      else {
+        const layer = this.layersOf(mesh)?.active ?? BASE_LAYER;
+        if (layer >= 0) list.push({ name: 'layers.mask', args: { mesh, layer, op: 'flood', value } });
+      }
+    }
+    if (!list.length) { this.notify(t('Choose a layer above the base to paint its mask')); return; }
+    await this.run(blend ? 'Flooding the blend mask' : 'Flooding the layer mask', async () => {
+      for (const c of list) this.absorb(await this.deps.engine.call<unknown>(c.name, c.args));
+      return true;
+    });
+  }
+
+  async blendAction(kind: 'smooth' | 'clear'): Promise<void> {
+    const list = this.scopeMeshes().map((mesh) => (kind === 'clear'
+      ? { name: 'dq.clear', args: { mesh } }
+      : { name: 'dq.smooth', args: { mesh, iterations: this.tools.smoothIterations, strength: this.tools.smoothStrength } }));
+    if (!list.length) return;
+    await this.run(kind === 'clear' ? 'Clearing the blend mask' : 'Smoothing the blend mask', async () => {
+      for (const c of list) this.absorb(await this.deps.engine.call<unknown>(c.name, c.args));
+      return true;
+    });
+  }
+
+  async layerCall(label: string, name: string, args: object): Promise<boolean> {
+    const done = await this.run(label, async () => {
+      if (!this.absorb(await this.deps.engine.call<unknown>(name, args))) await this.refreshLayers();
+      return true;
+    });
+    return done === true;
+  }
+
+  private absorb(reply: unknown): boolean {
+    const fresh = readReply(reply);
+    if (!fresh) return false;
+    this.maskHook();
+    this.layerMeshes = [...this.layerMeshes.filter((m) => m.mesh !== fresh.mesh), fresh].sort((a, b) => a.mesh - b.mesh);
+    return true;
   }
 }

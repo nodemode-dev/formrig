@@ -6,6 +6,8 @@ import type { SkinController } from './controller';
 import { applyLabels, opt, row } from './labels';
 import { jointColor } from './surface';
 import { WeightTools } from './weight-tools';
+import { WeightFiles } from './weight-files';
+import { LayersPanel } from './layers-panel';
 import { BRUSH_MODES, FALLOFFS, NORMALIZES, type BrushMode, type FalloffShape, type NormalizeMode } from './types';
 
 const MODE_LABEL: Record<BrushMode, string> = { replace: 'Replace', add: 'Add', subtract: 'Subtract', scale: 'Scale', smooth: 'Smooth', sharpen: 'Sharpen' };
@@ -53,6 +55,7 @@ export class PaintPanel {
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Influences"></span></div>' +
       `<div class="frg-ws-filter">${icon('search', 14)}<input type="text" class="frg-ws-filter-input" spellcheck="false" autocomplete="off" data-ph="Filter joints"></div>` +
       '<div class="frg-ws-list frg-ws-infl" role="listbox"></div>' +
+      '<div data-host="layers"></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Brush"></span></div>' +
       '<div class="frg-ws-block frg-ws-brushset">' +
       row('Mode', `<select class="cv-input" data-sel="mode" aria-label="Mode">${BRUSH_MODES.map((m) => opt(m, MODE_LABEL[m])).join('')}</select>`) +
@@ -86,7 +89,9 @@ export class PaintPanel {
     root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((n) => this.views.set(n.dataset.view ?? '', n));
     root.querySelectorAll<HTMLButtonElement>('[data-ptool]').forEach((n) => this.tools.set(n.dataset.ptool ?? '', n));
 
+    new LayersPanel(q(root, '[data-host="layers"]'), ctl);
     new WeightTools(root, ctl);
+    new WeightFiles(root, ctl);
 
     this.filter.addEventListener('input', () => { ctl.filter = this.filter.value.trim().toLowerCase(); this.paint(); });
     this.list.addEventListener('click', (e) => this.onList(e));
@@ -192,6 +197,7 @@ export class PaintPanel {
     setText(this.active, c.joint === null ? '-' : c.jointName(c.joint));
     const b = c.brush;
     setValue(this.modeSel, b.mode);
+    for (const o of Array.from(this.modeSel.options)) { const off = c.channel !== 'weights' && (o.value === 'smooth' || o.value === 'sharpen'); if (o.disabled !== off) o.disabled = off; }
     setValue(this.fallSel, b.falloff);
     setValue(this.normSel, b.normalize);
     setText(q(this.mirror, '[data-mirror-l]'), b.mirror ? t('On') : t('Off'));

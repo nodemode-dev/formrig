@@ -18,6 +18,7 @@ export interface AddonInfo {
   sizeMb: number;
   installed: boolean;
   available: boolean;
+  ready: boolean | null;
   note: string;
 }
 
@@ -71,6 +72,7 @@ export function readAddons(raw: unknown): AddonInfo[] {
       sizeMb: num(r.size_mb ?? r.sizeMb),
       installed,
       available,
+      ready: typeof s.ready === 'boolean' ? s.ready : typeof r.ready === 'boolean' ? r.ready : installed && s.message === 'ready' ? true : null,
       note: str(s.message ?? s.note ?? s.detail ?? r.message),
     });
   }

@@ -89,7 +89,7 @@ export class BrushTool {
     }
     const selecting = this.ctl.ops.selecting;
     this.removing = selecting && (this.ctl.ops.selectMode === 'remove' || e.shiftKey);
-    if (!selecting && this.ctl.isLocked(joint)) { this.ctl.notify(`${this.ctl.jointName(joint)}: ${t('Joint is locked')}`); return; }
+    if (!selecting && this.ctl.channel === 'weights' && this.ctl.isLocked(joint)) { this.ctl.notify(`${this.ctl.jointName(joint)}: ${t('Joint is locked')}`); return; }
     this.host.canvas.setPointerCapture(e.pointerId);
     this.pointer = e.pointerId;
     this.stroke = new Map();
@@ -172,7 +172,7 @@ export class BrushTool {
     }
     this.last = { x, y };
     if (this.ctl.ops.selecting) this.ctl.ops.live(stroke, this.removing);
-    else this.ctl.surface.preview(stroke, this.mode, b.value);
+    else if (this.ctl.channel !== 'mask') this.ctl.surface.preview(stroke, this.mode, b.value);
     this.mirrorRing(this.ctl.surface.raycast(this.ray(x, y)), x, y);
   }
 
@@ -191,8 +191,8 @@ export class BrushTool {
     const hit = this.ctl.surface.raycast(this.ray(x, y));
     this.mirrorRing(hit, x, y);
     if (!hit) { setHidden(this.hud, true); return; }
-    const w = this.ctl.surface.valueAt(hit.mesh, hit.vertex);
-    const name = this.ctl.jointName(this.ctl.joint);
+    const w = this.ctl.channel === 'mask' ? null : this.ctl.surface.valueAt(hit.mesh, hit.vertex);
+    const name = this.ctl.channel === 'weights' ? this.ctl.jointName(this.ctl.joint) : this.ctl.paintLabel();
     this.showHud(`${name} · ${w === null ? '-' : w.toFixed(3)}`);
     window.clearTimeout(this.infoTimer);
     const mine = ++this.infoTicket;

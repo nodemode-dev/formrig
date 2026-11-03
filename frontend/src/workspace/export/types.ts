@@ -49,8 +49,8 @@ export const TEXTURE_MODES: Array<[string, string]> = [['copy', 'Beside the file
 export const POSE_MODES: Array<[string, string]> = [['auto', 'Automatic'], ['t', 'T pose'], ['a', 'A pose'], ['keep', 'As it is']];
 export const SKIN_BAKES: Array<[string, string]> = [['dqs', 'Volume keeping'], ['linear', 'Linear']];
 export const BAKE_MODES: Array<[string, string]> = [['repose', 'Move the mesh'], ['reorient', 'Keep the mesh']];
-export const AXILLAS: Array<[string, string]> = [['auto', 'Automatic'], ['smooth', 'Smooth weights'], ['ddm', 'Delta mush'], ['helper', 'Helper joint'], ['off', 'Off']];
-export const AXILLA_LABEL: Record<string, string> = { smooth: 'Smooth weights', ddm: 'Delta mush', helper: 'Helper joint', off: 'Off' };
+export const AXILLAS: Array<[string, string]> = [['auto', 'Automatic'], ['smooth', 'Smooth weights'], ['fit', 'Fit weights'], ['ddm', 'Delta mush'], ['helper', 'Helper joint'], ['off', 'Off']];
+export const AXILLA_LABEL: Record<string, string> = { smooth: 'Smooth weights', fit: 'Fit weights', ddm: 'Delta mush', helper: 'Helper joint', off: 'Off' };
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);

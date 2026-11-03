@@ -465,7 +465,7 @@ export class ExportPane {
     const mins = a?.sides.map((s) => s.minAfter).filter((x): x is number => x !== null) ?? [];
     const maxs = a?.sides.map((s) => s.maxAfter).filter((x): x is number => x !== null) ?? [];
     const flips = a?.sides.reduce((n, s) => n + (s.flips ?? 0), 0) ?? 0;
-    const method = re ? t('Mesh kept as it is') : a ? `${t(AXILLA_LABEL[a.mode] ?? a.mode)}${a.iterations > 0 && (a.mode === 'smooth' || a.mode === 'ddm') ? `, ${tn(a.iterations, '{n} pass', '{n} passes')}` : ''}` : '-';
+    const method = re ? t('Mesh kept as it is') : a ? `${t(AXILLA_LABEL[a.mode] ?? a.mode)}${a.iterations > 0 && (a.mode === 'smooth' || a.mode === 'ddm' || a.mode === 'fit') ? `, ${tn(a.iterations, '{n} pass', '{n} passes')}` : ''}` : '-';
     const rows: Array<[string, string]> = [
       ['Armpit method', b ? method : '-'],
       ['Armpit volume', a && a.sides.length ? a.sides.map(side).join(' · ') : '-'],

@@ -277,7 +277,7 @@ export class AiPane {
     setDisabled(this.install, busy || blocked || unavailable);
     setDisabled(this.run, busy || !m || !c.hasMesh || unavailable || blocked || (!!m && m.needsKey && !m.keySet));
     setDisabled(this.remove, busy);
-    setTitle(this.install, blocked ? t('Local only is on') : unavailable ? t('Not available') : '');
+    setTitle(this.install, blocked ? t('Local only is on') : unavailable ? `${t('Not available')}${m?.probe?.reasons.length ? `: ${m.probe.reasons.join(' · ')}` : ''}` : '');
     setTitle(this.run, !c.hasMesh ? t('Import a character first') : blocked ? t('Local only is on') : '');
 
     const job = c.job;
@@ -287,6 +287,7 @@ export class AiPane {
     setClass(this.bar, 'is-run', live);
     setText(this.stage, job ? (job.state === 'error' ? job.error ?? t('Failed') : job.state === 'cancelled' ? t('Cancelled') : job.stage || (job.state === 'done' ? t('Done') : '')) : '');
     setClass(this.stage, 'is-warn', job?.state === 'error');
+    setTitle(this.stage, job?.state === 'error' ? job.error ?? '' : '');
 
     patchList(this.cands, c.candidates, {
       key: (x) => String(x.index),

@@ -1,6 +1,6 @@
 import { serviceUrl } from '../engine/service';
 
-export type PathKind = 'project' | 'model' | 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd';
+export type PathKind = 'project' | 'model' | 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd' | 'weights';
 
 const FILTERS: Record<PathKind, Array<{ name: string; extensions: string[] }>> = {
   project: [{ name: 'FormRig project', extensions: ['frig'] }],
@@ -10,9 +10,10 @@ const FILTERS: Record<PathKind, Array<{ name: string; extensions: string[] }>> =
   vrm: [{ name: 'VRM', extensions: ['vrm'] }],
   fbx: [{ name: 'FBX', extensions: ['fbx'] }],
   usd: [{ name: 'OpenUSD', extensions: ['usd', 'usdc', 'usda'] }],
+  weights: [{ name: 'Weight file', extensions: ['json', 'xml'] }],
 };
 
-const SUFFIX: Partial<Record<PathKind, string>> = { project: '.frig', glb: '.glb', gltf: '.gltf', vrm: '.vrm', fbx: '.fbx' };
+const SUFFIX: Partial<Record<PathKind, string>> = { project: '.frig', glb: '.glb', gltf: '.gltf', vrm: '.vrm', fbx: '.fbx', weights: '.frweights.json' };
 
 export const MODEL_EXT = /\.(glb|gltf|fbx|obj|vrm|ply|stl)$/i;
 export const PROJECT_EXT = /\.frig$/i;
@@ -23,7 +24,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
   return core.invoke<T>(cmd, args);
 }
 
-export async function pickOpen(kind: 'project' | 'model'): Promise<string | null> {
+export async function pickOpen(kind: 'project' | 'model' | 'weights'):Promise<string | null> {
   const chosen = await invoke<string | null>('plugin:dialog|open', { options: { multiple: false, directory: false, filters: FILTERS[kind] } });
   return typeof chosen === 'string' ? chosen : null;
 }

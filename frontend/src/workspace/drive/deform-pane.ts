@@ -6,7 +6,7 @@ import { TWIST_LIMITS } from './controller';
 import { deformStore, type DeformMethod } from '../deform';
 import { ITERATION_RANGE, STEP_RANGE } from '../deform/store';
 
-const PREVIEW_METHODS: Array<[string, string]> = [['lbs', 'Linear blend'], ['dqs', 'Dual quaternion'], ['delta_mush', 'Delta mush']];
+const PREVIEW_METHODS: Array<[string, string]> = [['lbs', 'Linear blend'], ['dqs', 'Dual quaternion'], ['blended', 'Blend mask mix'], ['delta_mush', 'Delta mush']];
 
 interface Pair { value: string; label: string }
 

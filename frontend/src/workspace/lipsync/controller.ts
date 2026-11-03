@@ -82,7 +82,7 @@ export class LipsyncController {
     if (!this.audio || this.busy || !this.hasDoc || !this.faceReady || !this.has('lipsync.apply')) return false;
     if (this.method === 'basic') return this.has('lipsync.basic');
     const a = this.addon;
-    return this.method === 'rhubarb' && !!a && a.installed;
+    return this.method === 'rhubarb' && !!a && a.installed && a.ready !== false;
   }
 
   get track(): Track | null {

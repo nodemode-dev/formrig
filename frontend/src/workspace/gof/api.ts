@@ -1,4 +1,5 @@
 import { serviceUrl } from '../../engine/service';
+import { readReport, type ReturnReport } from './returns';
 import { readSent, readState, type GofState, type SendReply } from './types';
 
 export class GofError extends Error {
@@ -36,4 +37,24 @@ export async function takeReceived<T>(file: string): Promise<T> {
   const reply = (await post('/api/gof/import', { file })) as { summary?: T };
   if (!reply.summary) throw new GofError(0, 'The engine did not report the imported file');
   return reply.summary;
+}
+
+export async function inspectReturn(manifest: string): Promise<ReturnReport> {
+  const reply = (await post('/api/gof/return/inspect', { manifest })) as { report?: unknown };
+  return readReport(reply.report);
+}
+
+export async function applyReturn(manifest: string, shapes: boolean, method: 'rows' | 'transfer'): Promise<{ report: ReturnReport; applied: number }> {
+  const reply = (await post('/api/gof/return/apply', { manifest, shapes, method })) as { report?: unknown; applied?: unknown };
+  const a = reply.applied;
+  const applied = typeof a === 'number' ? a : a && typeof a === 'object' && typeof (a as { rows?: unknown }).rows === 'number' ? (a as { rows: number }).rows : 0;
+  return { report: readReport(reply.report), applied };
+}
+
+export async function dismissReturn(manifest: string): Promise<void> {
+  await post('/api/gof/return/dismiss', { manifest });
+}
+
+export async function openReturn(path: string): Promise<void> {
+  await post('/api/gof/return/open', { path });
 }

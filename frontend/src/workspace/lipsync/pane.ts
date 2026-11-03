@@ -109,7 +109,7 @@ export class LipsyncPane {
     if (c.method === 'rhubarb') {
       if (!a) return t('The Rhubarb add-on is not available in this build');
       const base = `${a.name} · ${a.licenseName}`;
-      return a.installed ? `${base} · ${t('Installed')}` : `${base} · ${a.sizeMb} MB · ${t('Not installed')}`;
+      return a.installed ? `${base} · ${a.ready === false ? t('Installed, not ready') : a.ready === true ? t('Installed and ready') : t('Installed')}${a.ready === false && a.note ? ` · ${a.note}` : ''}` : `${base} · ${a.sizeMb} MB · ${t('Not installed')}`;
     }
     return a?.note ? a.note : t('Not available on this platform');
   }

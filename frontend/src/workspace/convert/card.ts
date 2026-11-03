@@ -1,8 +1,8 @@
-import { q, setClass, setDisabled, setText, setValue } from '../../ui/dom';
+import { q, setClass, setDisabled, setText, setTitle, setValue } from '../../ui/dom';
 import { onLanguage, t } from '../../ui/i18n';
 import { applyLabels } from '../skin/labels';
 import type { ConvertController } from './controller';
-import { conventionLabel, TARGETS, TARGET_LABEL, type Target } from './types';
+import { conventionLabel, TABLE_LABEL, TARGETS, TARGET_LABEL, type Target } from './types';
 
 const dash = '-';
 
@@ -11,6 +11,7 @@ export class ConvertCard {
   private readonly badge: HTMLElement;
   private readonly conv: HTMLElement;
   private readonly conf: HTMLElement;
+  private readonly table: HTMLElement;
   private readonly mapped: HTMLElement;
   private readonly unmapped: HTMLElement;
   private readonly keepBtn: HTMLButtonElement;
@@ -23,6 +24,7 @@ export class ConvertCard {
       '<div class="frg-ws-block frg-cvt">' +
       '<div class="frg-cvt-head"><span class="frg-cvt-title"></span><span class="frg-cvt-badge"></span></div>' +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Convention"></span><span class="frg-ws-v" data-conv>-</span></div>' +
+      '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Name table"></span><span class="frg-ws-v" data-table>-</span></div>' +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Joints"></span><span class="frg-ws-v" data-conf>-</span></div>' +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Mapped joints"></span><span class="frg-ws-v" data-mapped>-</span></div>' +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Unmapped joints"></span><span class="frg-ws-v" data-unmapped>-</span></div>' +
@@ -35,6 +37,7 @@ export class ConvertCard {
     this.badge = q(host, '.frg-cvt-badge');
     this.conv = q(host, '[data-conv]');
     this.conf = q(host, '[data-conf]');
+    this.table = q(host, '[data-table]');
     this.mapped = q(host, '[data-mapped]');
     this.unmapped = q(host, '[data-unmapped]');
     this.keepBtn = q(host, '[data-act="keep"]');
@@ -62,6 +65,9 @@ export class ConvertCard {
     setText(this.badge, found && d.confidence !== null ? `${Math.round(d.confidence * 100)}%` : '');
     setClass(this.badge, 'is-found', found);
     setText(this.conv, found ? d.label || conventionLabel(d.convention) : dash);
+    setText(this.table, found && d.table ? t(TABLE_LABEL[d.table] ?? d.table) : dash);
+    setClass(this.table, 'is-warn', found && (d.table === 'recalled' || d.table === 'verified_core'));
+    setTitle(this.table, found && d.table ? t(TABLE_LABEL[d.table] ?? d.table) : '');
     setText(this.conf, total ? String(total) : dash);
     setText(this.mapped, found ? `${mapped} / ${total}` : dash);
     setText(this.unmapped, found ? String(Math.max(0, total - mapped)) : dash);

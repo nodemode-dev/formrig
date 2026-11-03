@@ -18,6 +18,7 @@ export class CheckPane {
   constructor(root: HTMLElement, private readonly rig: RigController) {
     root.insertAdjacentHTML('beforeend',
       '<div class="frg-ws-block frg-ws-checkkv"></div>' +
+      '<div data-host="units"></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-h="issues"></span><button type="button" class="frg-ws-mini" data-act="recheck"></button></div>' +
       '<div class="frg-ws-list frg-ws-issues"></div>' +
       '<div class="frg-ws-note frg-ws-ok"></div>' +

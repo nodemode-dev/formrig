@@ -18,7 +18,7 @@ export function pickFiles(multiple: boolean, accept: string): Promise<File[]> {
   });
 }
 
-export async function storeFile(file: File, kind: 'motion' | 'audio' = 'motion'): Promise<StoredFile> {
+export async function storeFile(file: File, kind: 'motion' | 'audio' | 'weights' = 'motion'): Promise<StoredFile> {
   const form = new FormData();
   form.append('file', file, file.name);
   let response: Response;

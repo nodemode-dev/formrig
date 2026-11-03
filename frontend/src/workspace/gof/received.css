@@ -1,0 +1,10 @@
+.frg-ws-ret { flex: none; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.frg-ws-ret-badge { color: var(--text-muted); font-size: var(--fs-11); }
+.frg-ws-ret-badge.is-found { color: var(--ok); }
+.frg-ws-ret-pick { flex: 0 1 calc(var(--space-8) * 6); min-width: 0; }
+.frg-ws-ret-from { flex: none; height: calc(var(--fs-11) * 1.4); overflow: hidden; color: var(--text-muted); font-size: var(--fs-11); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.frg-ws-ret-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.frg-ws-ret-card .frg-ws-k { white-space: nowrap; }
+.frg-ws-ret-note { padding: var(--space-1) var(--space-2); min-height: calc(var(--fs-12) * 1.4 * 3 + var(--space-2)); text-align: left; white-space: pre-line; overflow-wrap: anywhere; }
+.frg-ws-ret-note.is-error { color: var(--danger-text); }
+.frg-ws-ret .frg-ws-pair .frg-ws-act { min-width: 0; padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

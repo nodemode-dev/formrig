@@ -2,7 +2,7 @@ import type { Command, Commands } from '../ui/commands';
 import { askSaveChanges, promptName } from '../ui/dialogs';
 import { t } from '../ui/i18n';
 import type { Prefs } from '../ui/prefs';
-import { takeReceived } from '../workspace/gof/api';
+import { openReturn, takeReceived } from '../workspace/gof/api';
 import type { EngineApi } from './deps';
 import { MODEL_EXT, PROJECT_EXT, exportFolder, nativeDialogs, pickBrowserFile, pickOpen, pickSave } from './file-dialog';
 import type { Session } from './session';
@@ -118,6 +118,10 @@ export class Files {
   }
 
   async openPath(path: string): Promise<void> {
+    if (/\.frgreturn$/i.test(path)) {
+      await this.guard('Opening', async () => { await openReturn(path); });
+      return;
+    }
     if (MODEL_EXT.test(path)) { await this.importPath(path); return; }
     if (!(await this.mayReplace())) return;
     await this.guard('Opening', async () => {

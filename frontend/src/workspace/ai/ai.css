@@ -36,7 +36,7 @@
 .frg-ai-bar { flex: none; height: var(--space-1); border-radius: var(--radius-pill); background: var(--line-1); overflow: hidden; }
 .frg-ai-fill { height: 100%; background: var(--accent-color); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 0.2s linear; }
 .animations-disabled .frg-ai-fill { transition: none; }
-.frg-ai-stage { flex: none; height: calc(var(--ctl-sm) * 2); overflow: hidden; color: var(--text-secondary); font-size: var(--fs-11); }
+.frg-ai-stage { flex: none; height: calc(var(--ctl-sm) * 2); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; color: var(--text-secondary); font-size: var(--fs-11); }
 .frg-ai-scores { flex: none; }
 .frg-ai-cand .frg-ws-mini { flex: none; }
 .frg-ai-region input { flex: none; margin: 0; accent-color: var(--accent-color); }

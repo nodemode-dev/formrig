@@ -19,6 +19,7 @@ import { DriveLive } from './drive/live';
 import { mountLipsync } from './lipsync';
 import { mountRetarget } from './retarget';
 import { mountConvert } from './convert';
+import { UnitsCard } from './units';
 import { mountGof } from './gof';
 import { mountAi } from './ai';
 import { FaceController } from './face/controller';
@@ -118,6 +119,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   new RigStrip(q(host, '.frg-ws-strip'), rig, { onCheck: () => inspector.showTab('Check'), onBind: () => inspector.showTab('Skin'), onControls: () => rig.setMode(rig.mode === 'pose' ? 'view' : 'pose') });
   viewport.modelHook = (root, parser) => { skin.surface.attach(root, parser); collectPoseMeshes(root, parser); };
   skin.attachHost(viewport.paintHost(), (i) => setSelection(i, false));
+  skin.maskHook = () => { void viewport.refreshBlendMask(); };
   selectCbs.push((i) => skin.followSelection(i));
   clipStrip = new ClipStrip(q(host, '.frg-ws-main'), viewport, canvas, deps);
   controls.attach(viewport.poseHost(), viewport, () => clipStrip?.player ?? null);
@@ -129,6 +131,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   const lipsync = mountLipsync(q(host, '.frg-ws-main'), inspector.pane('Face'), deps, clipStrip, () => viewport.redraw());
   const retarget = mountRetarget(q(host, '.frg-ws-main'), deps, clipStrip, viewport);
   const convert = mountConvert(inspector.pane('Check'), inspector.pane('Skeleton'), deps, (i) => setSelection(i, false));
+  const units = new UnitsCard(q(inspector.pane('Check'), '[data-host="units"]'), deps);
   const ai = mountAi(inspector.pane('Skeleton'), deps, () => inspector.showTab('Skin'));
   const face = new FaceController(deps, rig);
   const faceOverlay = new FaceOverlay(viewport.poseHost(), face, viewport.paintHost().frameSphere);
@@ -142,7 +145,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
 
   new SpringLive(deps, motion, clipStrip.player, viewport, () => rig.mode, view);
   const exportPane = new ExportPane(inspector.pane('Export'), deps, rig);
-  const gof = mountGof(q(inspector.pane('Export'), '.frg-ws-gof-host'), deps);
+  const gof = mountGof(q(inspector.pane('Export'), '.frg-ws-gof-host'), deps, () => inspector.showTab('Export'));
 
   let lastMode: RigMode = 'view';
   const syncRig = (): void => {
@@ -237,6 +240,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       lipsync.setSummary(hasDoc ? summary : null);
       retarget.setSummary(hasDoc ? summary : null);
       convert.setSummary(hasDoc ? summary : null);
+      units.setSummary(hasDoc ? summary : null);
       ai.setSummary(hasDoc ? summary : null);
       motion.setSummary(hasDoc ? summary : null);
       exportPane.setSummaryName(hasDoc ? summary.name : null);

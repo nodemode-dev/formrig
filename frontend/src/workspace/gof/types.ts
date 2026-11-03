@@ -1,3 +1,5 @@
+import { readReturns, type Returned } from './returns';
+
 export interface Target {
   id: string;
   label: string;
@@ -34,6 +36,7 @@ export interface GofState {
   sendFolder: string;
   formats: Record<string, 'glb' | 'fbx'>;
   running: Record<string, boolean>;
+  returns: Returned[];
 }
 
 export interface SendReply { path: string; file: string; format: string; skin: boolean; joints: number; fixed: string[] }
@@ -73,7 +76,7 @@ export function readState(raw: unknown): GofState {
     formats[id] = str(t.format) === 'fbx' ? 'fbx' : 'glb';
     if (typeof t.running === 'boolean') running[id] = t.running;
   }
-  return { folder: str(inbox.folder), exists: inbox.exists !== false, received, sendFolder: str(outbox.folder), formats, running };
+  return { folder: str(inbox.folder), exists: inbox.exists !== false, received, sendFolder: str(outbox.folder), formats, running, returns: readReturns(r.returns) };
 }
 
 export function readSent(raw: unknown): SendReply {

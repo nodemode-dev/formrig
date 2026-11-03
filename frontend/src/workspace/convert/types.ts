@@ -1,4 +1,4 @@
-export const TARGETS = ['formrig', 'mixamo', 'ue5', 'unity', 'vrm'] as const;
+export const TARGETS = ['formrig', 'mixamo', 'ue5', 'unity', 'vrm', 'cc5'] as const;
 export type Target = (typeof TARGETS)[number];
 
 export const TARGET_LABEL: Record<Target, string> = {
@@ -7,6 +7,7 @@ export const TARGET_LABEL: Record<Target, string> = {
   ue5: 'Unreal 5 Mannequin',
   unity: 'Unity Humanoid',
   vrm: 'VRM',
+  cc5: 'Character Creator 5',
 };
 
 const CONVENTION_LABEL: Record<string, string> = {
@@ -17,6 +18,8 @@ const CONVENTION_LABEL: Record<string, string> = {
   vrm: 'VRM',
   humanik: 'HumanIK',
   cc: 'CC / AccuRIG',
+  cc5: 'Character Creator 5',
+  vroid: 'VRoid',
   accurig: 'CC / AccuRIG',
   rigify: 'Rigify',
   arp: 'Auto-Rig Pro',
@@ -38,7 +41,17 @@ export interface Detection {
   map: Map<string, MapEntry>;
   unmapped: string[];
   canonical: string[];
+  table: TableStatus;
 }
+
+export type TableStatus = 'verified' | 'verified_core' | 'recalled' | 'read_from_file' | '';
+
+export const TABLE_LABEL: Record<string, string> = {
+  verified: 'Checked against the vendor',
+  verified_core: 'Core names checked, the rest recalled',
+  recalled: 'Recalled, not checked',
+  read_from_file: 'Read from the file',
+};
 
 type Rec = Record<string, unknown>;
 
@@ -89,6 +102,14 @@ function readMap(raw: unknown): Map<string, MapEntry> {
   return out;
 }
 
+function readTable(r: Rec): TableStatus {
+  const cr = rec(r.convention);
+  for (const v of [r.status, r.convention_status, r.table_status, cr.status, cr.table_status]) {
+    if (typeof v === 'string' && (v === 'verified' || v === 'verified_core' || v === 'recalled' || v === 'read_from_file')) return v;
+  }
+  return '';
+}
+
 export function readDetection(raw: unknown): Detection {
   const r = rec(raw);
   const c = r.convention;
@@ -112,5 +133,6 @@ export function readDetection(raw: unknown): Detection {
     map: readMap(r.map ?? r.mapping ?? r.joints),
     unmapped,
     canonical: canon.length ? canon : defaultCanonical(),
+    table: readTable(r),
   };
 }
