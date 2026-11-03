@@ -1,7 +1,7 @@
 {
   "id": "make_it_animatable",
   "name": "Make-It-Animatable",
-  "kind": "local",
+  "kind": "byo",
   "task": "skeleton+skin",
   "categories": ["humanoid"],
   "description": "Fits a Mixamo-style humanoid skeleton and blend weights to a T-pose character mesh (CVPR 2025 Highlight). The skeleton is a fixed template with fingers, not a free-form prediction.",
@@ -62,6 +62,8 @@
     "torchvision==0.16.2+cu121",
     "torch_cluster==1.6.3+pt21cu121",
     "pytorch3d==0.7.7+pt2.1.2cu121",
+    "fvcore==0.1.5.post20221221",
+    "iopath==0.1.10",
     "numpy==1.26.4",
     "scipy==1.15.2",
     "einops==0.8.1",
@@ -77,6 +79,7 @@
     "trimesh==4.6.8",
     "tqdm==4.67.1"
   ],
+  "source_builds": ["fvcore", "iopath"],
   "device": {"cuda_min_vram_gb": 8, "mps": false, "cpu": false},
   "options": {
     "type": "object",
@@ -87,8 +90,10 @@
   "licence_notes": [
     {"severity": "warn", "text": "Training data is Adobe Mixamo characters and animations (95 characters in the HF dataset jasongzy/Mixamo, plus RaBit 3DBiCar samples rigged with Mixamo). The weights are tagged Apache-2.0, but the Mixamo terms behind them were not reviewed. The output skeleton uses Mixamo bone names with the mixamorig: prefix.", "source": "https://huggingface.co/jasongzy/Make-It-Animatable (card); MIA README acknowledgements and 'Differences to Paper'"},
     {"severity": "warn", "text": "The code cannot even be imported without data/Mixamo/bones.fbx, the template skeleton from the gated Hugging Face dataset jasongzy/Mixamo (gated 'auto', no licence field). The installer cannot fetch gated files: accept the dataset terms with your own Hugging Face account, then save bones.fbx as bones.fbx inside this model's weights folder. Until then the adapter reports itself unavailable.", "source": "util/dataset_mixamo.py lines 410-411; https://huggingface.co/api/datasets/jasongzy/Mixamo"},
+    {"severity": "warn", "text": "The model's environment needs bpy (Blender as a Python module, GPL-3.0, about 300 MB). FormRig does not ship, link or import it: pip downloads it onto your computer, into this model's own environment, when you press Install, and it only ever runs in the model's separate process. Installing this recipe is your own choice to download it.", "source": "Make-It-Animatable/requirements.txt (bpy==4.3.0); https://pypi.org/project/bpy/"},
     {"severity": "warn", "text": "The upstream repository has a submodule util/auto_rig_pro (a copy of the GPL-3.0 Auto-Rig Pro add-on) used only for its animation export. This install does not fetch submodules, and the adapter never calls it.", "source": "Make-It-Animatable/.gitmodules; jasongzy/auto_rig_pro LICENSE.txt"},
-    {"severity": "warn", "text": "pytorch3d comes from a third-party wheel index (miropsota.github.io/torch_packages_builder), as the upstream requirements.txt does. Installs bpy (Blender as a Python module, about 300 MB). The input must be a humanoid in a T-pose, facing roughly +Z.", "source": "Make-It-Animatable/requirements.txt, app.py"},
+    {"severity": "warn", "text": "pytorch3d comes from a third-party wheel index (miropsota.github.io/torch_packages_builder), as the upstream requirements.txt does. The input must be a humanoid in a T-pose, facing roughly +Z.", "source": "Make-It-Animatable/requirements.txt, app.py"},
+    {"severity": "info", "text": "fvcore (Apache-2.0) and iopath (MIT) are published on PyPI only as source archives. This manifest lets the installer build exactly these two packages from source on your computer (both are pure Python); every other package must come as a ready-made wheel.", "source": "https://pypi.org/project/fvcore/0.1.5.post20221221/; https://pypi.org/project/iopath/0.1.10/"},
     {"severity": "info", "text": "The code falls back to the CPU when there is no CUDA device, but speed and correctness there are unverified, so the manifest marks CPU off. Set FORMRIG_ALLOW_CPU=1 in the environment to let the adapter try it anyway. VRAM use is not stated upstream; 8 GB is a conservative guess.", "source": "Make-It-Animatable/app.py init_models, README.md"}
   ],
   "cites": [

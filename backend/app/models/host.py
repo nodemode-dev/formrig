@@ -179,6 +179,7 @@ def facts(adapter: mf.Adapter) -> dict:
         "weights": [{"name": w["name"], "size_mb": w["size_mb"], "licence_spdx": w["licence_spdx"], "licence_url": w["licence_url"]} for w in m["weights"]],
         "python": m["python"],
         "requirements": m["requirements"],
+        "source_builds": m["source_builds"],
         "device": m["device"],
         "licence_notes": m["licence_notes"],
         "cites": m["cites"],

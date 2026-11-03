@@ -11,6 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+PACKAGE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 RESERVED = ("byo", "jobs")
 TASKS = ("skeleton", "skin", "skeleton+skin")
 CATEGORIES = ("humanoid", "quadruped", "any")
@@ -53,6 +54,9 @@ def validate(manifest: object, folder_name: str, recipe: bool = False) -> list[s
         if not isinstance(note, dict) or note.get("severity") not in SEVERITIES or not isinstance(note.get("text"), str):
             errors.append("each licence note needs a severity (info, warn, conflict) and a text")
             break
+    built = manifest.get("source_builds")
+    if built is not None and (not isinstance(built, list) or not all(isinstance(n, str) and PACKAGE_NAME.match(n) for n in built)):
+        errors.append("source_builds must be a list of exact package names")
     code = manifest.get("code") if isinstance(manifest.get("code"), dict) else {}
     if not recipe and (code.get("repo") or manifest.get("weights") or manifest.get("requirements")):
         errors.append("a byo adapter must not ask FormRig to download code, weights or packages; install the tool yourself")
@@ -171,7 +175,7 @@ def recipes() -> list[dict]:
         except (OSError, ValueError):
             continue
         notes = m.get("licence_notes") or []
-        out.append({"id": folder.name, "name": m.get("name"), "task": m.get("task"), "conflicts": [n["text"] for n in notes if n.get("severity") == "conflict"], "notes": notes})
+        out.append({"id": folder.name, "name": m.get("name"), "task": m.get("task"), "conflicts": [n["text"] for n in notes if n.get("severity") == "conflict"], "source_builds": m.get("source_builds") or [], "notes": notes})
     return out
 
 

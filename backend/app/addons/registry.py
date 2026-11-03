@@ -72,6 +72,13 @@ def progress_of(addon_id: str) -> dict:
         return _job_view(addon_id)
 
 
+def license_parts(module: ModuleType) -> list[dict]:
+    parts = getattr(module, "LICENSE_PARTS", None)
+    if parts:
+        return [dict(p) for p in parts]
+    return [{"name": module.NAME, "spdx": module.LICENSE_NAME, "url": module.LICENSE_URL, "scope": "the add-on"}]
+
+
 def describe(module: ModuleType) -> dict:
     try:
         status = module.status()
@@ -82,6 +89,7 @@ def describe(module: ModuleType) -> dict:
         "name": module.NAME,
         "license_name": module.LICENSE_NAME,
         "license_url": module.LICENSE_URL,
+        "license_parts": license_parts(module),
         "size_mb": module.SIZE_MB,
         "status": status,
         "job": progress_of(module.ID),
@@ -173,10 +181,10 @@ def host_python() -> str:
     return sys.executable
 
 
-def pip_install(addon_id: str, requirements: list[str], progress: Progress, low: float, high: float) -> None:
+def pip_install(addon_id: str, requirements: list[str], progress: Progress, low: float, high: float, flags: tuple[str, ...] = ()) -> None:
     outbound.require("download packages for this add-on")
     python = venv_python(addon_id)
-    command = [str(python), "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "--only-binary", ":all:", *requirements]
+    command = [str(python), "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "--only-binary", ":all:", *flags, *requirements]
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     tail: list[str] = []
     seen = 0

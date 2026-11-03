@@ -10,8 +10,43 @@ ID = "mediapipe"
 NAME = "MediaPipe Face Landmarker"
 LICENSE_NAME = "Apache-2.0"
 LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0"
-SIZE_MB = 400
+SIZE_MB = 372
+LICENSE_PARTS = (
+    {"name": "MediaPipe", "spdx": "Apache-2.0", "url": "https://raw.githubusercontent.com/google-ai-edge/mediapipe/master/LICENSE", "scope": "The MediaPipe package that runs the detector."},
+    {"name": "Face Landmarker model bundle", "spdx": "Apache-2.0", "url": "https://raw.githubusercontent.com/google-ai-edge/mediapipe/master/docs/solutions/models.md", "scope": "The face_landmarker.task file, downloaded from Google storage and checked against a fixed checksum."},
+    {"name": "OpenCV", "spdx": "Apache-2.0", "url": "https://raw.githubusercontent.com/opencv/opencv/4.x/LICENSE", "scope": "Image library, in its headless build without the Qt window libraries."},
+    {"name": "FFmpeg libraries", "spdx": "LGPL-2.1-or-later", "url": "https://ffmpeg.org/legal.html", "scope": "Video and image decoding libraries (libavcodec, libavformat, libavutil, libswscale, libswresample) inside the OpenCV package, kept as separate shared libraries."},
+    {"name": "Codec libraries in OpenCV", "spdx": "BSD-3-Clause AND BSD-2-Clause AND libpng-2.0 AND MIT", "url": "https://raw.githubusercontent.com/webmproject/libvpx/main/LICENSE", "scope": "libvpx, libaom, libavif, libpng and libdrm, shipped inside the OpenCV package."},
+    {"name": "OpenSSL 1.1.1k", "spdx": "OpenSSL", "url": "https://openssl-library.org/source/license/index.html", "scope": "Encryption library (libcrypto and libssl) shipped inside the OpenCV package."},
+    {"name": "OpenBLAS", "spdx": "BSD-3-Clause", "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/develop/LICENSE", "scope": "Linear algebra library inside the OpenCV and numpy packages."},
+    {"name": "GCC runtime libraries", "spdx": "GPL-3.0-or-later WITH GCC-exception-3.1", "url": "https://www.gnu.org/licenses/gcc-exception-3.1.html", "scope": "libgfortran and libquadmath inside the numpy and OpenCV packages. They are separate shared libraries in your add-on folder; the GCC runtime exception lets programs use them without becoming GPL."},
+    {"name": "numpy", "spdx": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0", "url": "https://raw.githubusercontent.com/numpy/numpy/main/LICENSE.txt", "scope": "Array maths package."},
+    {"name": "matplotlib", "spdx": "LicenseRef-Matplotlib", "url": "https://matplotlib.org/stable/project/license.html", "scope": "Plotting package that MediaPipe imports; based on the PSF licence."},
+    {"name": "Pillow and its image libraries", "spdx": "MIT-CMU", "url": "https://raw.githubusercontent.com/python-pillow/Pillow/main/LICENSE", "scope": "Image package with its own permissive codec libraries (FreeType, HarfBuzz, libjpeg, libtiff, libwebp, zstd and others)."},
+    {"name": "Other Python packages", "spdx": "Apache-2.0 AND BSD-3-Clause AND MIT AND MIT-0", "url": "https://pypi.org/project/mediapipe/0.10.32/", "scope": "absl-py, flatbuffers, sounddevice, cffi, pycparser, contourpy, cycler, fonttools, kiwisolver, packaging, pyparsing, python-dateutil, tzdata."},
+)
 PACKAGE = "mediapipe==0.10.32"
+REQUIREMENTS = [
+    "absl-py==2.5.1",
+    "flatbuffers==25.12.19",
+    "numpy==2.5.4",
+    "sounddevice==0.5.6",
+    "opencv-contrib-python-headless==5.0.0.93",
+    "matplotlib==3.11.2",
+    "cffi==2.1.1",
+    "pycparser==3.12",
+    "contourpy==1.4.0",
+    "cycler==0.12.1",
+    "fonttools==4.68.0",
+    "kiwisolver==1.5.1",
+    "packaging==26.3",
+    "pillow==13.0.0",
+    "pyparsing==3.3.3",
+    "python-dateutil==4.0.0",
+    "tzdata==2026.6",
+]
+ENVIRONMENT = "headless"
+OLDER_NOTE = "Installed by an earlier version with the larger package set, which also holds the Qt libraries. It works as it is; remove it and install again to get the smaller one."
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
 MODEL_SHA256 = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
 MARKER = "installed.json"
@@ -56,9 +91,12 @@ def status() -> dict:
     marker = _dir() / MARKER
     ready = marker.is_file() and registry.venv_python(ID).is_file() and model_path().is_file()
     version = None
+    environment = None
     if ready:
         try:
-            version = json.loads(marker.read_text()).get("version")
+            info = json.loads(marker.read_text())
+            version = info.get("version")
+            environment = info.get("environment", "full")
         except (OSError, ValueError):
             version = None
     return {
@@ -67,6 +105,8 @@ def status() -> dict:
         "version": version,
         "message": "ready" if ready else "not installed",
         "path": str(_dir()) if ready else None,
+        "environment": environment,
+        "note": OLDER_NOTE if environment == "full" else None,
     }
 
 
@@ -75,12 +115,14 @@ def install(progress: Progress) -> None:
     registry.remove_tree(folder)
     progress(0.01, "creating environment")
     registry.make_venv(ID)
-    progress(0.05, "installing packages")
-    registry.pip_install(ID, [PACKAGE], progress, 0.05, 0.8)
+    progress(0.05, "installing the MediaPipe package")
+    registry.pip_install(ID, [PACKAGE], progress, 0.05, 0.2, ("--no-deps",))
+    progress(0.2, "installing its pinned packages")
+    registry.pip_install(ID, REQUIREMENTS, progress, 0.2, 0.8)
     registry.download(MODEL_URL, model_path(), progress, 0.8, 0.94, MODEL_SHA256)
     progress(0.95, "checking the install")
     version = _probe()
-    (folder / MARKER).write_text(json.dumps({"version": version, "package": PACKAGE, "model_sha256": MODEL_SHA256}))
+    (folder / MARKER).write_text(json.dumps({"version": version, "package": PACKAGE, "requirements": REQUIREMENTS, "environment": ENVIRONMENT, "model_sha256": MODEL_SHA256}))
     progress(1.0, "installed")
 
 

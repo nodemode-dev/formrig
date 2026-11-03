@@ -18,6 +18,13 @@ NAME = "Rhubarb Lip Sync"
 LICENSE_NAME = "MIT"
 LICENSE_URL = "https://raw.githubusercontent.com/DanielSWolf/rhubarb-lip-sync/master/LICENSE.md"
 SIZE_MB = 90
+LICENSE_PARTS = (
+    {"name": "Rhubarb Lip Sync", "spdx": "MIT", "url": LICENSE_URL, "scope": "The program that finds the mouth shapes in your audio."},
+    {"name": "Speech and audio libraries and models", "spdx": "BSD-2-Clause AND BSD-3-Clause", "url": LICENSE_URL, "scope": "CMU Sphinx models, PocketSphinx and Sphinxbase, Flite, libogg, libvorbis, WebRTC and C++ Format, bundled with the program. Flite uses a BSD-style licence."},
+    {"name": "Boost and UTF8-CPP", "spdx": "BSL-1.0", "url": LICENSE_URL, "scope": "C++ libraries bundled with the program."},
+    {"name": "Small MIT libraries", "spdx": "MIT", "url": LICENSE_URL, "scope": "Guidelines Support Library, TCLAP, Sound Change Applier and utf8proc (its Unicode data has its own permissive Unicode licence)."},
+    {"name": "Where Am I?", "spdx": "WTFPL", "url": LICENSE_URL, "scope": "A small bundled library that finds the program's own folder. WTFPL is a very permissive licence that the Free Software Foundation lists as GPL-compatible."},
+)
 RELEASES_API = "https://api.github.com/repos/DanielSWolf/rhubarb-lip-sync/releases/latest"
 DOWNLOAD_PREFIX = "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/"
 MARKER = "installed.json"

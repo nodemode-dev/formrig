@@ -11,6 +11,28 @@ TASKS = ("skeleton", "skin", "skeleton+skin")
 SEVERITIES = ("info", "warn", "conflict")
 BYO_FOLDER = "byo"
 RESERVED = (BYO_FOLDER, "jobs")
+PACKAGE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+PINNED = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==\S+$")
+MAX_SOURCE_BUILDS = 8
+
+
+def normal(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def source_builds_of(raw: object, requirements: list[str]) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_SOURCE_BUILDS or not all(isinstance(n, str) and PACKAGE_NAME.match(n) for n in raw):
+        raise ValueError(f"source_builds must list at most {MAX_SOURCE_BUILDS} exact package names")
+    pinned = {normal(m.group(1)) for m in (PINNED.match(r.strip()) for r in requirements if not r.startswith("-")) if m}
+    out: list[str] = []
+    for name in raw:
+        if normal(name) not in pinned:
+            raise ValueError(f"source_builds names {name}, which the requirements do not pin with ==")
+        if name not in out:
+            out.append(name)
+    return out
 
 
 @dataclass
@@ -107,6 +129,7 @@ def clean(raw: dict, folder_name: str, is_byo: bool) -> dict:
         "weights": weights,
         "python": _text(raw.get("python"), 16) or None,
         "requirements": requirements,
+        "source_builds": source_builds_of(raw.get("source_builds"), requirements),
         "device": {
             "cuda_min_vram_gb": float(device.get("cuda_min_vram_gb") or 0),
             "mps": bool(device.get("mps")),
@@ -149,6 +172,26 @@ def discover() -> tuple[dict[str, Adapter], list[dict]]:
     _scan(builtin_root(), False, found, skipped)
     _scan(byo_root(), True, found, skipped)
     return found, skipped
+
+
+def recipes_root() -> Path:
+    return builtin_root() / BYO_FOLDER / "recipes"
+
+
+def recipes() -> list[Adapter]:
+    out: list[Adapter] = []
+    root = recipes_root()
+    if not root.is_dir():
+        return out
+    for folder in sorted(root.iterdir()):
+        path = folder / "manifest.json"
+        if not folder.is_dir() or not path.is_file() or not (folder / "adapter.py").is_file():
+            continue
+        try:
+            out.append(Adapter(folder.name, folder, clean(json.loads(path.read_text(encoding="utf-8")), folder.name, True), False))
+        except (OSError, ValueError):
+            continue
+    return out
 
 
 def get(adapter_id: str) -> Adapter | None:

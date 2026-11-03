@@ -55,6 +55,34 @@ def listing() -> dict:
     return {"items": [_item(a) for a in found.values()], "skipped": skipped, "host": device.host(), "local_only": installer.local_only(), "byo_folder": str(mf.byo_root())}
 
 
+@router.get("/recipes", dependencies=[Depends(require_window_read)])
+def recipe_listing() -> dict:
+    items = []
+    for adapter in mf.recipes():
+        plan = installer.plan(adapter)
+        line = f"python backend/adapters/byo/loader.py install {adapter.id} --accept-license" + (" --accept-conflicts" if plan["conflicts"] else "")
+        items.append(
+            {
+                "id": adapter.id,
+                "name": plan["name"],
+                "task": adapter.manifest["task"],
+                "categories": adapter.manifest["categories"],
+                "description": adapter.manifest["description"],
+                "recipe_installed": (mf.byo_root() / adapter.id / "recipe.json").is_file(),
+                "install_line": line,
+                "download_mb": plan["download_mb"],
+                "python": plan["python"],
+                "device": adapter.manifest["device"],
+                "source_builds": plan["source_builds"],
+                "licence_parts": plan["licence_parts"],
+                "notes": plan["notes"],
+                "conflicts": plan["conflicts"],
+                "warnings": plan["warnings"],
+            }
+        )
+    return {"items": items, "byo_folder": str(mf.byo_root())}
+
+
 @router.get("/jobs", dependencies=[Depends(require_window_read)])
 def job_listing() -> dict:
     return {"items": jobs.listing()}

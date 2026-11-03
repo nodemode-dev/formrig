@@ -75,9 +75,17 @@ def plan(adapter: mf.Adapter) -> dict:
         licences.append({"what": "code", "spdx": m["code"]["licence_spdx"], "url": m["code"]["licence_url"]})
     for w in m["weights"]:
         licences.append({"what": w["name"], "spdx": w["licence_spdx"], "url": w["licence_url"]})
+    parts = []
+    if m["code"]["repo"]:
+        parts.append({"name": f"{m['name']} code", "spdx": m["code"]["licence_spdx"], "url": m["code"]["licence_url"], "scope": "The model's program code, fetched from its repository at one fixed commit."})
+    for w in m["weights"]:
+        how = "downloaded and checked against a fixed checksum" if w["sha256"] else "downloaded; the checksum of the first download is recorded"
+        parts.append({"name": w["name"], "spdx": w["licence_spdx"], "url": w["licence_url"], "scope": f"Model weights file, {how}."})
     return {
         "id": adapter.id,
         "name": m["name"],
+        "licence_parts": parts,
+        "source_builds": m.get("source_builds") or [],
         "code": m["code"] if m["code"]["repo"] else None,
         "weights": [{"name": w["name"], "url": w["url"], "size_mb": w["size_mb"], "sha256": w["sha256"], "licence_spdx": w["licence_spdx"], "licence_url": w["licence_url"]} for w in m["weights"]],
         "requirements": m["requirements"],
@@ -111,6 +119,7 @@ def record_consent(adapter: mf.Adapter, conflicts_accepted: bool) -> dict:
         "code": p["code"],
         "weights": [{"name": w["name"], "url": w["url"], "licence_spdx": w["licence_spdx"]} for w in p["weights"]],
         "requirements": p["requirements"],
+        "source_builds": p["source_builds"],
         "conflicts_accepted": bool(conflicts_accepted and p["conflicts"]),
     }
     data = consents()
@@ -171,12 +180,18 @@ def _make_venv(adapter: mf.Adapter) -> Path:
     return python
 
 
-def _pip(adapter: mf.Adapter, progress: Progress, low: float, high: float) -> None:
+def pip_command(adapter: mf.Adapter) -> list[str]:
     args: list[str] = []
     packages: list[str] = []
     for line in adapter.manifest["requirements"]:
         (args.extend if line.startswith("-") else packages.append)(line.split() if line.startswith("-") else line)
-    command = [str(venv_python(adapter.id)), "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "--only-binary", ":all:", *args, *packages]
+    built = adapter.manifest.get("source_builds") or []
+    allow = ["--no-binary", ",".join(built)] if built else []
+    return [str(venv_python(adapter.id)), "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "--only-binary", ":all:", *allow, *args, *packages]
+
+
+def _pip(adapter: mf.Adapter, progress: Progress, low: float, high: float) -> None:
+    command = pip_command(adapter)
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     tail: list[str] = []
     seen = 0

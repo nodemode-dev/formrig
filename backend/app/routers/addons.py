@@ -29,7 +29,7 @@ def listing() -> dict:
 def install(addon_id: str, body: Accept) -> dict:
     module = _known(addon_id)
     if body.accept_license is not True:
-        raise HTTPException(status_code=403, detail={"error": "license_not_accepted", "license_name": module.LICENSE_NAME, "license_url": module.LICENSE_URL})
+        raise HTTPException(status_code=403, detail={"error": "license_not_accepted", "license_name": module.LICENSE_NAME, "license_url": module.LICENSE_URL, "license_parts": registry.license_parts(module)})
     registry.start_install(addon_id)
     return registry.describe(module)
 
