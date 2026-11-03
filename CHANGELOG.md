@@ -2,6 +2,11 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.13.1 · 2026-11-03
+
+- Icons: the unified v3 app icon for the desktop icon set, the web favicon and the startup splash.
+- Repository: gbarnai co-owns the repo through CODEOWNERS.
+
 ## 0.13.0 · 2026-11-03
 
 - Add-ons: every add-on and model consent dialog lists each licence part (name, licence, what it covers, link) instead of one licence. MediaPipe installs in two steps with `opencv-contrib-python-headless` and exact pins: 371.5 MB against 408.0 MB, no Qt, and identical landmarks (478 points on the same 6 of 8 Michelle views, largest difference 0.0). FFmpeg (LGPL-2.1), OpenBLAS, libgfortran and OpenSSL are still in that environment and are listed. An install from 0.12.0 keeps working and says how to get the smaller set. Rhubarb lists its MIT, BSD, Boost and WTFPL parts.
