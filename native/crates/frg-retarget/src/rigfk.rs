@@ -18,6 +18,8 @@ pub struct Pose {
     pub rot: Vec<Quat>,
     pub wq: Vec<Quat>,
     pub wm: Vec<Mat4>,
+    pub lt: Vec<Vec3>,
+    pub lq: Vec<Quat>,
     pub hips: Option<Vec3>,
 }
 
@@ -102,9 +104,15 @@ impl Rig {
     }
 
     pub fn pose(&self, desired: &[Option<Quat>], hips: Option<(usize, Vec3)>) -> Pose {
+        self.pose_stretched(desired, hips, &[])
+    }
+
+    pub fn pose_stretched(&self, desired: &[Option<Quat>], hips: Option<(usize, Vec3)>, stretch: &[(usize, f32)]) -> Pose {
         let n = self.rest_q.len();
         let mut wq = vec![Quat::IDENTITY; n];
         let mut wm = vec![Mat4::IDENTITY; n];
+        let mut lt = self.rest_t.clone();
+        let mut lq = self.rest_q.clone();
         let mut rot: Vec<Quat> = self.node_of.iter().map(|node| self.rest_q[*node]).collect();
         let mut out = None;
         for &i in &self.order {
@@ -118,13 +126,17 @@ impl Rig {
                 if let Some((_, pos)) = hips.filter(|h| h.0 == j) {
                     t = pm.inverse().transform_point3(pos);
                     out = Some(t);
+                } else if let Some((_, k)) = stretch.iter().find(|s| s.0 == j) {
+                    t *= *k;
                 }
                 rot[j] = q;
             }
+            lt[i] = t;
+            lq[i] = q;
             wq[i] = pq * q;
             wm[i] = pm * Mat4::from_scale_rotation_translation(self.rest_s[i], q, t);
         }
-        Pose { rot, wq, wm, hips: out }
+        Pose { rot, wq, wm, lt, lq, hips: out }
     }
 }
 

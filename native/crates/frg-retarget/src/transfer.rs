@@ -66,6 +66,7 @@ pub struct Plan {
     pub unmapped: Vec<String>,
     pub src_rest_rot: Vec<Quat>,
     pub twist: Vec<Section>,
+    pub arms: Vec<Leg>,
 }
 
 pub fn plain(name: &str) -> String {
@@ -112,9 +113,27 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
     let find_s = |c: &str| (0..ns).find(|j| scanon[*j].as_deref() == Some(c));
     let spine_first = || frg_rig::limbs(doc).into_iter().find(|l| l.kind == frg_rig::LimbKind::Spine).and_then(|l| l.joints.first().copied());
     let hips_t = find_t("hips").or_else(|| quad.then(spine_first).flatten()).ok_or("the skeleton has no hips joint (name it hips or set its canonical name)")?;
-    let hips_s = find_s("hips").or_else(|| quad.then(|| (0..ns).find(|s| splain[*s] == plain(&rig.names[hips_t]))).flatten()).ok_or("the motion has no hips joint")?;
+    let roles = if quad && find_t("leftUpperLeg").is_none() {
+        let parents: Vec<Option<usize>> = motion.joints.iter().map(|j| j.parent).collect();
+        let qt = crate::quad::target(doc, &|j| rig.rest_pos(j));
+        let qs = crate::quad::source(&snames, &parents, &spos0);
+        qt.zip(qs)
+    } else {
+        None
+    };
+    let hips_s = roles
+        .as_ref()
+        .map(|r| r.1.hips)
+        .or_else(|| find_s("hips"))
+        .or_else(|| quad.then(|| (0..ns).find(|s| splain[*s] == plain(&rig.names[hips_t]))).flatten())
+        .ok_or("the motion has no hips joint")?;
 
     let mut yaw = Quat::IDENTITY;
+    if let Some((t, s)) = &roles {
+        if t.forward.dot(s.forward) < 0.9998 {
+            yaw = Quat::from_rotation_arc(s.forward, t.forward);
+        }
+    }
     for (l, r) in [("leftUpperLeg", "rightUpperLeg"), ("leftUpperArm", "rightUpperArm")] {
         if let (Some(tl), Some(tr), Some(sl), Some(sr)) = (find_t(l), find_t(r), find_s(l), find_s(r)) {
             if let (Some(ft), Some(fs)) = (forward(rig.rest_pos(tl), rig.rest_pos(tr)), forward(spos0[sl], spos0[sr])) {
@@ -138,16 +157,32 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
     x[hips_t] = Some(Xfer { a: hips_s, b: None, c: Quat::IDENTITY });
     used[hips_s] = true;
 
+    let mut jobs: Vec<(Chain, Option<Vec<usize>>)> = Vec::new();
+    if let Some((t, s)) = &roles {
+        for (name, joints) in &t.chains {
+            if let Some((_, sj)) = s.chains.iter().find(|c| c.0 == *name) {
+                jobs.push((Chain { name: name.clone(), kind: "quad", slots: Vec::new(), joints: joints.clone(), edited: false }, Some(sj.clone())));
+            }
+        }
+    }
     for chain in &tchains {
+        jobs.push((chain.clone(), None));
+    }
+    for (chain, forced) in &jobs {
         if chain.joints.is_empty() {
             continue;
         }
-        let sj = source_chain(chain, &splain, &scanon, &order);
+        let sj = match forced {
+            Some(list) => list.clone(),
+            None => source_chain(chain, &splain, &scanon, &order),
+        };
         if sj.is_empty() {
             continue;
         }
         let mut anchors: Vec<(usize, usize)> = Vec::new();
-        if !chain.edited && chain.kind != "tail" {
+        if forced.is_some() && chain.joints.len() == sj.len() {
+            anchors.extend((0..sj.len()).map(|k| (k, sj[k])));
+        } else if forced.is_none() && !chain.edited && chain.kind != "tail" {
             for (k, &tj) in chain.joints.iter().enumerate() {
                 if let Some(c) = &tcanon[tj] {
                     if let Some(&s) = sj.iter().find(|s| scanon[**s].as_deref() == Some(c.as_str())) {
@@ -164,6 +199,15 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
         if anchors.is_empty() {
             continue;
         }
+        let between = find_s("head").and_then(|hs| motion.joints[hs].parent).filter(|m| {
+            let mut up = motion.joints[*m].parent;
+            let mut seen = *m == sj[0];
+            while let (Some(p), false) = (up, seen) {
+                seen = p == sj[0];
+                up = motion.joints[p].parent;
+            }
+            seen
+        });
         let mut cum = vec![0.0f32; chain.joints.len()];
         for k in 1..chain.joints.len() {
             cum[k] = cum[k - 1] + (rig.rest_pos(chain.joints[k]) - rig.rest_pos(chain.joints[k - 1])).length();
@@ -176,6 +220,7 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
             let prev = anchors.iter().rfind(|a| a.0 < k);
             let next = anchors.iter().find(|a| a.0 > k);
             let entry = match (hit, prev, next) {
+                (Some(h), _, _) if forced.is_none() && chain.name == "neck" && chain.joints.len() == 1 && between.is_some_and(|m| m != h.1) => Xfer { a: h.1, b: between.map(|m| (m, 0.5)), c: Quat::IDENTITY },
                 (Some(h), _, _) => Xfer { a: h.1, b: None, c: Quat::IDENTITY },
                 (None, Some(p), Some(q)) => {
                     let span = cum[q.0] - cum[p.0];
@@ -200,6 +245,14 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
             anchors: anchors.len(),
             edited: chain.edited,
         });
+    }
+
+    let chain_end = |name: &str| tchains.iter().find(|c| c.name == name).and_then(|c| c.joints.last().copied());
+    let chain_start = |name: &str| tchains.iter().find(|c| c.name == name).and_then(|c| c.joints.first().copied());
+    if let (Some(neck), Some(head)) = (chain_end("neck"), chain_start("head")) {
+        if x[neck].is_some() && x[head].is_some() && next_in[neck].is_none() {
+            next_in[neck] = Some(head);
+        }
     }
 
     let mut by_plain: HashMap<&str, usize> = HashMap::new();
@@ -369,7 +422,28 @@ pub fn build(doc: &Document, motion: &Motion, pose: PoseMode, target_canon: Opti
     }
     let twist = crate::twist::find(&rig, &slots, &mapped);
     let unmapped: Vec<String> = (0..ns).filter(|s| !used[*s]).map(|s| snames[s].clone()).collect();
-    Ok(Plan { rig, x, hips_t, hips_s, yaw, yaw_deg, legs, chains: infos, unmapped, src_rest_rot, twist })
+    let mut arms = Vec::new();
+    for side in ["left", "right"] {
+        let (Some(up), Some(lo), Some(hand)) = (find_t(&format!("{side}UpperArm")), find_t(&format!("{side}LowerArm")), find_t(&format!("{side}Hand"))) else { continue };
+        let (Some(xu), Some(xl), Some(xh)) = (x[up], x[lo], x[hand]) else { continue };
+        arms.push(Leg {
+            side,
+            hock_at: None,
+            coupling: 1.0,
+            chain: vec![up, lo, hand],
+            knee_at: 1,
+            ankle_at: 2,
+            hip: up,
+            knee: lo,
+            ankle: hand,
+            toe: None,
+            src_hip: xu.a,
+            src_knee: xl.a,
+            src_ankle: xh.a,
+            src_toe: None,
+        });
+    }
+    Ok(Plan { rig, x, hips_t, hips_s, yaw, yaw_deg, legs, chains: infos, unmapped, src_rest_rot, twist, arms })
 }
 
 impl Plan {

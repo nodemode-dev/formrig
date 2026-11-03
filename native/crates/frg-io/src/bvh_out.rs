@@ -47,6 +47,9 @@ struct Plan {
     sequence: Vec<usize>,
     rest_local: Vec<Vec3>,
     rest_q: Vec<Quat>,
+    offset: Vec<Vec3>,
+    wrot: Vec<Quat>,
+    wpar: Vec<Quat>,
     scale: Vec<f32>,
     base: Vec<Mat4>,
     root: Vec<bool>,
@@ -58,7 +61,7 @@ struct Plan {
 fn emit(out: &mut String, plan: &Plan, j: usize, depth: usize, unit: f32, axes: &[char; 3]) {
     let pad = "\t".repeat(depth);
     let kind = if plan.root[j] { "ROOT" } else { "JOINT" };
-    let offset = if plan.root[j] { Vec3::ZERO } else { plan.rest_local[j] * plan.scale[j] * unit };
+    let offset = if plan.root[j] { Vec3::ZERO } else { plan.offset[j] * unit };
     let _ = writeln!(out, "{pad}{kind} {}", plan.names[j]);
     let _ = writeln!(out, "{pad}{{");
     let _ = writeln!(out, "{pad}\tOFFSET {} {} {}", num(offset.x), num(offset.y), num(offset.z));
@@ -69,7 +72,7 @@ fn emit(out: &mut String, plan: &Plan, j: usize, depth: usize, unit: f32, axes: 
         let _ = writeln!(out, "{pad}\tCHANNELS 3 {rot}");
     }
     if plan.children[j].is_empty() {
-        let own = plan.rest_local[j] * plan.scale[j] * unit;
+        let own = plan.offset[j] * unit;
         let tail = if own.length() > 1e-9 { own * 0.5 } else { Vec3::new(0.0, 0.05 * unit, 0.0) };
         let _ = writeln!(out, "{pad}\tEnd Site");
         let _ = writeln!(out, "{pad}\t{{");
@@ -111,6 +114,9 @@ pub fn to_bvh(doc: &Document, clip: Option<usize>, unit: &str, order: &str, fps:
         sequence: Vec::new(),
         rest_local: vec![Vec3::ZERO; n],
         rest_q: vec![Quat::IDENTITY; n],
+        offset: vec![Vec3::ZERO; n],
+        wrot: vec![Quat::IDENTITY; n],
+        wpar: vec![Quat::IDENTITY; n],
         scale: vec![1.0; n],
         base: vec![Mat4::IDENTITY; n],
         root: vec![false; n],
@@ -158,6 +164,11 @@ pub fn to_bvh(doc: &Document, clip: Option<usize>, unit: &str, order: &str, fps:
                 plan.rest_local[i] = rel.w_axis.truncate();
                 bent += 1;
             }
+        }
+        plan.wrot[i] = world[j.node].to_scale_rotation_translation().1.normalize();
+        if let Some(p) = j.parent.filter(|p| *p < n && *p != i) {
+            plan.wpar[i] = world[sk.joints[p].node].to_scale_rotation_translation().1.normalize();
+            plan.offset[i] = world[j.node].w_axis.truncate() - world[sk.joints[p].node].w_axis.truncate();
         }
         let s = Vec3::from(node.scale);
         if (s - Vec3::ONE).abs().max_element() > SCALE_TOLERANCE {
@@ -209,12 +220,15 @@ pub fn to_bvh(doc: &Document, clip: Option<usize>, unit: &str, order: &str, fps:
             let tr = sampled.and_then(|s| s.1);
             if plan.root[*j] {
                 let (_, brot, _) = plan.base[*j].to_scale_rotation_translation();
-                q = (brot * q).normalize();
+                q = (brot * q * plan.rest_q[*j].inverse() * brot.inverse()).normalize();
                 let at = plan.base[*j].transform_point3(tr.unwrap_or(plan.rest_local[*j])) * unit_scale;
                 row.extend([num(at.x), num(at.y), num(at.z)]);
-            } else if plan.position[*j] {
-                let d = (tr.unwrap_or(plan.rest_local[*j]) - plan.rest_local[*j]) * plan.scale[*j] * unit_scale;
-                row.extend([num(d.x), num(d.y), num(d.z)]);
+            } else {
+                q = (plan.wpar[*j] * q * plan.wrot[*j].inverse()).normalize();
+                if plan.position[*j] {
+                    let d = plan.wpar[*j] * ((tr.unwrap_or(plan.rest_local[*j]) - plan.rest_local[*j]) * plan.scale[*j] * unit_scale);
+                    row.extend([num(d.x), num(d.y), num(d.z)]);
+                }
             }
             let (a, b, c) = q.to_euler(rot_order);
             let mut angles = [a.to_degrees(), b.to_degrees(), c.to_degrees()];

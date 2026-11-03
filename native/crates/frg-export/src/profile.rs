@@ -97,6 +97,8 @@ pub struct Resolved {
     pub forward: Option<String>,
     pub force: bool,
     pub t_pose: Option<bool>,
+    pub pose: String,
+    pub a_degrees: f32,
 }
 
 impl Resolved {
@@ -135,6 +137,23 @@ impl Resolved {
         let embed_anim = options.get("embed_anim").and_then(Value::as_bool).unwrap_or(true);
         let force = options.get("force").and_then(Value::as_bool).unwrap_or(false);
         let t_pose = options.get("t_pose").and_then(Value::as_bool);
-        Ok(Resolved { format, influences, axis, unit, embed_anim, forward, force, t_pose })
+        for (key, allowed) in [("pose", &["auto", "t", "a", "keep"][..]), ("bake_mode", &["repose", "reorient"][..]), ("axilla", &["auto", "smooth", "ddm", "helper", "off"][..])] {
+            match options.get(key) {
+                None | Some(Value::Null) => {}
+                Some(Value::String(s)) if allowed.contains(&s.as_str()) => {}
+                Some(other) => {
+                    let shown = other.as_str().map_or_else(|| other.to_string(), str::to_string);
+                    return Err(format!("{key} must be one of {}, not {shown}", allowed.join(", ")));
+                }
+            }
+        }
+        if let Some(v) = options.get("axilla_iterations").filter(|v| !v.is_null()) {
+            if !v.as_u64().is_some_and(|x| (1..=20).contains(&x)) {
+                return Err("axilla_iterations must be a whole number from 1 to 20".into());
+            }
+        }
+        let pose = text("pose").unwrap_or("auto").to_string();
+        let a_degrees = options.get("a_degrees").and_then(Value::as_f64).map_or(crate::apose::DEFAULT_DEGREES, |v| v as f32);
+        Ok(Resolved { format, influences, axis, unit, embed_anim, forward, force, t_pose, pose, a_degrees })
     }
 }

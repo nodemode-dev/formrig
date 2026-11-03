@@ -23,6 +23,8 @@ fn options_schema() -> Value {
             "pose": {"type": "string", "enum": ["auto", "t", "a", "keep"], "description": "auto follows t_pose and the profile; t brings the arms horizontal; a lowers the upper arms to a_degrees below horizontal; keep writes the pose as it is."},
             "a_degrees": {"type": "number", "description": "Arm angle below horizontal for pose a (10 to 80, default 45)."},
             "skin_bake": {"type": "string", "enum": ["dqs", "linear"], "description": "How a baked pose moves the mesh: dqs (default) blends dual quaternions and avoids the armpit pinch, linear is the older linear blend."},
+            "bake_mode": {"type": "string", "enum": ["repose", "reorient"], "description": "repose (default) moves the mesh into the pose. reorient leaves every vertex where it is, turns the joints to the pose and recomputes their inverse bind matrices so the bind matrices stay what they were; the mesh then keeps its current arm or leg pose."},
+            "axilla": {"type": "string", "enum": ["auto", "smooth", "ddm", "helper", "off"], "description": "repose only, armpit repair on the exported copy: off keeps the dual quaternion result, smooth smooths skin weights inside the armpit region (border kept, at most 4 influences), ddm blends the engine's Direct Delta Mush evaluation into the armpit region through a mask, helper adds a shoulder volume helper joint (bisector, half the swing) and bakes it. auto (default) tries all four and keeps the one with the best volume and edge figures. The posed vertices are never relaxed."},
             "force": {"type": "boolean"}
         },
         "additionalProperties": false
@@ -168,9 +170,54 @@ fn run(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mut pose_bake = Value::Null;
     if let Some(degrees) = want {
         let dqs = a.pointer("/options/skin_bake").and_then(Value::as_str) != Some("linear");
-        if let Some(b) = frg_export::tpose::bake_with(&mut prepared.doc, &frg_export::tpose::Bake { degrees, dqs }) {
-            let rows = |v: &[(String, f32)]| v.iter().map(|(s, d)| json!({"side": s, "degrees": (d * 10.0).round() / 10.0})).collect::<Vec<_>>();
-            pose_bake = json!({"mode": if degrees > 0.0 { "a" } else { "t" }, "a_degrees": degrees, "skin_bake": if dqs { "dqs" } else { "linear" }, "arm_degrees_before": rows(&b.before), "arm_degrees_after": rows(&b.after), "moved_vertices": b.moved, "max_edge_stretch": (b.max_edge_stretch * 1000.0).round() / 1000.0, "armpit_ratio": (b.armpit_ratio * 1000.0).round() / 1000.0, "pinch_flag": b.armpit_ratio < 0.6});
+        let mode = match a.pointer("/options/bake_mode").and_then(Value::as_str) {
+            None | Some("repose") => frg_export::tpose::Mode::Repose,
+            Some("reorient") => frg_export::tpose::Mode::Reorient,
+            Some(other) => return Err(CommandError::new("bad_args", format!("bake_mode must be repose or reorient, not {other}"))),
+        };
+        let axilla = match a.pointer("/options/axilla").and_then(Value::as_str) {
+            None | Some("auto") => frg_export::tpose::Axilla::Auto,
+            Some("smooth") => frg_export::tpose::Axilla::Smooth,
+            Some("ddm") => frg_export::tpose::Axilla::Ddm,
+            Some("helper") => frg_export::tpose::Axilla::Helper,
+            Some("off") => frg_export::tpose::Axilla::Off,
+            Some(other) => return Err(CommandError::new("bad_args", format!("axilla must be auto, smooth, ddm, helper or off, not {other}"))),
+        };
+        if let Some(b) = frg_export::tpose::bake_with(&mut prepared.doc, &frg_export::tpose::Bake { degrees, dqs, mode, axilla, iterations: a.pointer("/options/axilla_iterations").and_then(Value::as_u64).map_or(0, |v| v.clamp(1, 20) as usize) }) {
+            let r1 = |v: f32| (v * 10.0).round() / 10.0;
+            let r3 = |v: f32| (v * 1000.0).round() / 1000.0;
+            let height = prepared.doc.bounds().map_or(1.0, |bb| bb.max[1] - bb.min[1]);
+            let metres = if height >= 400.0 {
+                0.001
+            } else if height >= 12.0 {
+                0.01
+            } else {
+                1.0
+            };
+            let rows = |v: &[(String, f32)]| v.iter().map(|(s, d)| json!({"side": s, "degrees": r1(*d)})).collect::<Vec<_>>();
+            let edge = |e: &[f32; 4]| json!({"min": r3(e[0]), "p1": r3(e[1]), "p99": r3(e[2]), "max": r3(e[3])});
+            let sides: Vec<Value> = b
+                .sides
+                .iter()
+                .map(|s| json!({"side": s.side, "vertices": s.vertices, "radius": r3(s.radius), "volume_ratio": {"before_fix": r3(s.volume_before), "after_fix": r3(s.volume_after)}, "edge_stretch": {"before_fix": edge(&s.edge_before), "after_fix": edge(&s.edge_after)}, "normal_flips": {"before_fix": s.flips_before, "after_fix": s.flips_after}}))
+                .collect();
+            let worst_edge = b.sides.iter().map(|s| s.edge_after[0]).fold(f32::INFINITY, f32::min);
+            let worst_vol = b.sides.iter().map(|s| s.volume_after).fold(f32::INFINITY, f32::min);
+            pose_bake = json!({
+                "mode": if degrees > 0.0 { "a" } else { "t" },
+                "bake_mode": if mode == frg_export::tpose::Mode::Reorient { "reorient" } else { "repose" },
+                "a_degrees": degrees,
+                "skin_bake": if dqs { "dqs" } else { "linear" },
+                "arm_degrees_before": rows(&b.before),
+                "arm_degrees_after": rows(&b.after),
+                "moved_vertices": b.moved,
+                "max_edge_stretch": r3(b.max_edge_stretch),
+                "armpit_ratio": r3(b.armpit_ratio),
+                "pinch_flag": b.armpit_ratio < 0.6 || (worst_edge.is_finite() && worst_edge < 0.6) || (worst_vol.is_finite() && worst_vol < 0.9),
+                "axilla": {"mode": b.axilla_mode.name(), "vertices": b.axilla_vertices, "iterations": b.axilla_iterations, "tried": b.tried.iter().map(|(n, s)| json!({"mode": n, "score": r3(*s)})).collect::<Vec<_>>(), "sides": sides},
+                "bind_error": b.bind_error,
+                "quadruped": b.quad.as_ref().map(|q| json!({"spine_pitch_deg": {"before": r1(q.spine_before), "after": r1(q.spine_after)}, "legs": q.legs.iter().map(|(n, x, y)| json!({"leg": n, "tilt_deg_before": r1(*x), "tilt_deg_after": r1(*y)})).collect::<Vec<_>>(), "needs_manual_edit": q.flagged, "sole_y_shift_m": r3(q.sole_shift * metres)})),
+            });
             prepared.fixed.push(b.note);
         }
     }

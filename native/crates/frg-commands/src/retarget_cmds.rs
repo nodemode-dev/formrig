@@ -13,10 +13,14 @@ pub(crate) fn options_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "contact": {"type": "string", "enum": ["basic", "hysteresis"], "description": "hysteresis: a foot plants below the speed threshold and unplants above 1.5 times it, so no toggling on a steady foot (default basic)."},
+            "contact": {"type": "string", "enum": ["basic", "hysteresis", "animal"], "description": "hysteresis: a foot plants below the speed threshold and unplants above 1.5 times it, so no toggling on a steady foot (default basic). animal: the animal detector (per clip floor, per foot floor offset, thresholds scaled by the leg length, minimum stance of two frames) is used for every leg; legs of a quadruped skeleton always use it."},
+            "hands": {"type": "string", "enum": ["off", "ik"], "description": "ik: each arm is solved by two bone IK so the hand reaches the source hand position taken relative to the source upper arm and scaled by the arm length ratio (default off)."},
+            "hands_alpha": {"type": "number", "description": "0 to 1, blend between the transferred arm pose and the hand IK pose (default 1)."},
+            "orient_warp": {"type": ["object", "null"], "description": "Turns the pelvis and legs about up while planted feet stay fixed: yaw in degrees (-90 to 90), alpha 0 to 1 (default 1), spine 0 to 1 (default 0.5, the share of the yaw the upper body does not follow). The yaw is reduced on frames where a planted leg would overreach.", "properties": {"yaw": {"type": "number"}, "alpha": {"type": "number"}, "spine": {"type": "number"}}, "additionalProperties": false},
+            "pelvis": {"type": ["object", "null"], "description": "Pelvis shift limit with a stretch residual: limit true clamps the pelvis offset to vertical (default 0.11) leg lengths and speed (0.17) leg lengths per second, the rest is absorbed by stretching the leg up to stretch_max (0.03); beyond that the foot is released and blended to the source over release_frames (6).", "properties": {"limit": {"type": "boolean"}, "vertical": {"type": "number"}, "speed": {"type": "number"}, "stretch_max": {"type": "number"}, "release_frames": {"type": "integer"}}, "additionalProperties": false},
             "twist": {"type": "string", "enum": ["auto", "off"], "description": "auto: twist joints between the main joints of a limb get their share of the segment twist after the solve (default auto)."},
             "quadruped": {"type": "string", "enum": ["auto", "off"], "description": "auto: a skeleton with no biped leg chains plants its front and hind legs from the limb reader, hind legs of four joints with the three bone solver (default auto)."},
-            "ground_speed": {"type": "number", "description": "Metres per second of forward ground travel added to an in place source (a treadmill walk or run) before the stances are found, so its feet can be planted. 0 or absent leaves the source as it is."},
+            "ground_speed": {"description": "Metres per second of forward ground travel added to an in place source (a treadmill walk or run) before the stances are found, so its feet can be planted, or auto to estimate it from the low feet. 0 leaves the source as it is; absent means auto for a quadruped and 0 for a biped."},
             "stride": {"type": ["object", "null"], "description": "Stride warp of the planted feet: forwards, splay, sideways (metres), alpha 0 to 1 (identity at 1, 1, 0, 1), travel (default true) scales the hips travel with the stride.", "properties": {"forwards": {"type": "number"}, "splay": {"type": "number"}, "sideways": {"type": "number"}, "alpha": {"type": "number"}, "travel": {"type": "boolean"}}, "additionalProperties": false},
             "feet": {"type": "string", "enum": ["plant", "off"], "description": "plant detects stance frames and solves leg IK so planted feet do not slide (default plant)."},
             "root_motion": {"type": "string", "enum": ["keep", "in_place", "extract"], "description": "keep the hips travel, remove it, or remove it and store it as a root curve (default keep)."},
@@ -94,11 +98,13 @@ fn root_schema() -> Value {
 pub(crate) fn parse_options(a: &Value) -> Result<Options, CommandError> {
     let mut o = Options::default();
     let Some(v) = a.get("options").filter(|v| !v.is_null()) else { return Ok(o) };
-    if let Some(c) = v.get("contact").and_then(Value::as_str) {
-        o.contact = match c {
-            "basic" => frg_retarget::Contact::Basic,
-            "hysteresis" => frg_retarget::Contact::Hysteresis,
-            other => return Err(bad(format!("contact must be basic or hysteresis, got {other}"))),
+    if let Some(c) = v.get("contact").filter(|x| !x.is_null()) {
+        o.contact = match c.as_str() {
+            Some("basic") => frg_retarget::Contact::Basic,
+            Some("hysteresis") => frg_retarget::Contact::Hysteresis,
+            Some("animal") => frg_retarget::Contact::Animal,
+            Some(other) => return Err(bad(format!("contact must be basic, hysteresis or animal, got {other}"))),
+            None => return Err(bad("contact must be basic, hysteresis or animal")),
         };
     }
     for (key, slot) in [("twist", &mut o.twist), ("quadruped", &mut o.quadruped)] {
@@ -112,8 +118,68 @@ pub(crate) fn parse_options(a: &Value) -> Result<Options, CommandError> {
         }
     }
     if let Some(g) = v.get("ground_speed").filter(|x| !x.is_null()) {
-        let x = g.as_f64().filter(|x| x.is_finite() && *x >= 0.0 && *x <= 30.0).ok_or_else(|| bad("ground_speed must be a number of metres per second from 0 to 30"))?;
-        o.ground_speed = Some(x as f32);
+        if g.as_str() == Some("auto") {
+            o.ground_auto = Some(true);
+        } else {
+            let x = g.as_f64().filter(|x| x.is_finite() && *x >= 0.0 && *x <= 30.0).ok_or_else(|| bad("ground_speed must be auto or a number of metres per second from 0 to 30"))?;
+            o.ground_speed = Some(x as f32);
+            if x == 0.0 {
+                o.ground_auto = Some(false);
+            }
+        }
+    }
+    if let Some(h) = v.get("hands").filter(|x| !x.is_null()) {
+        o.hands = match h.as_str() {
+            Some("ik") => true,
+            Some("off") => false,
+            _ => return Err(bad("hands must be off or ik")),
+        };
+    }
+    if let Some(a) = v.get("hands_alpha").filter(|x| !x.is_null()) {
+        let x = a.as_f64().filter(|x| (0.0..=1.0).contains(x)).ok_or_else(|| bad("hands_alpha must be a number from 0 to 1"))?;
+        o.hands_alpha = x as f32;
+    }
+    if let Some(w) = v.get("orient_warp").filter(|x| !x.is_null()) {
+        let w = w.as_object().ok_or_else(|| bad("orient_warp needs yaw, alpha and spine as numbers"))?;
+        if let Some(k) = w.keys().find(|k| !["yaw", "alpha", "spine"].contains(&k.as_str())) {
+            return Err(bad(format!("orient_warp has no setting called {k}; use yaw, alpha or spine")));
+        }
+        let w = Value::Object(w.clone());
+        let num = |k: &str, d: f64| w.get(k).filter(|x| !x.is_null()).map_or(Ok(d), |x| x.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(format!("orient_warp {k} must be a number"))));
+        let yaw = num("yaw", 0.0)?;
+        if yaw.abs() > 90.0 {
+            return Err(bad("orient_warp yaw is limited to 90 degrees either way"));
+        }
+        let (alpha, spine) = (num("alpha", 1.0)?, num("spine", 0.5)?);
+        if !(0.0..=1.0).contains(&alpha) || !(0.0..=1.0).contains(&spine) {
+            return Err(bad("orient_warp alpha and spine must be between 0 and 1"));
+        }
+        o.warp = Some(frg_retarget::Warp { yaw_deg: yaw as f32, alpha: alpha as f32, spine: spine as f32 });
+    }
+    if let Some(p) = v.get("pelvis").filter(|x| !x.is_null()) {
+        let obj = p.as_object().ok_or_else(|| bad("pelvis needs limit, vertical, speed, stretch_max and release_frames"))?;
+        if let Some(k) = obj.keys().find(|k| !["limit", "vertical", "speed", "stretch_max", "release_frames"].contains(&k.as_str())) {
+            return Err(bad(format!("pelvis has no setting called {k}; use limit, vertical, speed, stretch_max or release_frames")));
+        }
+        let limit = match obj.get("limit") {
+            None | Some(Value::Null) => true,
+            Some(Value::Bool(b)) => *b,
+            Some(_) => return Err(bad("pelvis limit must be true or false")),
+        };
+        if limit {
+            let mut lim = frg_retarget::PelvisLimit::default();
+            let num = |k: &str, d: f32| p.get(k).filter(|x| !x.is_null()).map_or(Ok(d), |x| x.as_f64().filter(|x| x.is_finite() && *x > 0.0).map(|x| x as f32).ok_or_else(|| bad(format!("pelvis {k} must be a number above 0"))));
+            lim.vertical = num("vertical", lim.vertical)?;
+            lim.speed = num("speed", lim.speed)?;
+            lim.stretch_max = num("stretch_max", lim.stretch_max)?;
+            if lim.stretch_max > 0.2 {
+                return Err(bad("pelvis stretch_max above 0.2 would deform the legs visibly"));
+            }
+            if let Some(r) = p.get("release_frames").filter(|x| !x.is_null()) {
+                lim.release_frames = r.as_u64().filter(|x| (1..=60).contains(x)).ok_or_else(|| bad("pelvis release_frames must be a whole number from 1 to 60"))? as usize;
+            }
+            o.pelvis = Some(lim);
+        }
     }
     if let Some(s) = v.get("stride").filter(|s| s.is_object()) {
         let mut st = frg_retarget::Stride::default();

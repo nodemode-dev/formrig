@@ -208,6 +208,29 @@ pub fn smooth_offsets(raw: &[Vec3], half: usize) -> Vec<Vec3> {
         .collect()
 }
 
+pub fn limit_offsets(raw: &[Vec3], half: usize, cap: f32, rate: f32) -> Vec<Vec3> {
+    let sm = smooth_offsets(raw, half);
+    let n = sm.len();
+    let mut out = vec![Vec3::ZERO; n];
+    for c in 0..3 {
+        let v: Vec<f32> = sm.iter().map(|p| p[c]).collect();
+        let reach = if rate > 1e-9 { (v.iter().fold(0.0f32, |m, x| m.max(x.abs())) / rate).ceil() as usize + 1 } else { n };
+        for (f, slot) in out.iter_mut().enumerate() {
+            let lo = f.saturating_sub(reach);
+            let hi = (f + reach).min(n - 1);
+            let mut best = 0.0f32;
+            for (g, x) in v.iter().enumerate().take(hi + 1).skip(lo) {
+                let down = x.abs() - rate * f.abs_diff(g) as f32;
+                if down > best.abs() {
+                    best = down * x.signum();
+                }
+            }
+            slot[c] = best.clamp(-cap, cap);
+        }
+    }
+    out
+}
+
 fn arc(a: Vec3, b: Vec3) -> Quat {
     if a.length_squared() < 1e-14 || b.length_squared() < 1e-14 {
         return Quat::IDENTITY;
@@ -226,8 +249,9 @@ pub fn reach_of(rig: &Rig, leg: &Leg) -> (f32, f32) {
     ((k - h).length(), (a - k).length())
 }
 
-pub fn solve_leg(rig: &Rig, pose: &Pose, leg: &Leg, goal: Vec3, pole_prev: &mut Option<Vec3>, desired: &mut [Option<Quat>]) {
+pub fn solve_leg(rig: &Rig, pose: &Pose, leg: &Leg, goal: Vec3, pole_prev: &mut Option<Vec3>, desired: &mut [Option<Quat>], grow: f32) {
     let (l1, l2) = reach_of(rig, leg);
+    let (l1, l2) = (l1 * grow, l2 * grow);
     if l1 < 1e-6 || l2 < 1e-6 {
         return;
     }
@@ -278,7 +302,13 @@ pub fn solve_leg(rig: &Rig, pose: &Pose, leg: &Leg, goal: Vec3, pole_prev: &mut 
     }
 }
 
-pub fn solve_leg3(rig: &Rig, pose: &Pose, leg: &Leg, goal: Vec3, pole_prev: &mut Option<Vec3>, desired: &mut [Option<Quat>]) {
+pub fn control_pose(rig: &Rig, doc: &frg_core::Document) -> frg_control::Pose {
+    let mut p = frg_control::Pose::new(doc);
+    p.s = rig.rest_s.clone();
+    p
+}
+
+pub fn solve_leg3(rig: &Rig, ctl: &mut frg_control::Pose, pose: &Pose, leg: &Leg, goal: Vec3, pole_prev: &mut Option<Vec3>, desired: &mut [Option<Quat>]) {
     let ids = &leg.chain;
     let p = [pose.pos(rig, ids[0]), pose.pos(rig, ids[1]), pose.pos(rig, ids[2]), pose.pos(rig, ids[leg.ankle_at])];
     let axis = (p[3] - p[0]).normalize_or_zero();
@@ -286,13 +316,19 @@ pub fn solve_leg3(rig: &Rig, pose: &Pose, leg: &Leg, goal: Vec3, pole_prev: &mut
     let perp = ob - axis * ob.dot(axis);
     let pole = if perp.length() > 0.02 * ob.length().max(1e-6) { Some(perp.normalize()) } else { *pole_prev };
     *pole_prev = pole;
-    let Some([ns, nk, ne]) = crate::three::solve(p, goal, pole, leg.coupling as f64) else { return };
-    let q1 = arc(p[1] - p[0], ns - p[0]);
-    let q2 = arc(q1 * (p[2] - p[1]), nk - ns);
-    let q3 = arc(q2 * q1 * (p[3] - p[2]), ne - nk);
-    for (i, q) in [q1, q2 * q1, q3 * q2 * q1].into_iter().enumerate() {
-        let j = ids[i];
-        let cur = desired[j].unwrap_or_else(|| pose.rot(rig, j));
-        desired[j] = Some((q * cur).normalize());
+    ctl.t.clone_from(&pose.lt);
+    ctl.q.clone_from(&pose.lq);
+    ctl.w.clone_from(&pose.wm);
+    ctl.wq.clone_from(&pose.wq);
+    let nodes: Vec<usize> = [ids[0], ids[1], ids[2], ids[leg.ankle_at]].iter().map(|j| rig.node_of[*j]).collect();
+    let par = frg_control::Leg3Params { b: [1.0, leg.coupling as f64], hock_min: 2.0, hock_max: 175.0, soft: 1.0, stretch: 0.0, plain_stretch: 0.0, plain_soft: 0.0 };
+    let end = pose.rot(rig, ids[leg.ankle_at]);
+    let at = pose.pos(rig, ids[0]);
+    let pole_point = pole.map_or(at, |v| at + v);
+    if frg_control::leg3_solve(ctl, &nodes, goal, end, pole_point, &par).is_none() {
+        return;
+    }
+    for i in 0..3 {
+        desired[ids[i]] = Some(ctl.wq[nodes[i]].normalize());
     }
 }

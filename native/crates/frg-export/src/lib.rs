@@ -1,5 +1,6 @@
 mod check;
 mod finding;
+mod pose;
 mod prepare;
 mod profile;
 mod slots;

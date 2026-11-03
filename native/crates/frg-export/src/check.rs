@@ -330,7 +330,7 @@ fn humanoid(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
     let missing: Vec<&str> = humanoid_core().iter().filter(|s| !map.contains_key(s.as_str())).map(String::as_str).collect();
     if !missing.is_empty() {
         let severity = if p.humanoid == "required" { Severity::Error } else { Severity::Warning };
-        out.push(Finding::new("humanoid.required", severity, format!("{} of the 15 required humanoid bones have no joint: {}.", missing.len(), missing.join(", ")), "Map the joints to humanoid bones in the VRM details, or rename them with the Convert tool.").counted(missing.len()));
+        out.push(Finding::new("humanoid.required", severity, format!("{} of the 15 required humanoid bones have no joint: {}.", missing.len(), missing.join(", ")), "Map the joints to humanoid bones in the VRM details, or rename them with the Convert tool.").detailed(format!("Missing: {}.", missing.join(", "))).counted(missing.len()));
     } else {
         out.push(Finding::info("humanoid.ok", format!("All 15 required humanoid bones are present ({} humanoid joints mapped).", map.len())));
     }
@@ -346,19 +346,69 @@ fn humanoid(doc: &Document, p: &Profile, out: &mut Vec<Finding>) {
 }
 
 fn pose(doc: &Document, p: &Profile, o: &Resolved, out: &mut Vec<Finding>) {
-    if p.pose.is_none() && p.facing.is_none() {
+    if p.pose.is_none() && p.facing.is_none() && o.pose != "t" && o.pose != "a" {
         return;
     }
     let map = slot_map(doc);
     let world = doc.world_matrices();
     let at = |slot: &str| map.get(slot).and_then(|n| joint_position(doc, &world, n));
-    if p.pose.as_deref() == Some("t") {
+    let want_t = match o.pose.as_str() {
+        "t" => true,
+        "a" | "keep" => false,
+        _ => o.t_pose.unwrap_or(true),
+    };
+    if let Some((pitch, legs)) = crate::pose::quad_state(doc) {
+        let off: Vec<String> = legs.iter().filter(|(_, t)| *t > 3.0).map(|(n, t)| format!("{n} {t:.0}")).collect();
+        if (o.pose == "t" || o.pose == "a" || p.pose.as_deref() == Some("t")) && (pitch.abs() > 2.0 || !off.is_empty()) {
+            let state = format!("The spine is {:.0} degrees off level and the legs off vertical are: {}.", pitch.abs(), if off.is_empty() { "none".to_string() } else { off.join(", ") });
+            let option = match o.pose.as_str() {
+                "t" => "T pose",
+                "a" => "A pose",
+                "keep" => "Keep pose",
+                _ => "Automatic",
+            };
+            let fix = if want_t || o.pose == "a" {
+                "Export bakes the quadruped reference pose (level spine, vertical legs, soles kept at their height) into the copy it writes; choose the Keep pose option to leave the current rest pose."
+            } else {
+                "The rest pose is written as it is; choose the T pose option to bake the quadruped reference pose."
+            };
+            let finding = Finding::warning("pose.t", format!("{state} {} recommends the reference pose for a quadruped.", p.label), fix).detailed(format!("Pose option in effect: {option}."));
+            out.push(if want_t || o.pose == "a" { finding.automatic() } else { finding });
+        }
+        return;
+    }
+    if o.pose == "a" {
+        for side in ["left", "right"] {
+            if let (Some(a), Some(h)) = (at(&format!("{side}UpperArm")), at(&format!("{side}Hand"))) {
+                let d = h - a;
+                if d.length() > 1e-6 {
+                    let now = (d.y.abs() / d.length()).asin().to_degrees();
+                    if (now - o.a_degrees).abs() > 3.0 {
+                        out.push(Finding::info("pose.a", format!("The {side} arm is {now:.0} degrees off horizontal; the A pose option lowers the upper arms to {:.0} degrees below horizontal in the copy export writes.", o.a_degrees)).detailed("Pose option in effect: A pose.").automatic());
+                    }
+                    break;
+                }
+            }
+        }
+    } else if p.pose.as_deref() == Some("t") || o.pose == "t" {
         for side in ["left", "right"] {
             if let (Some(a), Some(h)) = (at(&format!("{side}UpperArm")), at(&format!("{side}Hand"))) {
                 let d = h - a;
                 if d.length() > 1e-6 && d.y.abs() > 0.35 * d.length() {
-                    let finding = Finding::warning("pose.t", format!("The {side} arm is not horizontal ({:.0} degrees off); {} recommends a T pose.", (d.y.abs() / d.length()).asin().to_degrees(), p.label), "Export bakes a T pose into the copy it writes; turn the T pose option off to keep the current rest pose.");
-                    out.push(if o.t_pose.unwrap_or(true) { finding.automatic() } else { finding });
+                    let fix = if want_t {
+                        "Export bakes a T pose into the copy it writes; choose the Keep pose option to leave the current rest pose."
+                    } else if o.pose == "keep" {
+                        "The Keep pose option writes the rest pose as it is; choose the T pose option to bake one."
+                    } else {
+                        "The T pose option is off, so the rest pose is written as it is; turn it on to bake a T pose."
+                    };
+                    let option = match o.pose.as_str() {
+                        "t" => "T pose",
+                        "keep" => "Keep pose",
+                        _ => "Automatic",
+                    };
+                    let finding = Finding::warning("pose.t", format!("The {side} arm is not horizontal ({:.0} degrees off); {} recommends a T pose.", (d.y.abs() / d.length()).asin().to_degrees(), p.label), fix).detailed(format!("Pose option in effect: {option}."));
+                    out.push(if want_t { finding.automatic() } else { finding });
                     break;
                 }
             }

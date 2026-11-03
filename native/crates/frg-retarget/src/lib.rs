@@ -1,8 +1,10 @@
 mod chains;
+mod contact;
+mod hands;
 mod plant;
+mod quad;
 mod rigfk;
 mod root;
-mod three;
 mod transfer;
 pub mod twist;
 
@@ -23,6 +25,35 @@ use transfer::Plan;
 pub enum Contact {
     Basic,
     Hysteresis,
+    Animal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Ground {
+    Off,
+    Auto,
+    Fixed(f32),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Warp {
+    pub yaw_deg: f32,
+    pub alpha: f32,
+    pub spine: f32,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct PelvisLimit {
+    pub vertical: f32,
+    pub speed: f32,
+    pub stretch_max: f32,
+    pub release_frames: usize,
+}
+
+impl Default for PelvisLimit {
+    fn default() -> Self {
+        PelvisLimit { vertical: 0.11, speed: 0.17, stretch_max: 0.03, release_frames: 6 }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -52,11 +83,16 @@ pub struct Options {
     pub quadruped: bool,
     pub stride: Option<Stride>,
     pub ground_speed: Option<f32>,
+    pub ground_auto: Option<bool>,
+    pub hands: bool,
+    pub hands_alpha: f32,
+    pub warp: Option<Warp>,
+    pub pelvis: Option<PelvisLimit>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { feet: true, root: RootMode::Keep, scale: None, pose: PoseMode::Auto, fps: None, contact: Contact::Basic, twist: true, quadruped: true, stride: None, ground_speed: None }
+        Options { feet: true, root: RootMode::Keep, scale: None, pose: PoseMode::Auto, fps: None, contact: Contact::Basic, twist: true, quadruped: true, stride: None, ground_speed: None, ground_auto: None, hands: false, hands_alpha: 1.0, warp: None, pelvis: None }
     }
 }
 
@@ -86,6 +122,7 @@ pub struct Report {
     pub stances: Vec<Stance>,
     pub pelvis_drop_mm: f32,
     pub planted: bool,
+    pub legs: Vec<String>,
     pub extra: Value,
 }
 
@@ -118,7 +155,11 @@ impl Report {
             json!({"source_mm": r1(of(|s| s.source_mm)), "before_mm": r1(of(|s| s.before_mm)), "after_mm": r1(of(|s| s.after_mm))})
         };
         let mut slide = serde_json::Map::new();
-        let mut labels: Vec<&str> = if self.stances.iter().all(|s| s.leg == "left" || s.leg == "right") { vec!["left", "right"] } else { Vec::new() };
+        let mut labels: Vec<&str> = if self.legs.is_empty() {
+            if self.stances.iter().all(|s| s.leg == "left" || s.leg == "right") { vec!["left", "right"] } else { Vec::new() }
+        } else {
+            self.legs.iter().map(String::as_str).collect()
+        };
         for s in &self.stances {
             if !labels.contains(&s.leg.as_str()) {
                 labels.push(&s.leg);
@@ -184,6 +225,14 @@ pub fn resample(m: &Motion, fps: f32) -> Motion {
                 })
                 .collect();
         }
+        if !m.scales[j].is_empty() {
+            out.scales[j] = (0..frames)
+                .map(|i| {
+                    let (a, b, s) = pick(i);
+                    Vec3::from(m.scales[j][a]).lerp(Vec3::from(m.scales[j][b]), s).to_array()
+                })
+                .collect();
+        }
     }
     out
 }
@@ -224,6 +273,7 @@ pub fn motion_from_clip(doc: &Document, clip: &Clip) -> Result<Motion, String> {
 struct Pass {
     rot: Vec<Quat>,
     hips: Option<Vec3>,
+    stretch: Vec<(usize, f32)>,
 }
 
 fn clip_from(plan: &Plan, passes: &[Pass], name: &str, source: &str, fps: f32, extra: &[usize]) -> Clip {
@@ -233,6 +283,7 @@ fn clip_from(plan: &Plan, passes: &[Pass], name: &str, source: &str, fps: f32, e
         .iter()
         .map(|&j| Track { joint: rig.names[j].clone(), times: Vec::with_capacity(passes.len()), rotations: Vec::with_capacity(passes.len()), translations: Vec::new() })
         .collect();
+    let stretched: Vec<usize> = passes.iter().flat_map(|p| p.stretch.iter().map(|s| s.0)).collect();
     for (f, pass) in passes.iter().enumerate() {
         for (k, &j) in mapped.iter().enumerate() {
             let mut q = pass.rot[j];
@@ -245,6 +296,9 @@ fn clip_from(plan: &Plan, passes: &[Pass], name: &str, source: &str, fps: f32, e
             tracks[k].rotations.push(q.to_array());
             if j == plan.hips_t {
                 tracks[k].translations.push(pass.hips.unwrap_or(rig.rest_t[rig.node_of[j]]).to_array());
+            } else if stretched.contains(&j) {
+                let scale = pass.stretch.iter().find(|s| s.0 == j).map_or(1.0, |s| s.1);
+                tracks[k].translations.push((rig.rest_t[rig.node_of[j]] * scale).to_array());
             }
         }
     }
@@ -322,15 +376,58 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
     }
     let legs_n = plan.legs.len().max(1) as f32;
     let (l_t, l_s) = (l_t / legs_n, l_s / legs_n);
+    let tunit = if l_t > 500.0 {
+        0.001
+    } else if l_t > 5.0 {
+        0.01
+    } else {
+        1.0
+    };
     let (ratio, scale_source) = match opts.scale {
         Some(v) if v > 0.0 => (v, "manual".to_string()),
         _ if !plan.legs.is_empty() && l_s > 1e-6 && l_t > 1e-6 => (l_t / l_s, "leg length".to_string()),
         _ => (1.0, "none".to_string()),
     };
 
-    if let Some(v) = opts.ground_speed.filter(|v| *v != 0.0 && ratio > 1e-9) {
+    let biped = plan.legs.iter().all(|l| l.side == "left" || l.side == "right");
+    let clip_floor_src = {
+        let series: Vec<Vec<Vec3>> = plan.legs.iter().map(|l| src.iter().map(|s| s.pos[l.src_ankle]).collect()).collect();
+        let refs: Vec<&[Vec3]> = series.iter().map(Vec::as_slice).collect();
+        contact::clip_floor(&refs)
+    };
+    let leg_len_src = if plan.legs.is_empty() { l_s } else { (plan.legs.iter().map(|l| src[0].pos[l.src_hip].y - clip_floor_src).sum::<f32>() / legs_n).max(l_s * 0.5) };
+    let auto_ground = match (opts.ground_speed, opts.ground_auto) {
+        (Some(_), _) => false,
+        (None, Some(a)) => a,
+        (None, None) => !biped && !plan.legs.is_empty(),
+    };
+    let mut ground_note = Value::Null;
+    let travel_src = if let Some(v) = opts.ground_speed.filter(|v| *v != 0.0 && ratio > 1e-9) {
+        ground_note = json!({"mode": "fixed", "mps": v});
+        Some(v / (ratio * tunit))
+    } else if auto_ground && !plan.legs.is_empty() && ratio > 1e-9 {
+        let series: Vec<Vec<Vec3>> = plan.legs.iter().map(|l| src.iter().map(|s| s.pos[l.src_ankle]).collect()).collect();
+        let guess = contact::ground_speed(&series, fwd, clip_floor_src, leg_len_src, fps);
+        let paws: Vec<Vec<Vec3>> = plan
+            .legs
+            .iter()
+            .map(|l| {
+                if l.src_toe.is_some() {
+                    return src.iter().map(|s| s.pos[l.src_ankle]).collect();
+                }
+                let local = src[0].d[l.src_ankle].inverse() * ((src[0].pos[l.src_ankle] - src[0].pos[l.src_knee]) * 0.45);
+                src.iter().map(|s| s.pos[l.src_ankle] + s.d[l.src_ankle] * local).collect()
+            })
+            .collect();
+        let v = contact::best_speed(&paws, fwd, clip_floor_src, leg_len_src, fps, guess);
+        ground_note = json!({"mode": "auto", "mps": (v * ratio * tunit * 1000.0).round() / 1000.0});
+        (v != 0.0).then_some(v)
+    } else {
+        None
+    };
+    if let Some(v) = travel_src {
         for (f, frame) in src.iter_mut().enumerate() {
-            let shift = fwd * (v / ratio * f as f32 / fps);
+            let shift = fwd * (v * f as f32 / fps);
             for p in frame.pos.iter_mut() {
                 *p += shift;
             }
@@ -374,10 +471,10 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
             twist::apply(&plan.twist, &mut tw_fk, rig, &mut d0, &mut tstats);
         }
         let pose = rig.pose(&d0, Some((plan.hips_t, hips_pos[f])));
-        let pass = Pass { rot: pose.rot.clone(), hips: pose.hips };
+        let pass = Pass { rot: pose.rot.clone(), hips: pose.hips, stretch: Vec::new() };
         fk.push((pose, pass));
     }
-    let before_passes: Vec<Pass> = fk.iter().map(|(_, p)| Pass { rot: p.rot.clone(), hips: p.hips }).collect();
+    let before_passes: Vec<Pass> = fk.iter().map(|(_, p)| Pass { rot: p.rot.clone(), hips: p.hips, stretch: Vec::new() }).collect();
     let name = motion.name.clone();
     let before_clip = clip_from(&plan, &before_passes, &name, &motion.source, fps, &twist_joints);
 
@@ -392,17 +489,34 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
     let toe_ys: Vec<f32> = plan.legs.iter().filter_map(|l| l.src_toe.map(|t| (l, t))).flat_map(|(_, t)| src.iter().map(move |s| s.pos[t].y)).collect();
     let toe_floor = plant::percentile(&toe_ys, 0.02);
     let ramp = ((0.1 * fps).round() as usize).max(2);
-    let biped = plan.legs.iter().all(|l| l.side == "left" || l.side == "right");
+    let animal = !biped || opts.contact == Contact::Animal;
     let mut phases: Vec<Vec<Phase>> = Vec::new();
     let mut runs: Vec<Vec<Run>> = Vec::new();
     let mut wts: Vec<Vec<Option<(usize, f32)>>> = Vec::new();
     let mut locks: Vec<Vec<Vec3>> = Vec::new();
+    let mut leg_contact: Vec<contact::LegContact> = Vec::new();
     for leg in &plan.legs {
         let ankle: Vec<Vec3> = src.iter().map(|s| s.pos[leg.src_ankle]).collect();
         let toe: Option<Vec<Vec3>> = leg.src_toe.map(|t| src.iter().map(|s| s.pos[t]).collect());
         let own = |v: &[Vec3]| plant::percentile(&v.iter().map(|p| p.y).collect::<Vec<_>>(), 0.02);
         let (af, tf) = if biped { (ank_floor, toe_floor) } else { (own(&ankle), toe.as_deref().map_or(toe_floor, own)) };
-        let ph = plant::detect_phases(&ankle, toe.as_deref(), af, tf, &th, fps, hyst);
+        let ph = if animal {
+            let paw: Vec<Vec3> = match (leg.src_toe, toe.as_ref()) {
+                (Some(_), _) => ankle.clone(),
+                _ => {
+                    let reach = src[0].pos[leg.src_ankle] - src[0].pos[leg.src_knee];
+                    let local = src[0].d[leg.src_ankle].inverse() * (reach * 0.45);
+                    src.iter().map(|s| s.pos[leg.src_ankle] + s.d[leg.src_ankle] * local).collect()
+                }
+            };
+            let paw_floor = contact::clip_floor(&[&paw]);
+            let floor_c = if leg.src_toe.is_some() { clip_floor_src } else { paw_floor };
+            let (m, info) = contact::detect(&paw, floor_c, leg_len_src, fps);
+            leg_contact.push(info);
+            m.iter().map(|c| if *c { Phase::Ankle } else { Phase::Free }).collect()
+        } else {
+            plant::detect_phases(&ankle, toe.as_deref(), af, tf, &th, fps, hyst)
+        };
         let rs = plant::runs_of(&ph);
         let lk: Vec<Vec3> = rs
             .iter()
@@ -422,7 +536,7 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
         locks.push(lk);
     }
 
-    let goal_of = |pose: &rigfk::Pose, li: usize, f: usize, used: Vec3, off: Vec3| -> Option<Vec3> {
+    let goal_with = |wts: &Vec<Vec<Option<(usize, f32)>>>, pose: &rigfk::Pose, li: usize, f: usize, used: Vec3, off: Vec3| -> Option<Vec3> {
         let leg = &plan.legs[li];
         let rel = hips_pos[f] - used;
         let at = |j: usize| -> Vec3 {
@@ -447,43 +561,219 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
     };
 
     let mut pelvis_max = 0.0f32;
-    let planted_passes: Option<Vec<Pass>> = if opts.feet && !plan.legs.is_empty() {
+    let plant_on = opts.feet && !plan.legs.is_empty();
+    let hands_on = opts.hands && biped && !plan.arms.is_empty();
+    let warp = opts.warp.filter(|w| plant_on && w.alpha > 0.0 && w.yaw_deg.abs() > 1e-6);
+    let lim = opts.pelvis.filter(|_| plant_on);
+    let arm_ratio: Vec<f32> = plan.arms.iter().map(|a| hands::arm_length(rig, a) / hands::source_length(&src[0].pos, a).max(1e-6)).collect();
+    let leg_total: Vec<f32> = plan
+        .legs
+        .iter()
+        .map(|l| {
+            let (a, b) = plant::reach_of(rig, l);
+            a + b
+        })
+        .collect();
+    let height_t = (hips_rest.y - y_ank_t).max(1e-3);
+    let mut warp_report = Value::Null;
+    let mut pelvis_report = Value::Null;
+    let mut hands_stats: Vec<hands::Stat> = plan.arms.iter().map(|_| hands::Stat::new()).collect();
+    let mut released_report: Vec<usize> = vec![0; plan.legs.len()];
+    let planted_passes: Option<Vec<Pass>> = if plant_on || hands_on {
         let mut raw = vec![Vec3::ZERO; nf];
-        for f in 0..nf {
-            let mut best = Vec3::ZERO;
-            for (li, leg) in plan.legs.iter().enumerate() {
-                if let Some(goal) = goal_of(&fk[f].0, li, f, hips_pos[f], Vec3::ZERO) {
-                    let (l1, l2) = plant::reach_of(rig, leg);
-                    let need = plant::need_offset(fk[f].0.pos(rig, leg.hip) + (hips_w[f] - hips_pos[f]), goal, l1 + l2);
-                    if need.length_squared() > best.length_squared() {
-                        best = need;
+        if plant_on {
+            for f in 0..nf {
+                let mut best = Vec3::ZERO;
+                for (li, leg) in plan.legs.iter().enumerate() {
+                    if let Some(goal) = goal_with(&wts, &fk[f].0, li, f, hips_pos[f], Vec3::ZERO) {
+                        let (l1, l2) = plant::reach_of(rig, leg);
+                        let need = plant::need_offset(fk[f].0.pos(rig, leg.hip) + (hips_w[f] - hips_pos[f]), goal, l1 + l2);
+                        if need.length_squared() > best.length_squared() {
+                            best = need;
+                        }
+                    }
+                }
+                raw[f] = best;
+            }
+        }
+        let off = match lim {
+            Some(p) => plant::limit_offsets(&raw, ramp, p.vertical * height_t, p.speed * height_t / fps),
+            None if plant_on => plant::smooth_offsets(&raw, ramp),
+            None => raw.clone(),
+        };
+        pelvis_max = off.iter().map(|o| o.length()).fold(0.0, f32::max);
+        let smax = lim.map_or(0.03, |p| p.stretch_max);
+        let leg_sub: Vec<bool> = (0..rig.len())
+            .map(|j| {
+                let mut up = Some(j);
+                while let Some(u) = up {
+                    if u == plan.hips_t || plan.legs.iter().any(|l| l.hip == u) {
+                        return true;
+                    }
+                    up = rig.joint_ancestor(u);
+                }
+                false
+            })
+            .collect();
+        let turn = |d: &mut Vec<Option<Quat>>, a: f32, spine: f32| {
+            if a == 0.0 {
+                return;
+            }
+            let full = Quat::from_axis_angle(Vec3::Y, a);
+            let part = Quat::from_axis_angle(Vec3::Y, a * (1.0 - spine));
+            for (j, slot) in d.iter_mut().enumerate() {
+                if let Some(q) = slot {
+                    let t = if j == plan.hips_t || leg_sub[j] { full } else { part };
+                    *q = (t * *q).normalize();
+                }
+            }
+        };
+        let mut warp_a = vec![0.0f32; nf];
+        let mut kfac: Vec<Vec<f32>> = vec![vec![1.0; nf]; plan.legs.len()];
+        let mut rel: Vec<Vec<bool>> = vec![vec![false; nf]; plan.legs.len()];
+        if warp.is_some() || lim.is_some() {
+            let want = warp.map_or(0.0, |w| (w.yaw_deg * w.alpha).to_radians());
+            for f in 0..nf {
+                let hp = hips_w[f] + off[f];
+                let try_a = |a: f32| -> (rigfk::Pose, Vec<Option<Quat>>) {
+                    let mut d = desired[f].clone();
+                    turn(&mut d, a, warp.map_or(0.0, |w| w.spine));
+                    (rig.pose(&d, Some((plan.hips_t, hp))), d)
+                };
+                let reach_ok = |pose: &rigfk::Pose| -> bool {
+                    plan.legs.iter().enumerate().all(|(li, leg)| match (wts[li][f], goal_with(&wts, pose, li, f, hp, off[f])) {
+                        (Some((_, w)), Some(goal)) if w >= 0.999 => (goal - pose.pos(rig, leg.hip)).length() <= (1.0 + smax) * leg_total[li],
+                        _ => true,
+                    })
+                };
+                let mut a = want;
+                if want != 0.0 && !reach_ok(&try_a(want).0) {
+                    let (mut lo, mut hi) = (0.0f32, want);
+                    for _ in 0..8 {
+                        let mid = 0.5 * (lo + hi);
+                        if reach_ok(&try_a(mid).0) {
+                            lo = mid;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    a = lo;
+                }
+                warp_a[f] = a;
+                if lim.is_some() {
+                    let (pose0, _) = try_a(a);
+                    for (li, leg) in plan.legs.iter().enumerate() {
+                        if let Some(goal) = goal_with(&wts, &pose0, li, f, hp, off[f]) {
+                            let r = (goal - pose0.pos(rig, leg.hip)).length() / leg_total[li].max(1e-6);
+                            if r > 1.0 + 1e-4 {
+                                if r - 1.0 <= smax {
+                                    kfac[li][f] = (r * 1.0005).min(1.0 + smax);
+                                } else {
+                                    kfac[li][f] = 1.0 + smax;
+                                    rel[li][f] = true;
+                                }
+                            }
+                        }
                     }
                 }
             }
-            raw[f] = best;
         }
-        let off = plant::smooth_offsets(&raw, ramp);
-        pelvis_max = off.iter().map(|o| o.length()).fold(0.0, f32::max);
+        let mut wts_eff = wts.clone();
+        if let Some(p) = lim {
+            let r = p.release_frames.max(1);
+            for li in 0..plan.legs.len() {
+                for (f, on) in rel[li].iter().enumerate() {
+                    if !on {
+                        continue;
+                    }
+                    released_report[li] += 1;
+                    for dd in 0..=r {
+                        let k = dd as f32 / r as f32;
+                        for g in [f.checked_sub(dd), (f + dd < nf).then_some(f + dd)].into_iter().flatten() {
+                            if let Some((id, w)) = wts_eff[li][g] {
+                                wts_eff[li][g] = Some((id, w.min(k)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let mut poles: Vec<Option<Vec3>> = vec![None; plan.legs.len()];
+        let mut arm_poles: Vec<Option<Vec3>> = vec![None; plan.arms.len()];
+        let mut ctl = plant::control_pose(rig, doc);
         let mut out = Vec::with_capacity(nf);
+        let mut stretch_frames = 0usize;
+        let mut stretch_top = 0.0f32;
         for f in 0..nf {
             let hp = hips_w[f] + off[f];
             let mut d = desired[f].clone();
-            let pose_a = rig.pose(&d, Some((plan.hips_t, hp)));
-            for (li, leg) in plan.legs.iter().enumerate() {
-                if let Some(goal) = goal_of(&pose_a, li, f, hp, off[f]) {
-                    if leg.hock_at.is_some() {
-                        plant::solve_leg3(rig, &pose_a, leg, goal, &mut poles[li], &mut d);
-                    } else {
-                        plant::solve_leg(rig, &pose_a, leg, goal, &mut poles[li], &mut d);
+            turn(&mut d, warp_a[f], warp.map_or(0.0, |w| w.spine));
+            let mut stretch: Vec<(usize, f32)> = Vec::new();
+            for (li, l) in plan.legs.iter().enumerate() {
+                let k = kfac[li][f];
+                if k > 1.0 {
+                    stretch.extend(l.chain.iter().take(l.ankle_at + 1).skip(1).map(|j| (*j, k)));
+                }
+            }
+            if !stretch.is_empty() {
+                stretch_frames += 1;
+                stretch_top = stretch_top.max(stretch.iter().map(|s| s.1 - 1.0).fold(0.0, f32::max));
+            }
+            let pose_a = rig.pose_stretched(&d, Some((plan.hips_t, hp)), &stretch);
+            if plant_on {
+                for (li, leg) in plan.legs.iter().enumerate() {
+                    if let Some(goal) = goal_with(&wts_eff, &pose_a, li, f, hp, off[f]) {
+                        if leg.hock_at.is_some() {
+                            plant::solve_leg3(rig, &mut ctl, &pose_a, leg, goal, &mut poles[li], &mut d);
+                        } else {
+                            plant::solve_leg(rig, &pose_a, leg, goal, &mut poles[li], &mut d, kfac[li][f]);
+                        }
+                    }
+                }
+            }
+            let mut goals: Vec<Vec3> = Vec::new();
+            if hands_on {
+                for (ai, arm) in plan.arms.iter().enumerate() {
+                    let aim = Quat::from_axis_angle(Vec3::Y, warp_a[f] * (1.0 - warp.map_or(0.0, |w| w.spine)));
+                    let goal = pose_a.pos(rig, arm.hip) + aim * ((src[f].pos[arm.src_ankle] - src[f].pos[arm.src_hip]) * arm_ratio[ai]);
+                    goals.push(goal);
+                    hands_stats[ai].fk.push((pose_a.pos(rig, arm.ankle) - goal).length());
+                    let mut solved = d.clone();
+                    plant::solve_leg(rig, &pose_a, arm, goal, &mut arm_poles[ai], &mut solved, 1.0);
+                    for &j in arm.chain.iter().take(2) {
+                        if let (Some(a), Some(b)) = (d[j], solved[j]) {
+                            d[j] = Some(a.slerp(b, opts.hands_alpha.clamp(0.0, 1.0)).normalize());
+                        }
                     }
                 }
             }
             if twist_on {
                 twist::apply(&plan.twist, &mut tw_pl, rig, &mut d, &mut tstats);
             }
-            let pose_b = rig.pose(&d, Some((plan.hips_t, hp)));
-            out.push(Pass { rot: pose_b.rot, hips: pose_b.hips });
+            let pose_b = rig.pose_stretched(&d, Some((plan.hips_t, hp)), &stretch);
+            for (ai, arm) in plan.arms.iter().enumerate().take(goals.len()) {
+                hands_stats[ai].ik.push((pose_b.pos(rig, arm.ankle) - goals[ai]).length());
+            }
+            out.push(Pass { rot: pose_b.rot, hips: pose_b.hips, stretch });
+        }
+        if let Some(w) = warp {
+            let want = (w.yaw_deg * w.alpha).to_radians();
+            warp_report = json!({"yaw_degrees": w.yaw_deg, "alpha": w.alpha, "spine": w.spine, "applied_max_degrees": (warp_a.iter().map(|a| a.abs()).fold(0.0, f32::max).to_degrees() * 100.0).round() / 100.0, "clamped_frames": warp_a.iter().filter(|a| (a.abs() - want.abs()).abs() > 1e-4).count()});
+        }
+        if let Some(p) = lim {
+            pelvis_report = json!({
+                "limit": true,
+                "vertical": p.vertical,
+                "speed": p.speed,
+                "stretch_max": p.stretch_max,
+                "release_frames": p.release_frames,
+                "max_offset_mm": (pelvis_max * tunit * 10000.0).round() / 10.0,
+                "max_offset_leg_lengths": (pelvis_max / height_t * 1000.0).round() / 1000.0,
+                "max_speed_leg_lengths_per_s": (off.windows(2).map(|w| (w[1] - w[0]).length()).fold(0.0, f32::max) * fps / height_t * 1000.0).round() / 1000.0,
+                "stretch_frames": stretch_frames,
+                "stretch_max_applied": (stretch_top * 10000.0).round() / 10000.0,
+                "released": plan.legs.iter().zip(&released_report).filter(|(_, n)| **n > 0).map(|(l, n)| json!({"leg": l.side, "frames": n})).collect::<Vec<_>>(),
+            });
         }
         Some(out)
     } else {
@@ -493,6 +783,16 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
         Some(p) => clip_from(&plan, p, &name, &motion.source, fps, &twist_joints),
         None => before_clip.clone(),
     };
+    for (j, x) in plan.x.iter().enumerate() {
+        let Some(series) = x.as_ref().and_then(|x| motion.scales.get(x.a)).filter(|v| !v.is_empty()) else { continue };
+        let (src_rest, own) = (motion.joints[plan.x[j].as_ref().map_or(0, |x| x.a)].rest_s, rig.rest_s[rig.node_of[j]]);
+        let ratio = |k: usize, v: f32| if src_rest[k].abs() > 1e-9 { own[k] * v / src_rest[k] } else { own[k] };
+        clip.scales.push(frg_core::ScaleTrack {
+            joint: rig.names[j].clone(),
+            times: (0..series.len()).map(|f| f as f32 / fps).collect(),
+            scales: series.iter().map(|v| [ratio(0, v[0]), ratio(1, v[1]), ratio(2, v[2])]).collect(),
+        });
+    }
 
     let mut stances = Vec::new();
     if !plan.legs.is_empty() {
@@ -517,8 +817,8 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
                     start: r.start,
                     end: r.end,
                     source_mm: extent(&src_pts, unit),
-                    before_mm: extent(&b, 1.0),
-                    after_mm: extent(&a, 1.0),
+                    before_mm: extent(&b, tunit),
+                    after_mm: extent(&a, tunit),
                 });
             }
         }
@@ -556,8 +856,26 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
             })
         })
         .collect();
+    let r3 = |v: f32| (v * 1000.0).round() / 1000.0;
+    let animal_legs: Vec<Value> = leg_contact
+        .iter()
+        .zip(&plan.legs)
+        .map(|(c, l)| {
+            json!({"leg": l.side, "stances": c.stances, "duty": r3(c.duty), "min_stance_s": r3(c.min_stance_s), "median_stance_s": r3(c.median_stance_s), "flagged_short": c.flagged_short, "floor_offset_m": r3(c.floor_offset * ratio * tunit), "speed_threshold_mps": r3(c.speed_threshold * ratio * tunit), "height_threshold_m": r3(c.height_threshold * ratio * tunit)})
+        })
+        .collect();
+    let hands_report = if hands_on {
+        json!({"mode": "ik", "alpha": opts.hands_alpha, "arms": plan.arms.iter().zip(&hands_stats).map(|(a, s)| s.json(a.side, tunit)).collect::<Vec<_>>()})
+    } else if opts.hands && !biped {
+        json!({"mode": "ignored", "reason": "hand goals are for biped arms; the front legs of a quadruped are planted like the other legs"})
+    } else {
+        Value::Null
+    };
     let extra = json!({
-        "contact": {"mode": if hyst { "hysteresis" } else { "basic" }, "plants": plants, "min_plant_s": if min_plant.is_finite() { json!((min_plant * 1000.0).round() / 1000.0) } else { Value::Null }, "max_toggles_300ms": max_tog},
+        "contact": {"mode": if hyst { "hysteresis" } else { "basic" }, "detector": if animal { "animal" } else if hyst { "biped_hysteresis" } else { "biped_basic" }, "plants": plants, "min_plant_s": if min_plant.is_finite() { json!((min_plant * 1000.0).round() / 1000.0) } else { Value::Null }, "max_toggles_300ms": max_tog, "legs": animal_legs, "ground_speed": ground_note},
+        "hands": hands_report,
+        "orient_warp": warp_report,
+        "pelvis": pelvis_report,
         "twist": {"mode": if opts.twist { "auto" } else { "off" }, "applied": twist_on, "sections": sections, "max_error_deg": tstats.max_error_deg, "max_turns": tstats.turns},
         "legs": plan.legs.iter().map(|l| json!({"leg": l.side, "solver": if l.hock_at.is_some() { "leg3" } else { "two_bone" }})).collect::<Vec<_>>(),
         "stride": stride.map(|s| json!({"forwards": s.forwards, "splay": s.splay, "sideways": s.sideways, "alpha": s.alpha, "travel": s.travel, "direction": [fwd.x, fwd.y, fwd.z]})),
@@ -573,8 +891,9 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
         fps,
         chains: plan.chains.iter().map(|c| (c.name.clone(), c.target.clone(), c.source.clone(), c.anchors, c.edited)).collect(),
         stances,
-        pelvis_drop_mm: pelvis_max * 1000.0,
+        pelvis_drop_mm: pelvis_max * tunit * 1000.0,
         planted: planted_passes.is_some(),
+        legs: if biped { Vec::new() } else { plan.legs.iter().map(|l| l.side.to_string()).collect() },
     };
     Ok(Retargeted { clip, report, root: curve })
 }
