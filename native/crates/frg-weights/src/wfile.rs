@@ -153,7 +153,7 @@ pub fn export_formrig(doc: &Document, mi: usize, all: bool) -> Result<String, Fa
         if i > 0 {
             out.push(',');
         }
-        let _ = write!(out, "{{\"name\":{},\"enabled\":{},\"opacity\":{},\"mode\":{},\"locked_influences\":{},\"mask\":", json!(l.name), l.enabled, l.opacity, json!(l.mode), json!(l.locked));
+        let _ = write!(out, "{{\"name\":{},\"enabled\":{},\"opacity\":{},\"mode\":{},\"locked_influences\":{},\"replace_set\":{},\"mask\":", json!(l.name), l.enabled, l.opacity, json!(l.mode), json!(l.locked), json!(l.set));
         opt_floats(&mut out, &l.mask);
         out.push_str(",\"dq\":");
         opt_floats(&mut out, &l.blend);
@@ -162,6 +162,82 @@ pub fn export_formrig(doc: &Document, mi: usize, all: bool) -> Result<String, Fa
         out.push('}');
     }
     out.push_str("]}");
+    Ok(out)
+}
+
+fn maya_value(out: &mut String, x: f32, precision: Option<usize>) {
+    match precision {
+        Some(p) => {
+            let _ = write!(out, "{x:.p$}");
+        }
+        None => {
+            let _ = write!(out, "{x}");
+        }
+    }
+}
+
+pub fn export_maya(doc: &Document, mi: usize, as_json: bool, precision: Option<usize>, tolerance: f32) -> Result<String, Fail> {
+    let mesh = doc.meshes.get(mi).ok_or_else(|| bad(format!("there is no mesh {mi}")))?;
+    if !mesh.skinned() {
+        return Err(fail("no_skin", format!("mesh {mi} carries no skin weights; bind first")));
+    }
+    let names = joint_names(doc);
+    let n = mesh.positions.len();
+    let mut columns: Vec<Vec<(usize, f32)>> = vec![Vec::new(); names.len()];
+    for (v, row) in layers::composite_rows(doc, mi).iter().enumerate() {
+        for e in row {
+            if e.1 > tolerance && (e.0 as usize) < columns.len() {
+                columns[e.0 as usize].push((v, e.1));
+            }
+        }
+    }
+    let shape = mesh.name.clone();
+    let mut out = String::new();
+    if as_json {
+        let _ = write!(out, "{{\"deformerWeight\":{{\"headerInfo\":{{\"fileName\":\"\",\"worldMatrix\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}},\"shapes\":[{{\"name\":{},\"group\":0,\"stride\":3,\"size\":{n},\"max\":{n},\"points\":[", json!(shape));
+        for (i, p) in mesh.positions.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            let _ = write!(out, "{{\"index\":{i},\"value\":[{},{},{}]}}", p[0], p[1], p[2]);
+        }
+        out.push_str("]}],\"weights\":[");
+        let mut first = true;
+        for (j, col) in columns.iter().enumerate().filter(|(_, c)| !c.is_empty()) {
+            if !first {
+                out.push(',');
+            }
+            first = false;
+            let _ = write!(out, "{{\"deformer\":\"skinCluster1\",\"source\":{},\"shape\":{},\"layer\":0,\"defaultValue\":0,\"size\":{n},\"max\":{n},\"points\":[", json!(names[j]), json!(shape));
+            for (i, (v, w)) in col.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                let _ = write!(out, "{{\"index\":{v},\"value\":");
+                maya_value(&mut out, *w, precision);
+                out.push('}');
+            }
+            out.push_str("]}");
+        }
+        out.push_str("]}}");
+        return Ok(out);
+    }
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n<deformerWeight>\n  <headerInfo fileName=\"\" worldMatrix=\"1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1\"/>\n");
+    let _ = writeln!(out, "  <shape name=\"{}\" group=\"0\" stride=\"3\" size=\"{n}\" max=\"{n}\">", escape(&shape));
+    for (i, p) in mesh.positions.iter().enumerate() {
+        let _ = writeln!(out, "    <point index=\"{i}\" value=\"{} {} {}\"/>", p[0], p[1], p[2]);
+    }
+    out.push_str("  </shape>\n");
+    for (j, col) in columns.iter().enumerate().filter(|(_, c)| !c.is_empty()) {
+        let _ = writeln!(out, "  <weights deformer=\"skinCluster1\" source=\"{}\" shape=\"{}\" layer=\"0\" defaultValue=\"0.000\" size=\"{n}\" max=\"{n}\">", escape(&names[j]), escape(&shape));
+        for (v, w) in col {
+            let _ = write!(out, "    <point index=\"{v}\" value=\"");
+            maya_value(&mut out, *w, precision);
+            out.push_str("\"/>\n");
+        }
+        out.push_str("  </weights>\n");
+    }
+    out.push_str("</deformerWeight>\n");
     Ok(out)
 }
 
@@ -174,6 +250,8 @@ pub struct SrcLayer {
     pub name: String,
     pub enabled: bool,
     pub opacity: f32,
+    pub mode: String,
+    pub set: Vec<usize>,
     pub locked: Vec<usize>,
     pub mask: Option<Vec<f32>>,
     pub dq: Option<Vec<f32>>,
@@ -227,10 +305,17 @@ fn parse_formrig(v: &Value) -> Result<Source, Fail> {
     let dq = v.get("dq_mask").and_then(f32_list).filter(|d| d.len() == n);
     let mut layers = Vec::new();
     for l in v.get("layers").and_then(Value::as_array).map_or(&[][..], Vec::as_slice) {
+        let name = l.get("name").and_then(Value::as_str).unwrap_or("Layer").to_string();
+        let mode = l.get("mode").and_then(Value::as_str).unwrap_or("over").to_string();
+        if !layers::known_mode(&mode) {
+            return Err(bad(format!("layer {name} has the mode {mode}, which this version does not know")));
+        }
         layers.push(SrcLayer {
-            name: l.get("name").and_then(Value::as_str).unwrap_or("Layer").to_string(),
+            name,
             enabled: l.get("enabled").and_then(Value::as_bool).unwrap_or(true),
             opacity: l.get("opacity").and_then(Value::as_f64).unwrap_or(1.0) as f32,
+            mode,
+            set: l.get("replace_set").and_then(Value::as_array).map_or(Vec::new(), |a| a.iter().filter_map(|x| x.as_u64().map(|u| u as usize)).collect()),
             locked: l.get("locked_influences").and_then(Value::as_array).map_or(Vec::new(), |a| a.iter().filter_map(|x| x.as_u64().map(|u| u as usize)).collect()),
             mask: l.get("mask").and_then(f32_list).filter(|m| m.len() == n),
             dq: l.get("dq").and_then(f32_list).filter(|m| m.len() == n),
@@ -238,6 +323,17 @@ fn parse_formrig(v: &Value) -> Result<Source, Fail> {
         });
     }
     Ok(Source { kind: "formrig", vertices: n, positions, uv, influences, base, dq, layers, active: v.get("active").and_then(Value::as_i64).unwrap_or(-1), warnings: Vec::new() })
+}
+
+fn unescape(text: &str) -> String {
+    if !text.contains('&') {
+        return text.to_string();
+    }
+    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 struct Tag {
@@ -292,7 +388,7 @@ fn tags(text: &str) -> Vec<Tag> {
             let after = rest[eq + 1..].trim_start();
             let Some(q) = after.chars().next().filter(|c| *c == '"' || *c == '\'') else { break };
             let Some(end) = after[1..].find(q) else { break };
-            attrs.insert(key, after[1..1 + end].to_string());
+            attrs.insert(key, unescape(&after[1..1 + end]));
             rest = after[end + 2..].trim_start();
         }
         out.push(Tag { name, attrs, closing, selfclose });
@@ -653,17 +749,22 @@ fn vertex_map(doc: &Document, mi: usize, src: &Source, o: &Options) -> Result<(V
     }
 }
 
-fn convert_row(row: &[(usize, f32)], map: &[Option<usize>], force: bool) -> Infl {
+fn convert_row(row: &[(usize, f32)], map: &[Option<usize>], force: bool, signed: bool) -> Infl {
     let mut out: Infl = Vec::new();
     for (k, w) in row {
         let Some(j) = map.get(*k).copied().flatten() else { continue };
-        if !w.is_finite() || *w <= 0.0 {
+        if !w.is_finite() || *w == 0.0 || (*w < 0.0 && !signed) {
             continue;
         }
         match out.iter_mut().find(|e| e.0 == j as u16) {
             Some(e) => e.1 += *w,
             None => out.push((j as u16, *w)),
         }
+    }
+    if signed {
+        out.sort_by(|x, y| y.1.abs().total_cmp(&x.1.abs()).then(x.0.cmp(&y.0)));
+        out.truncate(MAX);
+        return out;
     }
     sort_desc(&mut out);
     out.truncate(MAX);
@@ -710,7 +811,8 @@ pub fn import(doc: &mut Document, src: &Source, o: &Options) -> Result<Imported,
     }
     let restore = o.restore_layers && src.kind == "formrig" && !src.layers.is_empty();
     let force = o.normalize || o.dest != Dest::NewLayer || restore;
-    let pick = |rows: &[Vec<(usize, f32)>], v: usize, f: bool| -> Option<Infl> { vmap[v].map(|s| convert_row(&rows[s], &map, f)) };
+    let pick = |rows: &[Vec<(usize, f32)>], v: usize, f: bool| -> Option<Infl> { vmap[v].map(|s| convert_row(&rows[s], &map, f, false)) };
+    let pick_signed = |rows: &[Vec<(usize, f32)>], v: usize| -> Option<Infl> { vmap[v].map(|s| convert_row(&rows[s], &map, false, true)) };
     let mut stack: Layered = layers::layered(doc, mi);
     let mut active = layers::active_of(doc, mi);
     let pick_blend = |d: &Option<Vec<f32>>, current: Option<&Vec<f32>>| -> Option<Vec<f32>> {
@@ -734,14 +836,19 @@ pub fn import(doc: &mut Document, src: &Source, o: &Options) -> Result<Imported,
         stack.blend_base = pick_blend(&src.dq, stack.blend_base.as_ref()).filter(|b| b.iter().any(|x| *x != 0.0));
         stack.layers.clear();
         for l in &src.layers {
-            let rows: Vec<Infl> = (0..n).map(|v| pick(&l.rows, v, false).unwrap_or_default()).collect();
+            let signed = layers::kind_of(&l.mode) == layers::Kind::Add;
+            let rows: Vec<Infl> = (0..n).map(|v| (if signed { pick_signed(&l.rows, v) } else { pick(&l.rows, v, false) }).unwrap_or_default()).collect();
+            let mut set: Vec<u16> = l.set.iter().filter_map(|k| map.get(*k).copied().flatten()).map(|j| j as u16).collect();
+            set.sort_unstable();
+            set.dedup();
             let remap = |a: &Option<Vec<f32>>, fill: f32| a.as_ref().map(|x| (0..n).map(|v| vmap[v].map_or(fill, |s| x[s])).collect::<Vec<f32>>());
             stack.layers.push(Layer {
                 name: l.name.clone(),
                 enabled: l.enabled,
                 opacity: l.opacity.clamp(0.0, 1.0),
-                mode: "over".into(),
+                mode: l.mode.clone(),
                 locked: l.locked.iter().filter_map(|k| map.get(*k).copied().flatten()).map(|j| j as u16).collect(),
+                set,
                 mask: remap(&l.mask, 1.0),
                 blend: remap(&l.dq, f32::NAN),
                 rows,
@@ -759,7 +866,7 @@ pub fn import(doc: &mut Document, src: &Source, o: &Options) -> Result<Imported,
                     return Err(bad("a mesh holds at most 64 layers"));
                 }
                 let blend = pick_blend(&src.dq, None).map(|b| (0..n).map(|v| if vmap[v].is_some() { b[v] } else { f32::NAN }).collect());
-                stack.layers.push(Layer { name: "Imported".into(), enabled: true, opacity: 1.0, mode: "over".into(), locked: Vec::new(), mask: None, blend, rows: layer_rows });
+                stack.layers.push(Layer { name: "Imported".into(), enabled: true, opacity: 1.0, mode: "over".into(), locked: Vec::new(), set: Vec::new(), mask: None, blend, rows: layer_rows });
                 active = stack.layers.len() as i64 - 1;
                 rep.layers = 1;
             }

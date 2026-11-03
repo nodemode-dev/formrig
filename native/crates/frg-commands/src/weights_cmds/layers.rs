@@ -19,6 +19,23 @@ fn opt_int(a: &Value, key: &str) -> Result<Option<i64>, CommandError> {
     }
 }
 
+fn joint_array(a: &Value, key: &str) -> Result<Option<Vec<u16>>, CommandError> {
+    match a.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => {
+            let list = v.as_array().ok_or_else(|| bad(format!("{key} must be an array of joint indices")))?;
+            list.iter().map(|x| x.as_u64().filter(|n| *n < 65535).map(|n| n as u16).ok_or_else(|| bad(format!("{key} must hold joint indices")))).collect::<Result<Vec<u16>, _>>().map(Some)
+        }
+    }
+}
+
+fn mode_arg(a: &Value) -> Result<Option<String>, CommandError> {
+    match a.get("mode") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v.as_str().map(|t| Some(t.to_string())).ok_or_else(|| bad("mode must be over, add or replace_influences")),
+    }
+}
+
 fn skinned_mesh(s: &Session, a: &Value) -> Result<usize, CommandError> {
     need_doc(s)?;
     let mi = uint(a, "mesh")?;
@@ -74,7 +91,8 @@ fn create_schema() -> Value {
     mesh_schema(
         json!({
             "name": {"type": "string"},
-            "mode": {"type": "string", "enum": ["over"], "description": "Only over is available: the layer covers what is below it by its weights, mask and opacity."},
+            "mode": {"type": "string", "enum": ["over", "add", "replace_influences"], "description": "over covers what is below it by its weights, mask and opacity (default). add shifts the row below by signed weights from -1 to 1. replace_influences pins the joints in influences to the layer weights and lets the others take the rest."},
+            "influences": {"type": "array", "items": {"type": "integer"}, "description": "Joint indices the layer owns; only for replace_influences."},
             "opacity": {"type": "number", "description": "0 to 1, default 1."},
             "above": {"type": "integer", "description": "Put the new layer just above this layer (-1 for the base); on top when absent."},
             "select": {"type": "boolean", "description": "Make it the layer that weights commands edit, default true."}
@@ -86,12 +104,13 @@ fn create_schema() -> Value {
 fn create(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mi = skinned_mesh(s, a)?;
     let name = a.get("name").and_then(Value::as_str).map(str::to_string);
-    let mode = a.get("mode").and_then(Value::as_str).unwrap_or("over").to_string();
+    let mode = mode_arg(a)?.unwrap_or_else(|| "over".to_string());
     let opacity = num(a, "opacity", 0.0, 1.0, Some(1.0))?;
     let above = opt_int(a, "above")?;
     let select = flag(a, "select", true)?;
+    let influences = joint_array(a, "influences")?.unwrap_or_default();
     change(s, mi, "Add Layer", |doc| {
-        let made = frg_weights::stack::create(doc, mi, name.as_deref(), &mode, opacity, above, select)?;
+        let made = frg_weights::stack::create(doc, mi, frg_weights::stack::New { name: name.as_deref(), mode: &mode, opacity, above, select, influences: &influences })?;
         Ok(json!({"index": made.index, "warnings": made.warnings}))
     })
 }
@@ -102,7 +121,8 @@ fn set_schema() -> Value {
         m.insert("name".into(), json!({"type": "string"}));
         m.insert("enabled".into(), json!({"type": "boolean"}));
         m.insert("opacity".into(), json!({"type": "number"}));
-        m.insert("mode".into(), json!({"type": "string", "enum": ["over"]}));
+        m.insert("mode".into(), json!({"type": "string", "enum": ["over", "add", "replace_influences"]}));
+        m.insert("influences".into(), json!({"type": "array", "items": {"type": "integer"}, "description": "Joint indices the layer owns (replaces the set); only for replace_influences. An empty array clears it."}));
         m.insert("locked_influences".into(), json!({"type": "array", "description": "Joint indices that weights commands leave alone while this layer is the one being edited."}));
     }
     mesh_schema(extra, &["layer"])
@@ -124,9 +144,10 @@ fn set(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         Some(v) => Some(v.as_array().ok_or_else(|| bad("locked_influences must be an array of joint indices"))?.iter().map(|x| x.as_u64().filter(|n| *n < 65535).map(|n| n as u16).ok_or_else(|| bad("locked_influences must hold joint indices"))).collect::<Result<Vec<u16>, _>>()?),
     };
     let name = a.get("name").and_then(Value::as_str).map(str::to_string);
-    let mode = a.get("mode").and_then(Value::as_str).map(str::to_string);
+    let mode = mode_arg(a)?;
+    let influences = joint_array(a, "influences")?;
     change(s, mi, "Change Layer", |doc| {
-        let warnings = frg_weights::stack::set(doc, mi, layer, Edit { name: name.as_deref(), enabled, opacity, mode: mode.as_deref(), locked })?;
+        let warnings = frg_weights::stack::set(doc, mi, layer, Edit { name: name.as_deref(), enabled, opacity, mode: mode.as_deref(), locked, influences })?;
         Ok(json!({"warnings": warnings}))
     })
 }
@@ -219,6 +240,39 @@ fn convert_mask(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     change(s, mi, "Convert Layer Mask", |doc| frg_weights::stack::convert_mask(doc, mi, layer).map(|_| json!({})))
 }
 
+fn signed_schema() -> Value {
+    let mut extra = layer_prop();
+    if let Some(m) = extra.as_object_mut() {
+        m.insert("indices".into(), json!({"type": "array", "items": {"type": "integer"}, "description": "Vertex indices the stroke touched."}));
+        m.insert("joint".into(), json!({"type": "integer", "description": "Joint whose signed weight is written."}));
+        m.insert("value".into(), json!({"type": "number", "description": "-1 to 1."}));
+        m.insert("op".into(), json!({"type": "string", "enum": ["set", "add"], "description": "set moves the entry toward value, add adds value. Default set."}));
+        m.insert("falloff".into(), json!({"type": "array", "description": "One 0..1 strength per index."}));
+    }
+    mesh_schema(extra, &["layer", "indices", "joint", "value"])
+}
+
+fn signed(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let mi = skinned_mesh(s, a)?;
+    let layer = int(a, "layer")?;
+    let indices = vertex_list(a, "indices")?.ok_or_else(|| bad("indices must be an array of vertex indices"))?;
+    let fall = falloff(a)?;
+    if !fall.is_empty() && fall.len() != indices.len() {
+        return Err(bad("falloff must have one value per index"));
+    }
+    let joint = u16::try_from(uint(a, "joint")?).map_err(|_| bad("joint must be a joint index"))?;
+    let value = num(a, "value", -1.0, 1.0, None)?;
+    let additive = match a.get("op") {
+        None | Some(Value::Null) => false,
+        Some(v) => match v.as_str() {
+            Some("set") => false,
+            Some("add") => true,
+            _ => return Err(bad("op must be set or add")),
+        },
+    };
+    change(s, mi, "Signed Layer Weights", |doc| frg_weights::stack::signed(doc, mi, frg_weights::stack::Signed { layer, indices: &indices, falloff: &fall, joint, value, additive }).map(|n| json!({"changed": n})))
+}
+
 fn merge_down(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mi = skinned_mesh(s, a)?;
     let layer = int(a, "layer")?;
@@ -255,6 +309,7 @@ fn get_schema() -> Value {
     let mut extra = layer_prop();
     if let Some(m) = extra.as_object_mut() {
         m.insert("vertices".into(), json!({"type": "array", "items": {"type": "integer"}, "description": "Only these vertices, in this order; every vertex when absent."}));
+        m.insert("joint".into(), json!({"type": "integer", "description": "Also return the layer weight of this joint per vertex (signed for an add layer, 0 where the layer has none)."}));
     }
     mesh_schema(extra, &["layer"])
 }
@@ -269,12 +324,28 @@ fn get(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         Some(m) => m.iter().map(|x| if x.is_finite() { *x } else { 1.0 }).collect(),
         None => vec![1.0; n],
     };
-    let picked = match vertex_list(a, "vertices")? {
+    let list = vertex_list(a, "vertices")?;
+    let picked = match &list {
         None => full,
         Some(list) => list.iter().map(|v| full.get(*v as usize).copied().ok_or_else(|| bad(format!("vertex {v} is out of range")))).collect::<Result<Vec<f32>, _>>()?,
     };
     let text = frg_drive::dqmask::encode_f32(&picked);
-    Ok(json!({"mesh": mi, "layer": layer, "name": l.name, "enabled": l.enabled, "opacity": l.opacity, "mode": l.mode, "vertices": n, "count": picked.len(), "painted": painted, "encoding": "base64 little endian f32, one per vertex, 1 where the layer has no mask", "mask": text}))
+    let mut out = json!({"mesh": mi, "layer": layer, "name": l.name, "enabled": l.enabled, "opacity": l.opacity, "mode": l.mode, "influences": l.set, "vertices": n, "count": picked.len(), "painted": painted, "encoding": "base64 little endian f32, one per vertex, 1 where the layer has no mask", "mask": text});
+    if let Some(j) = a.get("joint").filter(|v| !v.is_null()) {
+        let joint = j.as_u64().filter(|x| *x < 65535).map(|x| x as u16).ok_or_else(|| bad("joint must be a joint index"))?;
+        if joint as usize >= s.doc.skeleton.as_ref().map_or(0, |k| k.joints.len()) {
+            return Err(bad(format!("joint {joint} does not exist")));
+        }
+        let column = |v: usize| l.rows.get(v).and_then(|r| r.iter().find(|e| e.0 == joint)).map_or(0.0, |e| e.1);
+        let values: Vec<f32> = match &list {
+            None => (0..n).map(column).collect(),
+            Some(list) => list.iter().map(|v| column(*v as usize)).collect(),
+        };
+        out["joint"] = json!(joint);
+        out["values"] = json!(frg_drive::dqmask::encode_f32(&values));
+        out["values_encoding"] = json!("base64 little endian f32, one per vertex, signed");
+    }
+    Ok(out)
 }
 
 fn dq_get_schema() -> Value {
@@ -379,6 +450,7 @@ pub(super) fn commands() -> Vec<Command> {
         Command { id: "layers.duplicate", mcp: "layers_duplicate", group: Group::Skin, label: "Duplicate Weight Layer", description: "Copy a layer, with its weights, mask and blend channel, just above it.", keys: &[], hints: WRITE, schema: layer_only_schema, run: duplicate },
         Command { id: "layers.delete", mcp: "layers_delete", group: Group::Skin, label: "Delete Weight Layer", description: "Remove a layer; the composite is computed again without it.", keys: &[], hints: WRITE, schema: layer_only_schema, run: delete },
         Command { id: "layers.mask", mcp: "layers_mask", group: Group::Skin, label: "Paint Layer Mask", description: "Paint, flood, invert, clear or set from a selection the per-vertex mask that multiplies a layer. A new layer has no mask, which counts as 1 everywhere.", keys: &[], hints: WRITE, schema: mask_schema, run: mask },
+        Command { id: "layers.signed", mcp: "layers_signed", group: Group::Skin, label: "Set Signed Layer Weights", description: "Write a signed weight from -1 to 1 for one joint at some vertices of an add layer. Negative values take weight away from that joint on the row below. One undo step.", keys: &[], hints: WRITE, schema: signed_schema, run: signed },
         Command { id: "layers.convert_mask", mcp: "layers_convert_mask", group: Group::Skin, label: "Convert Layer Mask", description: "Multiply the layer weights by the mask and remove the mask; the composite does not change.", keys: &[], hints: WRITE, schema: layer_only_schema, run: convert_mask },
         Command { id: "layers.merge_down", mcp: "layers_merge_down", group: Group::Skin, label: "Merge Layer Down", description: "Merge a layer into the one below it, or into the base for layer 0, without changing the composite.", keys: &[], hints: WRITE, schema: layer_only_schema, run: merge_down },
         Command { id: "layers.flatten", mcp: "layers_flatten", group: Group::Skin, label: "Flatten Weight Layers", description: "Write the composite into the base weights and remove the layers (or keep them switched off).", keys: &[], hints: WRITE, schema: flatten_schema, run: flatten },

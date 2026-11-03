@@ -25,7 +25,9 @@ fn export_schema() -> Value {
         "type": "object",
         "properties": {
             "mesh": {"type": "integer", "description": "Engine mesh index; the first skinned mesh when absent."},
-            "format": {"type": "string", "enum": ["formrig", "gltf"], "description": "formrig writes a .frweights.json file; gltf writes a GLB with the evaluated weights."},
+            "format": {"type": "string", "enum": ["formrig", "gltf", "maya_xml", "maya_json"], "description": "formrig writes a .frweights.json file; gltf writes a GLB with the evaluated weights; maya_xml and maya_json write a Maya deformerWeights file of the evaluated weights."},
+            "precision": {"type": "integer", "description": "maya_xml and maya_json only: 1..9 decimals. Absent writes each weight exactly."},
+            "weight_tolerance": {"type": "number", "description": "maya_xml and maya_json only: weights at or below this are not written. Default 0."},
             "layers": {"type": "string", "enum": ["evaluated", "all"], "description": "evaluated writes the composite; all keeps the base, every layer, its mask and blend channel. Default evaluated."},
             "file": {"type": "string", "description": "Absolute path to write; for formrig the text is returned when absent."},
             "max_influences": {"type": "integer", "description": "gltf only, 1..8, default 4."}
@@ -78,7 +80,27 @@ fn export(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
             args::write_atomic(&path, &bytes)?;
             Ok(json!({"format": "gltf", "mesh": mi, "layers": if all { "all" } else { "evaluated" }, "max_influences": max, "bytes": bytes.len(), "file": path}))
         }
-        _ => Err(bad("format must be formrig or gltf")),
+        kind @ ("maya_xml" | "maya_json") => {
+            if all {
+                return Err(bad("Maya files carry the evaluated weights only; choose evaluated"));
+            }
+            let precision = match a.get("precision") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(v.as_u64().filter(|p| (1..=9).contains(p)).map(|p| p as usize).ok_or_else(|| bad("precision must be a whole number from 1 to 9"))?),
+            };
+            let tolerance = num(a, "weight_tolerance", 0.0, 1.0, Some(0.0))?;
+            let text = frg_weights::files::export_maya(&s.doc, mi, kind == "maya_json", precision, tolerance).map_err(conv)?;
+            let mut out = json!({"format": kind, "mesh": mi, "layers": "evaluated", "bytes": text.len()});
+            match file {
+                Some(path) => {
+                    args::write_atomic(&path, text.as_bytes())?;
+                    out["file"] = json!(path);
+                }
+                None => out["text"] = json!(text),
+            }
+            Ok(out)
+        }
+        _ => Err(bad("format must be formrig, gltf, maya_xml or maya_json")),
     }
 }
 

@@ -15,9 +15,34 @@ pub struct Layer {
     pub opacity: f32,
     pub mode: String,
     pub locked: Vec<u16>,
+    pub set: Vec<u16>,
     pub mask: Option<Vec<f32>>,
     pub blend: Option<Vec<f32>>,
     pub rows: Vec<Infl>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Over,
+    Add,
+    Replace,
+}
+
+pub fn kind_of(mode: &str) -> Kind {
+    match mode {
+        "add" => Kind::Add,
+        "replace_influences" => Kind::Replace,
+        _ => Kind::Over,
+    }
+}
+
+pub fn known_mode(mode: &str) -> bool {
+    matches!(mode, "over" | "add" | "replace_influences")
+}
+
+#[derive(Debug, Default)]
+pub struct Tally {
+    pub fallback: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -125,6 +150,7 @@ pub fn load(doc: &Document, mi: usize) -> Option<Stack> {
             opacity: l.get("opacity")?.as_f64()? as f32,
             mode: l.get("mode")?.as_str()?.to_string(),
             locked: l.get("locked")?.as_array()?.iter().filter_map(|x| x.as_u64().map(|v| v as u16)).collect(),
+            set: l.get("replace_set").and_then(Value::as_array).map_or(Vec::new(), |a| a.iter().filter_map(|x| x.as_u64().map(|v| v as u16)).collect()),
             mask: l.get("mask").and_then(|m| opt_f32(m, n)),
             blend: l.get("blend").and_then(|m| opt_f32(m, n)),
             rows,
@@ -156,7 +182,7 @@ pub fn save(doc: &mut Document, mi: usize, st: &Stack) {
         let layers: Vec<Value> = st
             .layers
             .iter()
-            .map(|l| json!({"name": l.name, "enabled": l.enabled, "opacity": l.opacity, "mode": l.mode, "locked": l.locked, "mask": enc_opt(&l.mask), "blend": enc_opt(&l.blend), "rows": enc_rows(&l.rows)}))
+            .map(|l| json!({"name": l.name, "enabled": l.enabled, "opacity": l.opacity, "mode": l.mode, "locked": l.locked, "replace_set": l.set, "mask": enc_opt(&l.mask), "blend": enc_opt(&l.blend), "rows": enc_rows(&l.rows)}))
             .collect();
         meshes.insert(
             mi.to_string(),
@@ -226,10 +252,10 @@ fn settle(row: Infl, fallback: &Infl) -> Infl {
 }
 
 fn over(below: &Infl, a: &Infl, q: f32) -> Infl {
-    let s: f32 = a.iter().map(|e| e.1).sum();
+    let s: f32 = a.iter().filter(|e| e.1 >= 0.0).map(|e| e.1).sum();
     let k = if s > 1.0 { 1.0 / s } else { 1.0 };
     let c = (q * s * k).min(1.0);
-    let mut out: Infl = a.iter().map(|e| (e.0, e.1 * q * k)).collect();
+    let mut out: Infl = a.iter().filter(|e| e.1 >= 0.0).map(|e| (e.0, e.1 * q * k)).collect();
     for e in below {
         match out.iter_mut().find(|x| x.0 == e.0) {
             Some(x) => x.1 += e.1 * (1.0 - c),
@@ -239,7 +265,68 @@ fn over(below: &Infl, a: &Infl, q: f32) -> Infl {
     out
 }
 
+enum Step {
+    Skip,
+    Fallback,
+    Row(Infl),
+}
+
+fn add(below: &Infl, a: &Infl, q: f32, locked: &[u16]) -> Step {
+    let mut out: Infl = below.clone();
+    let mut moved = false;
+    for e in a {
+        let d = q * e.1;
+        if d == 0.0 || !d.is_finite() || locked.contains(&e.0) {
+            continue;
+        }
+        moved = true;
+        match out.iter_mut().find(|x| x.0 == e.0) {
+            Some(x) => x.1 += d,
+            None => out.push((e.0, d)),
+        }
+    }
+    if !moved {
+        return Step::Skip;
+    }
+    out.iter_mut().for_each(|e| e.1 = e.1.max(0.0));
+    let held: f64 = out.iter().filter(|e| locked.contains(&e.0)).map(|e| e.1 as f64).sum();
+    let free: f64 = out.iter().filter(|e| !locked.contains(&e.0)).map(|e| e.1 as f64).sum();
+    if free < 1e-8 {
+        return Step::Fallback;
+    }
+    let k = ((1.0 - held).max(0.0) / free) as f32;
+    out.iter_mut().filter(|e| !locked.contains(&e.0)).for_each(|e| e.1 *= k);
+    Step::Row(out)
+}
+
+fn replace(below: &Infl, a: &Infl, q: f32, set: &[u16]) -> Step {
+    let s: f32 = a.iter().filter(|e| e.1 >= 0.0).map(|e| e.1).sum();
+    let k = if s > 1.0 { 1.0 / s } else { 1.0 };
+    let rest: f64 = below.iter().filter(|e| !set.contains(&e.0)).map(|e| e.1 as f64).sum();
+    if rest < 1e-8 {
+        return Step::Fallback;
+    }
+    let mut out: Infl = Vec::with_capacity(below.len() + set.len());
+    let mut pinned = 0.0f64;
+    for j in set {
+        let r = below.iter().find(|e| e.0 == *j).map_or(0.0, |e| e.1);
+        let w = a.iter().find(|e| e.0 == *j).map_or(0.0, |e| e.1.max(0.0) * k);
+        let v = (1.0 - q) * r + q * w;
+        pinned += v as f64;
+        if v > 0.0 {
+            out.push((*j, v));
+        }
+    }
+    let scale = ((1.0 - pinned).max(0.0) / rest) as f32;
+    out.extend(below.iter().filter(|e| !set.contains(&e.0)).map(|e| (e.0, e.1 * scale)));
+    Step::Row(out)
+}
+
 pub fn compose(base: &[Infl], layers: &[Layer]) -> Vec<Infl> {
+    compose_tally(base, layers, &mut Tally::default())
+}
+
+pub fn compose_tally(base: &[Infl], layers: &[Layer], tally: &mut Tally) -> Vec<Infl> {
     let mut out = Vec::with_capacity(base.len());
     for (v, b) in base.iter().enumerate() {
         let mut r = b.clone();
@@ -249,8 +336,26 @@ pub fn compose(base: &[Infl], layers: &[Layer]) -> Vec<Infl> {
             if q <= 0.0 || l.rows[v].is_empty() {
                 continue;
             }
-            r = over(&r, &l.rows[v], q);
-            touched = true;
+            let step = match kind_of(&l.mode) {
+                Kind::Over => Step::Row(over(&r, &l.rows[v], q)),
+                Kind::Add => add(&r, &l.rows[v], q, &l.locked),
+                Kind::Replace if l.set.is_empty() => Step::Skip,
+                Kind::Replace => match replace(&r, &l.rows[v], q, &l.set) {
+                    Step::Fallback => {
+                        tally.fallback += 1;
+                        Step::Row(over(&r, &l.rows[v], q))
+                    }
+                    s => s,
+                },
+            };
+            match step {
+                Step::Row(n) => {
+                    r = n;
+                    touched = true;
+                }
+                Step::Fallback => tally.fallback += 1,
+                Step::Skip => {}
+            }
         }
         out.push(if touched { settle(r, b) } else { r });
     }
@@ -313,6 +418,12 @@ pub fn has_stack(doc: &Document) -> bool {
     doc.ext.contains_key(KEY)
 }
 
+fn positive(row: &Infl) -> Infl {
+    let mut out: Infl = row.iter().filter(|e| e.1 > 0.0).copied().collect();
+    sort_desc(&mut out);
+    out
+}
+
 pub struct Held {
     items: Vec<(usize, Stack, Vec<SkinSet>, Vec<Infl>)>,
     locks: Vec<usize>,
@@ -328,7 +439,13 @@ pub fn enter(doc: &mut Document) -> Held {
             if st.layers.is_empty() {
                 continue;
             }
-            let rows = if st.active < 0 { st.base.clone() } else { st.layers[st.active as usize].rows.clone() };
+            let rows = if st.active < 0 {
+                st.base.clone()
+            } else if kind_of(&st.layers[st.active as usize].mode) == Kind::Add {
+                st.layers[st.active as usize].rows.iter().map(positive).collect()
+            } else {
+                st.layers[st.active as usize].rows.clone()
+            };
             if st.active >= 0 {
                 for j in &st.layers[st.active as usize].locked {
                     if !doc.skin_locks.contains(&(*j as usize)) {
@@ -355,7 +472,13 @@ pub fn leave(doc: &mut Document, held: Held, commit_edits: bool) {
         if st.active < 0 {
             st.base = edited;
         } else {
-            st.layers[st.active as usize].rows = edited;
+            let at = st.active as usize;
+            if kind_of(&st.layers[at].mode) == Kind::Add {
+                let old = std::mem::take(&mut st.layers[at].rows);
+                st.layers[at].rows = edited.into_iter().zip(old).zip(&given).map(|((now, was), kept)| if now == *kept { was } else { now }).collect();
+            } else {
+                st.layers[at].rows = edited;
+            }
         }
         commit(doc, mi, st);
     }
@@ -381,11 +504,25 @@ pub(crate) fn stacked(doc: &mut Document, mi: usize, warnings: &mut Vec<String>)
 }
 
 fn check_mode(mode: &str) -> Result<(), Fail> {
-    if mode == "over" {
+    if known_mode(mode) {
         Ok(())
     } else {
-        Err(bad(format!("the layer mode {mode} is not available yet; only over is")))
+        Err(bad(format!("the layer mode {mode} is not one of over, add or replace_influences")))
     }
+}
+
+fn check_set(doc: &Document, mode: &str, set: &[u16]) -> Result<Vec<u16>, Fail> {
+    if !set.is_empty() && kind_of(mode) != Kind::Replace {
+        return Err(bad("influences only apply to a replace influences layer"));
+    }
+    let joints = doc.skeleton.as_ref().map_or(0, |s| s.joints.len());
+    if let Some(j) = set.iter().find(|j| **j as usize >= joints) {
+        return Err(bad(format!("joint {j} does not exist")));
+    }
+    let mut out = set.to_vec();
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
 }
 
 pub struct Created {
@@ -393,8 +530,19 @@ pub struct Created {
     pub warnings: Vec<String>,
 }
 
-pub fn create(doc: &mut Document, mi: usize, name: Option<&str>, mode: &str, opacity: f32, above: Option<i64>, select: bool) -> Result<Created, Fail> {
+pub struct New<'a> {
+    pub name: Option<&'a str>,
+    pub mode: &'a str,
+    pub opacity: f32,
+    pub above: Option<i64>,
+    pub select: bool,
+    pub influences: &'a [u16],
+}
+
+pub fn create(doc: &mut Document, mi: usize, n: New) -> Result<Created, Fail> {
+    let New { name, mode, opacity, above, select, influences } = n;
     check_mode(mode)?;
+    let set = check_set(doc, mode, influences)?;
     let mut warnings = Vec::new();
     let mut st = stacked(doc, mi, &mut warnings)?;
     if st.layers.is_empty() {
@@ -412,7 +560,7 @@ pub fn create(doc: &mut Document, mi: usize, name: Option<&str>, mode: &str, opa
         Some(s) => s.chars().take(60).collect::<String>(),
         None => (1..).map(|i| format!("Layer {i}")).find(|n| !st.layers.iter().any(|l| l.name == *n)).unwrap_or_default(),
     };
-    st.layers.insert(at, Layer { name: label, enabled: true, opacity, mode: mode.into(), locked: Vec::new(), mask: None, blend: None, rows: vec![Vec::new(); st.vertices] });
+    st.layers.insert(at, Layer { name: label, enabled: true, opacity, mode: mode.into(), locked: Vec::new(), set, mask: None, blend: None, rows: vec![Vec::new(); st.vertices] });
     if select {
         st.active = at as i64;
     } else if st.active >= at as i64 && st.active >= 0 {
@@ -428,6 +576,7 @@ pub struct Edit<'a> {
     pub opacity: Option<f32>,
     pub mode: Option<&'a str>,
     pub locked: Option<Vec<u16>>,
+    pub influences: Option<Vec<u16>>,
 }
 
 pub fn set(doc: &mut Document, mi: usize, layer: i64, e: Edit) -> Result<Vec<String>, Fail> {
@@ -437,6 +586,10 @@ pub fn set(doc: &mut Document, mi: usize, layer: i64, e: Edit) -> Result<Vec<Str
     if let Some(m) = e.mode {
         check_mode(m)?;
     }
+    let set_now = match &e.influences {
+        Some(list) => Some(check_set(doc, e.mode.unwrap_or(&st.layers[k].mode), list)?),
+        None => None,
+    };
     let joints = doc.skeleton.as_ref().map_or(0, |s| s.joints.len());
     if let Some(l) = e.locked.as_ref().and_then(|l| l.iter().find(|j| **j as usize >= joints)) {
         return Err(bad(format!("joint {l} does not exist")));
@@ -453,6 +606,12 @@ pub fn set(doc: &mut Document, mi: usize, layer: i64, e: Edit) -> Result<Vec<Str
     }
     if let Some(x) = e.locked {
         l.locked = x;
+    }
+    if let Some(m) = e.mode {
+        l.mode = m.into();
+    }
+    if let Some(x) = set_now {
+        l.set = x;
     }
     commit(doc, mi, st);
     Ok(warnings)
@@ -593,17 +752,69 @@ pub fn mask(doc: &mut Document, mi: usize, layer: i64, op: MaskOp) -> Result<usi
     Ok(changed)
 }
 
+pub struct Signed<'a> {
+    pub layer: i64,
+    pub indices: &'a [u32],
+    pub falloff: &'a [f32],
+    pub joint: u16,
+    pub value: f32,
+    pub additive: bool,
+}
+
+pub fn signed(doc: &mut Document, mi: usize, s: Signed) -> Result<usize, Fail> {
+    let Signed { layer, indices, falloff, joint, value, additive } = s;
+    let mut warnings = Vec::new();
+    let mut st = stacked(doc, mi, &mut warnings)?;
+    let k = layer_at(&st, layer)?;
+    if kind_of(&st.layers[k].mode) != Kind::Add {
+        return Err(bad("signed weights can only be written to an add layer"));
+    }
+    if joint as usize >= doc.skeleton.as_ref().map_or(0, |s| s.joints.len()) {
+        return Err(bad(format!("joint {joint} does not exist")));
+    }
+    let n = st.vertices;
+    if let Some(i) = indices.iter().find(|i| **i as usize >= n) {
+        return Err(bad(format!("vertex {i} is outside mesh {mi}")));
+    }
+    let topo = Topo::build(&doc.meshes[mi]);
+    let mut changed = 0usize;
+    for (a, i) in indices.iter().enumerate() {
+        let f = falloff.get(a).copied().unwrap_or(1.0).clamp(0.0, 1.0);
+        for v in topo.members(*i) {
+            let row = &mut st.layers[k].rows[v as usize];
+            let old = row.iter().find(|e| e.0 == joint).map_or(0.0, |e| e.1);
+            let target = if additive { old + value * f } else { old + (value - old) * f };
+            let new = target.clamp(-1.0, 1.0);
+            if new == old {
+                continue;
+            }
+            row.retain(|e| e.0 != joint);
+            if new.abs() > 1e-9 {
+                row.push((joint, new));
+            }
+            row.sort_by(|x, y| y.1.abs().total_cmp(&x.1.abs()).then(x.0.cmp(&y.0)));
+            row.truncate(MAX);
+            changed += 1;
+        }
+    }
+    commit(doc, mi, st);
+    Ok(changed)
+}
+
 pub fn convert_mask(doc: &mut Document, mi: usize, layer: i64) -> Result<(), Fail> {
     let mut warnings = Vec::new();
     let mut st = stacked(doc, mi, &mut warnings)?;
     let k = layer_at(&st, layer)?;
     let Some(m) = st.layers[k].mask.clone() else { return Err(bad("this layer has no mask")) };
+    if kind_of(&st.layers[k].mode) == Kind::Replace {
+        return Err(bad("Convert mask keeps the result only for over and add layers; this layer replaces influences, so its mask cannot be baked into the weights"));
+    }
     if st.layers[k].blend.as_ref().is_some_and(|b| b.iter().zip(&m).any(|(d, x)| d.is_finite() && *x > 0.0 && *x < 1.0)) {
         return Err(bad("this layer also paints the blend mask, which the layer mask scales; clear its blend channel first"));
     }
     for (v, row) in st.layers[k].rows.iter_mut().enumerate() {
         row.iter_mut().for_each(|e| e.1 *= m[v]);
-        row.retain(|e| e.1 > 0.0);
+        row.retain(|e| e.1 != 0.0);
     }
     if let Some(b) = st.layers[k].blend.as_mut() {
         for (v, d) in b.iter_mut().enumerate() {
@@ -639,6 +850,9 @@ pub fn merge_down(doc: &mut Document, mi: usize, layer: i64) -> Result<(), Fail>
     }
     let n = st.vertices;
     let (lo, up) = (st.layers[k - 1].clone(), st.layers[k].clone());
+    if kind_of(&lo.mode) != Kind::Over || kind_of(&up.mode) != Kind::Over {
+        return Err(bad(format!("Merge down keeps the result only for two over layers; layer {k} is {} and layer {} is {}. Flatten the stack instead", up.mode, k - 1, lo.mode)));
+    }
     let has_blend = lo.blend.is_some() || up.blend.is_some();
     let mut rows: Vec<Infl> = Vec::with_capacity(n);
     let mut mask = vec![1.0f32; n];
@@ -683,6 +897,7 @@ pub fn merge_down(doc: &mut Document, mi: usize, layer: i64) -> Result<(), Fail>
         opacity: 1.0,
         mode: "over".into(),
         locked: lo.locked.clone(),
+        set: Vec::new(),
         mask: has_blend.then_some(mask),
         blend: has_blend.then_some(blend),
         rows,
@@ -742,7 +957,7 @@ pub fn describe(doc: &Document, mi: usize) -> Value {
         .iter()
         .enumerate()
         .map(|(i, l)| {
-            json!({"index": i, "name": l.name, "enabled": l.enabled, "opacity": l.opacity, "mode": l.mode, "locked_influences": l.locked, "has_mask": l.mask.is_some(), "has_blend": l.blend.is_some(), "coverage": l.rows.iter().enumerate().filter(|(v, r)| !r.is_empty() && l.mask.as_ref().is_none_or(|m| m.get(*v).is_none_or(|x| *x > 0.0))).count()})
+            json!({"index": i, "name": l.name, "enabled": l.enabled, "opacity": l.opacity, "mode": l.mode, "locked_influences": l.locked, "influences": l.set, "has_mask": l.mask.is_some(), "has_blend": l.blend.is_some(), "coverage": l.rows.iter().enumerate().filter(|(v, r)| !r.is_empty() && l.mask.as_ref().is_none_or(|m| m.get(*v).is_none_or(|x| *x > 0.0))).count()})
         })
         .collect();
     json!({"mesh": mi, "vertices": n, "active": st.active, "layers": layers, "blend_painted": dqmask::painted(doc, mi)})
@@ -773,8 +988,13 @@ pub fn report(doc: &Document, mi: usize) -> Result<Value, Fail> {
     }
     let blend = dqmask::load(doc, mi);
     let range = blend.as_ref().map(|b| (b.iter().copied().fold(1.0f32, f32::min), b.iter().copied().fold(0.0f32, f32::max)));
-    let applied = load(doc, mi).map_or(0, |s| s.layers.iter().filter(|l| l.enabled && l.opacity > 0.0).count());
-    Ok(json!({"mesh": mi, "row_sum_max_error": worst, "negative_weights": negative, "empty_rows": empty, "layers_applied": applied, "blend_range": range}))
+    let stack = load(doc, mi);
+    let applied = stack.as_ref().map_or(0, |s| s.layers.iter().filter(|l| l.enabled && l.opacity > 0.0).count());
+    let mut tally = Tally::default();
+    if let Some(s) = stack.as_ref().filter(|s| s.layers.iter().any(|l| kind_of(&l.mode) != Kind::Over)) {
+        compose_tally(&s.base, &s.layers, &mut tally);
+    }
+    Ok(json!({"mesh": mi, "row_sum_max_error": worst, "negative_weights": negative, "empty_rows": empty, "layers_applied": applied, "blend_range": range, "fallback_rows": tally.fallback}))
 }
 
 pub fn active_of(doc: &Document, mi: usize) -> i64 {
