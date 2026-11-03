@@ -15,7 +15,7 @@ The head is split into connected pieces and each gets a role: face skin, left or
 | Geometric (default) | eye centres from the eyeballs or head proportions, the nose, lips, seam and chin from the silhouette of a midline slab, other points from fractions of the eye radius or the eye distance |
 | MediaPipe add-on | five renders of the head (front, left and right three-quarter, up, down) go through MediaPipe Face Landmarker, and the 2D points are cast back onto the mesh and fused with a median |
 
-The MediaPipe add-on is optional: about 400 MB, Apache-2.0, installed into `<data>/addons/mediapipe` after you accept its licence, with Local only off. It needs a face with enough detail to detect.
+The MediaPipe add-on is optional: about 372 MB (371.5 MB measured), installed into `<data>/addons/mediapipe` after you accept its licences, with Local only off. MediaPipe itself is Apache-2.0; its environment also holds LGPL and GCC-runtime libraries inside the OpenCV and numpy packages, and the dialog lists every part. It installs in two steps with exact package versions and the headless OpenCV build (no Qt), and gave the same landmarks as the full build on the same renders. An install made by an earlier version keeps working and says so; remove it and install again for the smaller one. It needs a face with enough detail to detect.
 
 ### Automatic mouth from the lip slit
 

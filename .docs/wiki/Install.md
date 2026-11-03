@@ -93,8 +93,8 @@ These install on demand, after you accept each licence, into `<data>/addons/<nam
 
 | Add-on | Used for | Licence |
 | --- | --- | --- |
-| MediaPipe | face landmarks from images (about 400 MB; 399 MB measured) | Apache-2.0; its environment also holds LGPL libraries (FFmpeg and Qt inside the OpenCV wheel), listed in `LICENSES.md` |
-| Rhubarb Lip Sync | better viseme timing (v1.14.0 installs and runs on Linux) | MIT |
+| MediaPipe | face landmarks from images (about 372 MB; 371.5 MB measured) | Apache-2.0; its environment also holds LGPL FFmpeg libraries and GCC-runtime libraries inside the OpenCV and numpy wheels, each listed in the dialog and in `LICENSES.md` |
+| Rhubarb Lip Sync | better viseme timing (v1.14.0 installs and runs on Linux) | MIT, with BSD, Boost and WTFPL parts, each listed in the dialog |
 | OpenUSD (`usd-core`) | USD export (about 224 MB) | TOST-1.0 |
 
 Add-ons need Local only turned off while they download. See [Cloud and Local only](Cloud-and-Local-Only).

@@ -78,12 +78,13 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | Received edits says the file was sent from a different model | the document open now is not the one that was sent. Open that project first, or apply anyway if you know the two match |
 | Apply edits reads Apply by transfer | the returned mesh does not line up with this one vertex for vertex (it was re-meshed, or its vertices were welded or split). Weights are moved over by closest point, which changes some rows by more than the editor's own edits did |
 | Received edits reports more rows than you edited | an FBX holds one weight row per position, so the unedited half of a hard edge pair can read as edited. Send a GLB, or check the list of rows before you apply |
-| Merge down is refused | the layer's weight coverage exceeds its blend coverage, so the two cannot be merged exactly. Flatten the stack instead, which writes the composite |
+| Merge down is refused | the pair is not two Over layers, or the layer's weight coverage exceeds its blend coverage, so the two cannot be merged exactly. Flatten the stack instead, which writes the composite |
 | A layer mode other than Over is refused | only Over is built; Add and Replace influences are not |
 | Weight import matches few vertices | the counts differ, so the match fell back to Position; raise Match distance a little, or choose UV. A Maya XML written by another tool may not follow the layout FormRig reads; try Maya JSON or export with FormRig |
 | The blend mask preview looks like linear blend | no blend mask is painted yet (the panel says so). Choose the Blend mask channel and paint or flood a value |
 | Rhubarb will not install, "HTTP Error 403: Forbidden" | the network policy blocks the release list on `api.github.com`. Allow it, then install again |
-| Make-It-Animatable install ends at 32 percent with "No matching distribution found for fvcore" | a known limit of the installer, on any machine; see [AI models](AI-Models). Use a cloud model or FormRig's own bind |
+| Make-It-Animatable install ends at 32 percent with "No matching distribution found for fvcore" | the manifest of an older copy of the recipe lacks the `source_builds` list. Install the recipe again with `--force` from v0.13.0 or later; see [AI models](AI-Models) |
+| The MediaPipe add-on says it was installed by an earlier version | it works as it is. Remove it and install again to get the smaller package set without the Qt libraries |
 | Hands drift or the pelvis dips on a retarget | turn on Hands Reach, or Pelvis limit with a larger Vertical; the status line reports the goal error, drop and released frames |
 | A Fox BVH written by FormRig will not retarget onto a horse | both must be four-legged skeletons; leave Four-legged on Auto. Left and right are read from the forward direction, so a skeleton facing sideways reads wrongly |
 | A CMU walk leans the head | the upper neck joint is shared with the lower neck since 0.11.0. A raw lean of a few degrees remains in some trials |
@@ -94,8 +95,8 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | --- | --- |
 | "Local only is on" when installing or testing | turn it off in Preferences, AI Models, and back on afterwards |
 | A model says it cannot run | the reasons are listed: no NVIDIA GPU, not installed, or a missing file. Use a cloud model or the geometric bind |
-| Make-It-Animatable says `bones.fbx` is missing | accept the terms of the Hugging Face dataset `jasongzy/Mixamo` with your own account and save `bones.fbx` as the message says |
-| A recipe install refuses | repeat with `--accept-license`, and `--accept-conflicts` for the Michelangelo-based recipes. See [AI models](AI-Models) |
+| Make-It-Animatable (recipe) says `bones.fbx` is missing | accept the terms of the Hugging Face dataset `jasongzy/Mixamo` with your own account and save `bones.fbx` as the message says |
+| A recipe install refuses | repeat with `--accept-license`, and `--accept-conflicts` for the Michelangelo-based recipes (not needed for Make-It-Animatable). See [AI models](AI-Models) |
 | The key status says a file is used | the system has no password store (a headless Linux session). The key file is readable only by you. Install a Secret Service provider such as GNOME Keyring to move it |
 
 ## Agents
