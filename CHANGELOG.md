@@ -2,6 +2,17 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.13.0 · 2026-11-03
+
+- Add-ons: every add-on and model consent dialog lists each licence part (name, licence, what it covers, link) instead of one licence. MediaPipe installs in two steps with `opencv-contrib-python-headless` and exact pins: 371.5 MB against 408.0 MB, no Qt, and identical landmarks (478 points on the same 6 of 8 Michelle views, largest difference 0.0). FFmpeg (LGPL-2.1), OpenBLAS, libgfortran and OpenSSL are still in that environment and are listed. An install from 0.12.0 keeps working and says how to get the smaller set. Rhubarb lists its MIT, BSD, Boost and WTFPL parts.
+- Make-It-Animatable is now a recipe you set up yourself, like UniRig, SkinTokens, MagicArticulate and Puppeteer, so FormRig's own installer never fetches Blender's `bpy`. Its recipe builds exactly `fvcore` and `iopath` from source (both pure Python, published only as source), which was the 32 percent failure; the rest stays binary only. The Models panel lists all five recipes with their install line.
+- Layers: Add (signed correction values from -1 to 1) and Replace influences (the layer owns a set of joints) join Over. 72 random mixed stacks of 2 to 5 layers sum to 1 within 1.28e-7; Over stacks equal 0.12.0 exactly; merge down stays exact for two Over layers and refuses other pairs with a note to flatten. Modes and joint sets are kept in `.frig` and FormRig weight files; older files open as Over.
+- Weight files: export writes Maya JSON beside Maya XML, with Decimals and Skip weights below; XML to JSON to XML differs by 0.0.
+- Round trip: an FBX from Unity or another tool that splits hard edges no longer reports the unedited half of an edge pair (4 false positives to 0 on Xbot and Michelle; 40 pairs: 86 reported to 46, all real); Apply writes the row to both halves. The Received edits card wraps long values instead of cutting them off.
+- Secondary motion: a cloth grid snapping from rest stays under the 5 percent spread limit (sneak pose 7.93 to 3.50 percent); clips that never spiked are bit identical.
+- Desktop: the hop was proved in a Linux build: a return file reaches the running app in 0.55 to 0.68 s through the file association or a second launch; a relative path on the first launch now works.
+- Agents: new `layers.signed`; `layers.create` and `layers.set` take `mode` and `influences`; `layers.get` takes `joint`; `weights.export` formats `maya_xml` and `maya_json`; `roundtrip.inspect` reports `rows.twins_following`; `GET /api/models/recipes`; add-on listings carry `license_parts`.
+
 ## 0.12.0 · 2026-11-03
 
 - Round trip: Unity (Tools > FormRig > Send Edits Back) and Unreal (`formrig_gof.send_back()`) write a GLB, a `.frgreturn` manifest and a `gof.json` entry that carry the id of the FormRig send. FormRig matches the file to its document, fits scale and axes, and the Export tab's Received edits card lists what changed (weight rows by joint with a size histogram, joints added or renamed, shapes) with Review again, Apply edits (one undo step) and Ignore; a re-meshed return applies by transfer. Measured on Xbot and Michelle: 8 of 8 simulated editor exports reported exactly the 10 edited rows, 0 false positives, 0 missed; no edit reports 0 rows. A `.frgreturn` opens the running desktop app (single instance, open event) and `engine.json` lets the editor scripts find a running FormRig; a dropped file raised the card in 0.60 s. Neither editor was available; the C# was compiled with `mcs` and run on stand-in data.
