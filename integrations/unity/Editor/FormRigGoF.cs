@@ -1,13 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-// FormRig GoF receiver for the Unity Editor.
-//
-// Watches FormRig's GoF folder and brings what FormRig sends to Unity (Send to Unity, which writes an FBX through
-// the Unity Humanoid export profile) into Assets/GoF, re-importing when the same rig is sent again. Entries for any
-// app in a format Unity reads (fbx, obj) are brought in too. gof.json carries skin, joints and profile for each
-// entry; a rigged FBX imports with its skeleton and skin, and the Rig tab can then be set to Humanoid.
-//
-// Put this file in any Editor folder of the project (Assets/Editor works). Tools > FormRig has Import from GoF,
-// Watch GoF and Set GoF Folder.
 
 using System;
 using System.IO;
@@ -50,7 +41,6 @@ public static class FormRigGoF
         EditorApplication.update += Tick;
     }
 
-    /// The GoF folder: the one set here, then FORMRIG_GOF, otherwise Formrig/GoF in the home folder (FormRig's data folder).
     public static string Folder
     {
         get
@@ -101,7 +91,6 @@ public static class FormRigGoF
         Check();
     }
 
-    /// Imports every entry for Unity (or any app) in a format Unity reads that is new or sent again. Returns how many.
     public static int Check()
     {
         string folder = Folder;

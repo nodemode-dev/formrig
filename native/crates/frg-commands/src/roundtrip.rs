@@ -14,6 +14,7 @@ pub struct Options {
     pub tolerance: f64,
     pub limit: Option<usize>,
     pub position_tolerance: f64,
+    pub per_position: bool,
 }
 
 #[derive(Default)]
@@ -597,6 +598,7 @@ pub struct Edit {
     pub rm: usize,
     pub rv: usize,
     pub change: f32,
+    pub follower: bool,
 }
 
 pub struct ShapeEdit {
@@ -714,6 +716,38 @@ pub fn analyse(orig: &Document, ret: &Document, extras: &Extras, record: Option<
         }
     }
     let tolerance = o.tolerance as f32;
+    let mut follows: Vec<bool> = vec![false; co.pos.len()];
+    if o.per_position {
+        let mut groups: HashMap<(u32, [u64; 3]), Vec<usize>> = HashMap::new();
+        for (i, p) in co.pos.iter().enumerate() {
+            groups.entry((co.at[i].0, p.to_array().map(f64::to_bits))).or_default().push(i);
+        }
+        let seen_of = |members: &Vec<usize>| -> Vec<usize> { members.iter().copied().filter(|m| best[*m].is_some()).collect() };
+        let keyed = groups.values().filter(|g| g.len() > 1).all(|members| {
+            let rows: Vec<Vec<(u32, f32)>> = seen_of(members)
+                .iter()
+                .filter_map(|m| best[*m])
+                .map(|(_, ri)| row(&ret.meshes[cr.at[ri as usize].0 as usize], cr.at[ri as usize].1 as usize, &key))
+                .collect();
+            rows.windows(2).all(|p| distance(&p[0], &p[1]) <= tolerance)
+        });
+        for members in groups.values().filter(|g| keyed && g.len() > 1) {
+            let seen: Vec<usize> = members.iter().copied().filter(|m| best[*m].is_some()).collect();
+            if seen.len() < 2 {
+                continue;
+            }
+            if seen.iter().all(|m| best[*m].is_some_and(|(d, _)| d > tolerance)) {
+                let first = seen.iter().copied().min().unwrap_or(seen[0]);
+                for m in seen.iter().filter(|m| **m != first) {
+                    follows[*m] = true;
+                }
+            } else {
+                for m in &seen {
+                    best[*m] = None;
+                }
+            }
+        }
+    }
     let mut edits = Vec::new();
     let mut hist = [0usize; 4];
     let mut touched: HashMap<String, usize> = HashMap::new();
@@ -732,6 +766,10 @@ pub fn analyse(orig: &Document, ret: &Document, extras: &Extras, record: Option<
         }
         let (rm, rv) = (cr.at[*ri as usize].0 as usize, cr.at[*ri as usize].1 as usize);
         let (om, ov) = (co.at[oi].0 as usize, co.at[oi].1 as usize);
+        if follows[oi] {
+            edits.push(Edit { om, ov, rm, rv, change: *d, follower: true });
+            continue;
+        }
         let orow = row(&orig.meshes[om], ov, &own);
         let rrow = row(&ret.meshes[rm], rv, &key);
         hist[if *d < 1e-3 { 0 } else if *d < 1e-2 { 1 } else if *d < 1e-1 { 2 } else { 3 }] += 1;
@@ -758,8 +796,10 @@ pub fn analyse(orig: &Document, ret: &Document, extras: &Extras, record: Option<
                 }
             }
         }
-        edits.push(Edit { om, ov, rm, rv, change: *d });
+        edits.push(Edit { om, ov, rm, rv, change: *d, follower: false });
     }
+    let twins = edits.iter().filter(|e| e.follower).count();
+    let edited = edits.len() - twins;
     let mut here = 0usize;
     if let Some(rec) = record {
         for (mi, m) in orig.meshes.iter().enumerate().filter(|(_, m)| m.skinned()) {
@@ -792,7 +832,10 @@ pub fn analyse(orig: &Document, ret: &Document, extras: &Extras, record: Option<
     if !added.is_empty() {
         warnings.push(format!("{} joints in the returned file are not in the open document; rows that use them cannot be applied", added.len()));
     }
-    let shown: Vec<Value> = edits.iter().take(LISTED).map(|e| json!({"mesh": e.om, "vertex": e.ov, "change": e.change})).collect();
+    if twins > 0 {
+        warnings.push(format!("{twins} vertices share a position with an edited vertex (a hard edge) and take its weights, because an FBX file holds one row per position"));
+    }
+    let shown: Vec<Value> = edits.iter().filter(|e| !e.follower).take(LISTED).map(|e| json!({"mesh": e.om, "vertex": e.ov, "change": e.change})).collect();
     let report = json!({
         "lined_up": lined_up,
         "reason": reason,
@@ -801,10 +844,10 @@ pub fn analyse(orig: &Document, ret: &Document, extras: &Extras, record: Option<
         "joints": {"original": oj.len(), "returned": rj.len(), "matched": joints.to_orig.iter().flatten().count(), "by_extras": by_count[0], "by_name": by_count[1], "by_position": by_count[2], "renamed": renamed, "added": added, "removed": removed, "bind_max_error": bind_max, "bind_relative_error": bind_rel, "worst": worst},
         "vertices": {"original": co.pos.len(), "returned": cr.pos.len(), "matched": matched, "unmatched": unmatched, "by": if index_path { "index" } else { "position" }, "split": cr.pos.len().saturating_sub(co.pos.len()), "uv": match flip { Some(true) => "flipped", Some(false) => "same", None => "unused" }},
         "rows": {
-            "compared": compared.len(), "edited": edits.len(), "unchanged": compared.len().saturating_sub(edits.len()), "influence_changed": influence_changed,
+            "compared": compared.len(), "edited": edited, "twins_following": twins, "unchanged": compared.len().saturating_sub(edits.len()), "influence_changed": influence_changed,
             "over_limit_skipped": over_limit.len(), "new_joint_rows": new_joint_rows, "also_edited_here": also_here,
             "histogram": {"1e-4..1e-3": hist[0], "1e-3..1e-2": hist[1], "1e-2..1e-1": hist[2], "1e-1..1": hist[3]},
-            "edited_vertices": shown, "edited_total": edits.len(),
+            "edited_vertices": shown, "edited_total": edited,
         },
         "joints_touched": joints_touched.iter().take(60).map(|(n, c)| json!({"joint": n, "rows": c})).collect::<Vec<_>>(),
         "shapes": shape_report,
@@ -895,6 +938,7 @@ fn compare_shapes(orig: &Document, ret: &Document, co: &Cloud, cr: &Cloud, vmap:
 #[derive(Default)]
 pub struct Applied {
     pub rows: usize,
+    pub twins: usize,
     pub skipped_new_joint: usize,
     pub clamped: usize,
     pub shapes: usize,
@@ -936,7 +980,11 @@ pub fn apply(doc: &mut Document, ret: &Document, a: &Analysis, shapes: bool, ori
             set.joints[e.ov] = joints;
             set.weights[e.ov] = weights;
         }
-        out.rows += 1;
+        if e.follower {
+            out.twins += 1;
+        } else {
+            out.rows += 1;
+        }
     }
     if shapes {
         for s in &a.shapes {

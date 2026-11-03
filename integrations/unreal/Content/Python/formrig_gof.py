@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-"""FormRig GoF receiver for the Unreal Editor.
-
-Watches FormRig's GoF folder and imports what FormRig sends to Unreal (Send to Unreal, which writes an FBX through the
-Unreal Mannequin export profile: Z up, centimetres, UE5 joint names) into /Game/GoF, replacing the asset when the
-same rig is sent again. A skinned entry imports as a skeletal mesh with its skeleton. Entries for any app in a format
-Unreal imports here (fbx, glb) are brought in too.
-
-Start it from the Python console with `import formrig_gof; formrig_gof.start()`, or let the init_unreal.py beside this
-file start it when the editor opens. Every Unreal call here is from Epic's Python API reference:
-unreal.register_slate_post_tick_callback, AssetImportTask, AssetToolsHelpers.get_asset_tools,
-AssetTools.import_asset_tasks, unreal.log and unreal.log_warning.
-"""
 
 import json
 import os
@@ -30,7 +18,6 @@ _state = {"handle": None, "elapsed": 0.0, "stamp": None}
 
 
 def gof_folder():
-    """FORMRIG_GOF when set, otherwise Formrig/GoF in the home folder (FormRig's data folder)."""
     folder = os.environ.get("FORMRIG_GOF", "").strip()
     return folder or os.path.join(os.path.expanduser("~"), "Formrig", "GoF")
 
@@ -54,7 +41,6 @@ def _save_seen(folder, seen):
 
 
 def entries(folder):
-    """gof.json's entries meant for Unreal (or for any app) in a format Unreal imports here."""
     try:
         with open(os.path.join(folder, "gof.json"), encoding="utf-8") as f:
             objects = json.load(f).get("objects", [])
@@ -64,7 +50,6 @@ def entries(folder):
 
 
 def import_entry(folder, entry):
-    """Import one GoF file into DESTINATION, replacing an earlier import of the same file. Returns the asset paths."""
     task = unreal.AssetImportTask()
     task.filename = os.path.join(folder, entry["file"])
     task.destination_path = DESTINATION
@@ -77,7 +62,6 @@ def import_entry(folder, entry):
 
 
 def check(folder=None):
-    """Import every Unreal entry that is new or was sent again since it was last imported. Returns how many."""
     folder = folder or gof_folder()
     seen = _load_seen(folder)
     done = 0
@@ -118,7 +102,6 @@ def _tick(delta):
 
 
 def start():
-    """Watch the GoF folder (once a second, on the editor's tick)."""
     if _state["handle"] is None:
         _state["stamp"] = None
         _state["handle"] = unreal.register_slate_post_tick_callback(_tick)
@@ -132,13 +115,11 @@ def stop():
 
 
 def data_folder():
-    """FORMRIG_DATA_DIR when set, otherwise Formrig in the home folder (where FormRig writes engine.json)."""
     folder = os.environ.get("FORMRIG_DATA_DIR", "").strip()
     return folder or os.path.join(os.path.expanduser("~"), "Formrig")
 
 
 def running_engine():
-    """The running FormRig's engine.json (port, return folder) or None."""
     try:
         with open(os.path.join(data_folder(), "engine.json"), encoding="utf-8") as f:
             info = json.load(f)
@@ -148,7 +129,6 @@ def running_engine():
 
 
 def _send_entry(folder, asset_name):
-    """The newest unreal entry of gof.json whose file name matches the asset, else the newest unreal entry."""
     best = None
     for entry in entries(folder):
         if entry.get("target") != "unreal":
@@ -203,7 +183,6 @@ def _export_fbx(asset, path):
 
 
 def _mark_glb(path, mark):
-    """Put FormRig's send-record id in asset.extras.formrig of the GLB (the Epic exporter has no extras option)."""
     with open(path, "rb") as f:
         data = f.read()
     if data[:4] != b"glTF":
@@ -246,11 +225,6 @@ def _hop(manifest, info):
 
 
 def send_back(asset_path=None, fbx=False):
-    """Export a skeletal mesh back to FormRig: a GLB (or an FBX when the glTF exporter fails or fbx is True), a
-    .frgreturn manifest and a gof.json entry in the Return folder. Returns the manifest path.
-
-    asset_path is the Content Browser path of the skeletal mesh (/Game/GoF/Name); without it the selected skeletal mesh is used.
-    """
     asset = _skeletal_mesh(asset_path)
     name = asset.get_name()
     folder = gof_folder()
@@ -295,7 +269,6 @@ def send_back(asset_path=None, fbx=False):
 
 
 def add_menu():
-    """Tools > FormRig > Send Edits Back, when the ToolMenus API is there (the Python console works without it)."""
     try:
         menus = unreal.ToolMenus.get()
         tools = menus.find_menu("LevelEditor.MainMenu.Tools")

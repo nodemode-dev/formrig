@@ -50,6 +50,7 @@ struct GridPlan {
 
 const SIDEWAYS_GOAL: f32 = 0.035;
 const MAX_PASSES: usize = 16;
+const RESCUE_PASSES: usize = 48;
 
 struct ChainPlan {
     name: String,
@@ -404,6 +405,7 @@ impl Sim {
                 let mut pass = 0usize;
                 loop {
                     pass += 1;
+                    let pull = if pass > MAX_PASSES { 1.0 } else { g.k };
                     for (li, (a, b)) in g.links.iter().enumerate() {
                         let (Some(_), Some(_)) = (&preds[*a], &preds[*b]) else { continue };
                         let d = nexts[*a] - nexts[*b];
@@ -411,7 +413,7 @@ impl Sim {
                         if dist < 1e-9 {
                             continue;
                         }
-                        let corr = d / dist * ((dist - g.rest[li][level]) * 0.5 * g.k);
+                        let corr = d / dist * ((dist - g.rest[li][level]) * 0.5 * pull);
                         nexts[*a] -= corr;
                         nexts[*b] += corr;
                     }
@@ -420,7 +422,7 @@ impl Sim {
                             nexts[k] = along(&chains[g.chains[k]].pairs[level], pr, nexts[k] - pr.pos);
                         }
                     }
-                    if pass >= g.iterations && (pass >= MAX_PASSES || spread(&g.links, &g.rest, level, &preds, |k| nexts[k]) <= SIDEWAYS_GOAL) {
+                    if pass >= g.iterations && (pass >= MAX_PASSES + RESCUE_PASSES || spread(&g.links, &g.rest, level, &preds, |k| nexts[k]) <= SIDEWAYS_GOAL) {
                         break;
                     }
                 }

@@ -1,15 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-// FormRig return path for the Unity Editor.
-//
-// Tools > FormRig > Send Edits Back writes the selected character (its SkinnedMeshRenderers) as a GLB with FormRig's
-// send-record id and puts it, with a .frgreturn manifest and a gof.json entry, in the Return folder of FormRig's GoF
-// folder. A running FormRig finds it within a second and shows what changed (weights per vertex row by joint, joints,
-// shapes); Apply there writes the edited rows into the open document as one undo step.
-//
-// The GLB is written here, with no package: positions, normals and bone matrices are mirrored on X (Unity is left
-// handed, glTF right handed, both face +Z), triangle winding is reversed, V is flipped, bone weights come from
-// Mesh.GetAllBoneWeights as float32 in up to two sets of four, bind matrices come from Mesh.bindposes unchanged apart
-// from the mirror, and each shape contributes its last frame (earlier frames are listed as in-betweens).
 
 using System;
 using System.Collections.Generic;
@@ -311,7 +300,6 @@ public static class FormRigReturn
         return c != 0 ? c : a.Key.CompareTo(b.Key);
     }
 
-    /// Writes the GLB, its .frgreturn manifest and the gof.json entry for the skinned meshes under root; returns the manifest path.
     public static string Export(GameObject root)
     {
         SkinnedMeshRenderer[] renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
