@@ -114,7 +114,8 @@ fn evaluate_schema() -> Value {
             "clip": {"type": "integer", "description": "Clip index sampled as the base pose."},
             "time": {"type": "number", "description": "Seconds into the clip."},
             "joints": {"type": "object", "description": "Joint index to {r: [x, y, z, w]}: a direct local rotation applied after the control rig."},
-            "compare": {"type": "boolean", "description": "With delta_mush, also report the largest distance to the bake routine, which keeps every bone of a vertex."}
+            "compare": {"type": "boolean", "description": "With delta_mush, also report the largest distance to the bake routine, which keeps every bone of a vertex."},
+            "morph_weights": {"type": "array", "items": {"type": "number"}, "description": "One weight for each morph target of the mesh, used instead of the weights the clip and drivers give. Morph targets move the vertices before skinning."}
         },
         "required": ["mesh", "method"],
         "additionalProperties": false
@@ -151,7 +152,12 @@ fn evaluate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let solved = frg_control::solve(doc, rig.as_ref(), &Input { over: &over, clip, joints: &joints }).map_err(|e| CommandError::new("pose_failed", e))?;
     let mut locals = solved.locals.clone();
     let morphs = frg_drive::apply(doc, &mut locals);
-    let weights = morphs.get(mi).cloned().unwrap_or_default();
+    let mut weights = morphs.get(mi).cloned().unwrap_or_default();
+    if let Some(list) = a.get("morph_weights").filter(|v| !v.is_null()) {
+        let count = doc.meshes[mi].morphs.len();
+        let given: Vec<f32> = list.as_array().filter(|l| l.len() == count && l.iter().all(Value::is_number)).map(|l| l.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect()).ok_or_else(|| bad(format!("morph_weights needs {count} numbers, one for each morph target of mesh {mi}")))?;
+        weights = given;
+    }
     let compare = a.get("compare").and_then(Value::as_bool).unwrap_or(false);
     let req = frg_drive::preview::Request { mesh: mi, method, iterations, step, compare };
     let out = frg_drive::preview::evaluate(doc, &locals, &weights, &req).map_err(|e| CommandError::new("evaluate_failed", e))?;
@@ -163,6 +169,9 @@ fn evaluate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         "positions": grid(&out.positions),
         "normals": grid(&out.normals),
         "engine_diff": out.engine_diff,
+        "morph_count": weights.iter().filter(|w| **w != 0.0).count(),
+        "pivot_near_ties": out.near_ties.len(),
+        "pivot_near_tie_vertices": u32s(&out.near_ties),
     }))
 }
 

@@ -74,6 +74,16 @@ def weights(joint: int = Query(-1, ge=-1, le=65535)) -> Response:
     return Response(content=data, media_type="application/octet-stream", headers=headers)
 
 
+@router.get("/preview_pack", dependencies=[Depends(require_window_read)])
+def preview_pack(mesh: int = Query(..., ge=0), iterations: int = Query(10), step: float = Query(0.5)) -> Response:
+    _guard()
+    try:
+        epoch, data = engine.preview_pack(mesh, iterations, step)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return Response(content=data, media_type="application/octet-stream", headers={"x-frg-epoch": str(epoch), "Cache-Control": "no-store"})
+
+
 @router.post("/upload", dependencies=[Depends(require_window)])
 async def upload(request: Request, file: UploadFile, purpose: str = Query("open", pattern="^(open|clip)$")) -> dict:
     _guard()

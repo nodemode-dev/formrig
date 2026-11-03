@@ -102,6 +102,15 @@ fn flat(m: [[f32; 4]; 4]) -> [f32; 16] {
     out
 }
 
+fn specular_textures(bytes: &[u8]) -> Vec<Option<usize>> {
+    let json: Vec<u8> = match gltf::Glb::from_slice(bytes) {
+        Ok(g) => g.json.to_vec(),
+        Err(_) => bytes.to_vec(),
+    };
+    let Ok(root) = serde_json::from_slice::<serde_json::Value>(&json) else { return Vec::new() };
+    root["materials"].as_array().map_or(Vec::new(), |list| list.iter().map(|m| m["extensions"]["KHR_materials_specular"]["specularColorTexture"]["index"].as_u64().map(|i| i as usize)).collect())
+}
+
 pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
     let g = gltf::Gltf::from_slice(bytes).map_err(|e| format!("not a valid glTF file: {e}"))?;
     let buffers = load_buffers(&g, dir)?;
@@ -129,6 +138,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         image_slot.insert(key, slot);
         slot
     };
+    let specular = specular_textures(bytes);
     for m in src.materials() {
         let pbr = m.pbr_metallic_roughness();
         let base_tex = pick(&mut doc, pbr.base_color_texture().map(|t| t.texture()));
@@ -136,7 +146,15 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         let normal_tex = pick(&mut doc, m.normal_texture().map(|t| t.texture()));
         let emissive_tex = pick(&mut doc, m.emissive_texture().map(|t| t.texture()));
         let occlusion_tex = pick(&mut doc, m.occlusion_texture().map(|t| t.texture()));
-        doc.materials.push(Material { name: m.name().unwrap_or("").to_string(), base_color: pbr.base_color_factor(), emissive: m.emissive_factor(), base_tex, normal_tex, emissive_tex, occlusion_tex, metal_rough_tex });
+        let specular_color_tex = specular.get(m.index().unwrap_or(usize::MAX)).copied().flatten().and_then(|t| pick(&mut doc, src.textures().nth(t)));
+        doc.materials.push(Material { name: m.name().unwrap_or("").to_string(), base_color: pbr.base_color_factor(), emissive: m.emissive_factor(), base_tex, normal_tex, emissive_tex, occlusion_tex, metal_rough_tex, specular_color_tex });
+    }
+    for image in src.images() {
+        if !image_slot.contains_key(&image.index()) {
+            if let Ok(img) = read_image(&image, &buffers, dir) {
+                doc.images.push(img);
+            }
+        }
     }
     for n in src.nodes() {
         let (t, r, s) = n.transform().decomposed();
@@ -268,6 +286,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         for (ai, anim) in src.animations().enumerate() {
             let mut found: std::collections::BTreeMap<usize, Keys> = std::collections::BTreeMap::new();
             let mut weighted: Vec<(usize, Vec<f32>, Vec<f32>)> = Vec::new();
+            let mut scaled: std::collections::BTreeMap<usize, (Vec<f32>, Vec<[f32; 3]>)> = std::collections::BTreeMap::new();
             for channel in anim.channels() {
                 let node = channel.target().node().index();
                 if channel.target().property() == gltf::animation::Property::MorphTargetWeights {
@@ -310,6 +329,13 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                             slot.2 = values;
                         }
                     }
+                    Some(gltf::animation::util::ReadOutputs::Scales(sc)) if channel.target().property() == gltf::animation::Property::Scale => {
+                        let all: Vec<[f32; 3]> = sc.collect();
+                        let values: Vec<[f32; 3]> = if cubic { all.iter().skip(1).step_by(3).copied().collect() } else { all };
+                        if values.len() == times.len() {
+                            scaled.insert(node, (times, values));
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -325,6 +351,13 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                 clip.duration = clip.duration.max(times[times.len() - 1]);
                 clip.tracks.push(Track { joint: doc.nodes[node].name.clone(), times, rotations, translations });
             }
+            for (node, (times, scales)) in scaled {
+                if times.is_empty() {
+                    continue;
+                }
+                clip.duration = clip.duration.max(times[times.len() - 1]);
+                clip.scales.push(frg_core::ScaleTrack { joint: doc.nodes[node].name.clone(), times, scales });
+            }
             for (node, times, values) in weighted {
                 let count = values.len() / times.len();
                 for mi in doc.nodes[node].meshes.clone() {
@@ -335,7 +368,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                     clip.morphs.push(frg_core::MorphTrack { mesh: mi, times: times.clone(), weights: values.chunks(count).map(<[f32]>::to_vec).collect() });
                 }
             }
-            if !clip.tracks.is_empty() || !clip.morphs.is_empty() {
+            if !clip.tracks.is_empty() || !clip.morphs.is_empty() || !clip.scales.is_empty() {
                 doc.clips.push(clip);
             }
         }

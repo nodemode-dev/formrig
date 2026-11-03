@@ -86,6 +86,7 @@ pub struct Session {
     pub history: History,
     pub epoch: u64,
     pub spring: frg_spring::Sim,
+    pub weight_clip: Option<frg_weights::Clip>,
 }
 
 impl Session {
@@ -100,6 +101,7 @@ impl Session {
     pub fn reset(&mut self, next: Document) {
         self.doc = next;
         self.history.clear();
+        self.weight_clip = None;
         self.epoch += 1;
     }
 }

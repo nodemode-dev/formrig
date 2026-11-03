@@ -1,10 +1,6 @@
-use std::sync::Mutex;
-
 use frg_core::Document;
-use frg_weights::{Align, Assoc, Clip, Fail, Gradient, Missing, Mode, Norm, PasteMode, PasteOpts, Pass, Pick, Split, Stats, Target, TransferOptions};
+use frg_weights::{Align, Assoc, Fail, Gradient, InpaintMode, Missing, Mode, Norm, PasteMode, PasteOpts, Pass, Pick, Split, Stats, Target, TransferOptions};
 use serde_json::{json, Value};
-
-static CLIP: Mutex<Option<Clip>> = Mutex::new(None);
 
 use crate::doc_cmds::summary_of;
 use crate::{args, Command, CommandError, Group, Session, READ, SET, WRITE, DESTROY};
@@ -379,6 +375,20 @@ fn move_weights(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     run(s, "Move Weights", |doc| frg_weights::move_weights(doc, &pick, source, &targets, amount, split, respect))
 }
 
+fn source_meshes_schema() -> Value {
+    json!({"type": "object", "properties": {"file": {"type": "string", "description": "Absolute path of the model file to list."}}, "required": ["file"], "additionalProperties": false})
+}
+
+fn source_meshes(_s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    let path = args::file_path(a, "file", None)?;
+    if !std::path::Path::new(&path).is_file() {
+        return Err(CommandError::new("not_found", format!("{path} is not a file on disk")));
+    }
+    let doc = frg_io::import_file(&path).map_err(|e| CommandError::new("import_failed", format!("{path} could not be read: {e}")))?;
+    let meshes: Vec<Value> = doc.meshes.iter().enumerate().map(|(i, m)| json!({"index": i, "name": m.name, "vertices": m.vertex_count(), "skinned": m.skinned()})).collect();
+    Ok(json!({"meshes": meshes}))
+}
+
 fn copy_schema() -> Value {
     with_props(json!({}), &["mesh"])
 }
@@ -389,7 +399,7 @@ fn copy(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let clip = frg_weights::copy(&s.doc, &pick).map_err(conv)?;
     let rows = clip.rows.len();
     let mesh = clip.mesh;
-    *CLIP.lock().unwrap_or_else(|e| e.into_inner()) = Some(clip);
+    s.weight_clip = Some(clip);
     let mut out = summary_of(s);
     out["weights"] = json!({"changed": 0, "skipped": 0, "locks": s.doc.skin_locks});
     out["rows"] = json!(rows);
@@ -424,7 +434,7 @@ fn paste(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         Some(_) => uint(a, "row")?,
     };
     let opts = PasteOpts { mode, row, tolerance: num(a, "position_tolerance", 0.0, 1.0, Some(0.001))?, missing, respect_locks: flag(a, "respect_locks", true)? };
-    let clip = CLIP.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or_else(|| CommandError::new("empty_buffer", "copy some weights first"))?;
+    let clip = s.weight_clip.clone().ok_or_else(|| CommandError::new("empty_buffer", "copy some weights first"))?;
     run(s, "Paste Weights", |doc| frg_weights::paste(doc, &clip, &pick, &opts))
 }
 
@@ -440,6 +450,8 @@ fn transfer_schema() -> Value {
             "max_normal_angle": {"type": "number", "description": "Degrees, default 35."},
             "flip_normals_pass": {"type": "boolean"},
             "inpaint": {"type": "boolean", "description": "Default true. Fills unmatched vertices from the matched ones."},
+            "inpaint_mode": {"type": "string", "enum": ["harmonic", "paper"], "description": "Default harmonic: each connected piece is solved on its own with non-negative cotangent weights, so filled weights stay between the matched ones, and a piece without any match takes one shared row. paper is the earlier bi-Laplacian solve, kept for comparison."},
+            "uv_islands": {"type": "boolean", "description": "Default true. With uv_space: pair each target UV island with one source island, then let the 3D distance decide among overlapped candidates. False takes the nearest in 3D among all triangles that contain the UV."},
             "smooth_iterations": {"type": "integer", "description": "0..20, default 3, on unmatched vertices only."},
             "influence_association": {"type": "array", "description": "Passes in order: name, hierarchy, closest_joint, closest_bone. Default name, hierarchy, closest_joint."},
             "per_component": {"type": "boolean", "description": "Default true."},
@@ -481,6 +493,11 @@ fn transfer(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         max_normal_angle: num(a, "max_normal_angle", 1.0, 180.0, Some(35.0))?,
         flip_normals_pass: flag(a, "flip_normals_pass", false)?,
         inpaint: flag(a, "inpaint", true)?,
+        inpaint_mode: match a.get("inpaint_mode") {
+            None | Some(Value::Null) => InpaintMode::Harmonic,
+            Some(v) => v.as_str().and_then(InpaintMode::parse).ok_or_else(|| bad("inpaint_mode must be harmonic or paper"))?,
+        },
+        uv_islands: flag(a, "uv_islands", true)?,
         smooth_iterations: num(a, "smooth_iterations", 0.0, 20.0, Some(3.0))? as usize,
         passes,
         per_component: flag(a, "per_component", true)?,
@@ -521,6 +538,12 @@ fn transfer(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     out["aligned_scale"] = json!(report.aligned_scale);
     out["unmapped"] = json!(report.unmapped);
     out["warnings"] = json!(report.warnings);
+    out["inpaint_mode"] = json!(report.inpaint_mode);
+    out["low_confidence_components"] = json!(report.low_confidence);
+    out["component_report"] = json!(report.components_detail.iter().take(40).map(|c| json!({"vertices": c.vertices, "matched": c.matched, "unknown": c.unknown, "min_before_clamp": c.min_before_clamp, "rigid": c.rigid})).collect::<Vec<_>>());
+    if let Some(uv) = &report.uv {
+        out["uv"] = json!({"source_islands": uv.source_islands, "target_islands": uv.target_islands, "paired": uv.paired, "mirrored_islands": uv.mirrored_islands, "overlapped_islands": uv.overlapped_islands, "target_mirrored_islands": uv.target_mirrored_islands, "ambiguous": uv.ambiguous, "unmatched": uv.unmatched, "rejected_far": uv.rejected_far, "overlap_decided": uv.overlap_decided});
+    }
     out["influence_map"] = json!(report.map.iter().map(|m| json!({"source": m.source, "target": m.target, "pass": m.pass})).collect::<Vec<_>>());
     if flag(a, "list_unmatched", false)? {
         out["unmatched_vertices"] = json!(report.unmatched_vertices);
@@ -638,7 +661,8 @@ pub(crate) fn commands() -> Vec<Command> {
         Command { id: "weights.at", mcp: "weights_at", group: Group::Skin, label: "Weights At Vertex", description: "The influences of one vertex, largest first, plus the locked joints.", keys: &[], hints: READ, schema: at_schema, run: at },
         Command { id: "weights.hammer", mcp: "weights_hammer", group: Group::Skin, label: "Hammer Weights", description: "Give the selected vertices the weights of their unselected neighbours (uniform average), filling larger selections from the border inward. Locked joints keep their weights; one undo step.", keys: &[], hints: WRITE, schema: hammer_schema, run: hammer },
         Command { id: "weights.move", mcp: "weights_move", group: Group::Skin, label: "Move Weights", description: "Move weight from one joint to one or more target joints on the chosen vertices, split in proportion to what the targets already hold or equally. Locked targets receive nothing; one undo step.", keys: &[], hints: WRITE, schema: move_schema, run: move_weights },
-        Command { id: "weights.copy", mcp: "weights_copy", group: Group::Skin, label: "Copy Weights", description: "Store the weights of the chosen vertices (with their positions) in the engine session for a later paste. Changes nothing in the document.", keys: &[], hints: READ, schema: copy_schema, run: copy },
+        Command { id: "weights.source_meshes", mcp: "weights_source_meshes", group: Group::Skin, label: "List Source Meshes", description: "The meshes of a model file on disk (index, name, vertices, skinned), in the order weights.transfer uses for source_mesh. The file is read, not opened.", keys: &[], hints: READ, schema: source_meshes_schema, run: source_meshes },
+        Command { id: "weights.copy",mcp: "weights_copy", group: Group::Skin, label: "Copy Weights", description: "Store the weights of the chosen vertices (with their positions) in the engine session for a later paste. Changes nothing in the document.", keys: &[], hints: READ, schema: copy_schema, run: copy },
         Command { id: "weights.paste", mcp: "weights_paste", group: Group::Skin, label: "Paste Weights", description: "Paste the copied weights onto vertices: one row to all, by vertex number, or onto the nearest vertex by position. A copied joint missing from the skeleton is an error unless told to drop or fold it. One undo step.", keys: &[], hints: WRITE, schema: paste_schema, run: paste },
         Command { id: "weights.transfer", mcp: "weights_transfer", group: Group::Skin, label: "Transfer Weights", description: "Transfer skin weights from a source mesh (this document or another file) to a target mesh by closest point, then inpaint what did not match with a cotangent Laplacian solve per connected component. Influences match by name, hierarchy, then closest joint. Reports the matched fraction and the influence map; one undo step.", keys: &[], hints: WRITE, schema: transfer_schema, run: transfer },
         Command { id: "weights.gradient", mcp: "weights_gradient", group: Group::Skin, label: "Weight Gradient", description: "Apply a linear or radial weight gradient for one joint between two points, mixed with the existing weights by strength. Locked joints are untouched; one undo step.", keys: &[], hints: WRITE, schema: gradient_schema, run: gradient },

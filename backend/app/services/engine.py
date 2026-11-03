@@ -81,6 +81,12 @@ def glb() -> tuple[int, bytes]:
         return _epoch, bytes(_engine.glb())
 
 
+def preview_pack(mesh: int, iterations: int, step: float) -> tuple[int, bytes]:
+    _require()
+    with _lock:
+        return _epoch, bytes(_engine.preview_pack(mesh, iterations, step))
+
+
 def weights(joint: int) -> tuple[int, list[int], bytes]:
     _require()
     with _lock:

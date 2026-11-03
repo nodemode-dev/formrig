@@ -60,7 +60,9 @@ export class DeformPreview implements MeshHost {
         nrm: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
         idx: new Float32Array(12),
         wgt: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+        morphs: { pos: [new Float32Array(9)], nrm: null },
       };
+      const morph = { count: 1, idx: new Float32Array(32), w: new Float32Array(32) };
       const chain = new MeshChain(this.renderer, geo);
       const bones = new THREE.DataTexture(new Float32Array(64).map((_, i) => (i % 5 === 0 ? 1 : 0)), 4, 4, THREE.RGBAFormat, THREE.FloatType);
       bones.needsUpdate = true;
@@ -75,7 +77,7 @@ export class DeformPreview implements MeshHost {
       chain.setPack(fake, toSkinSpace(fake, new THREE.Matrix4()));
       const dq = placeholder();
       for (const skinMode of [0, 1] as const) {
-        for (const dm of [false, true]) chain.run({ skinMode, hasScale: 0, dm, heat: true, boneTexture: bones, dqTexture: dq });
+        for (const dm of [false, true]) chain.run({ skinMode, hasScale: 0, dm, heat: true, boneTexture: bones, dqTexture: dq, morph });
       }
       bones.dispose();
       dq.dispose();

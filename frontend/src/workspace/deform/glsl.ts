@@ -28,18 +28,10 @@ void dfDqBlend( highp sampler2D tex, vec4 idx, vec4 wt, out vec4 R, out vec3 T, 
 	R = vec4( 0.0, 0.0, 0.0, 1.0 );
 	T = vec3( 0.0 );
 	scaled = 0.0;
-	float best = 0.0;
-	int lead = -1;
-	for ( int k = 0; k < 4; k ++ ) {
-		if ( wt[ k ] > 0.0 && wt[ k ] >= best ) {
-			best = wt[ k ];
-			lead = k;
-		}
-	}
-	if ( lead < 0 ) return;
+	if ( wt[ 0 ] <= 0.0 ) return;
 	vec4 pr, pd;
 	float pf;
-	dfDqFetch( tex, idx[ lead ], pr, pd, pf );
+	dfDqFetch( tex, idx[ 0 ], pr, pd, pf );
 	vec4 sr = vec4( 0.0 );
 	vec4 sd = vec4( 0.0 );
 	float flagSum = 0.0;
@@ -144,6 +136,8 @@ varying float vHeat;
 	attribute float aWeld;
 	attribute vec3 aDelta;
 	attribute vec3 aNLocal;
+	attribute vec4 aDqIdx;
+	attribute vec4 aDqWgt;
 
 	${COMMON}
 
@@ -176,7 +170,7 @@ const BASE = /* glsl */`
 	vec3 dfP = vec3( 0.0 );
 	vec4 dfRq = vec4( 0.0, 0.0, 0.0, 1.0 );
 	if ( uDeformMode > 0.5 && uDeformMode < 1.5 ) {
-		dfDqBlend( uDqTex, skinIndex, skinWeight, dfQ, dfT, dfScaled );
+		dfDqBlend( uDqTex, aDqIdx, aDqWgt, dfQ, dfT, dfScaled );
 	} else if ( uDeformMode > 1.5 ) {
 		dfP = texelFetch( uDmPos, dfWeld( uDmPos ), 0 ).xyz;
 		dfRq = texelFetch( uDmR, dfWeld( uDmR ), 0 );
@@ -225,7 +219,8 @@ const POSITION = /* glsl */`
 		vec3 dqP = ( bindMatrixInverse * vec4( dfQrot( dfQ, ( bindMatrix * vec4( dfRest, 1.0 ) ).xyz ) + dfT, 1.0 ) ).xyz;
 		transformed = dfLinear ? mix( dqP, transformed, dfScaled ) : dqP;
 	} else if ( uDeformMode > 1.5 ) {
-		transformed = ( bindMatrixInverse * vec4( dfP + dfQrot( dfRq, aDelta ), 1.0 ) ).xyz;
+		vec3 dfOff = ( bindMatrix * vec4( dfRest - position, 0.0 ) ).xyz;
+		transformed = ( bindMatrixInverse * vec4( dfP + dfQrot( dfRq, aDelta + dfOff ), 1.0 ) ).xyz;
 	}
 
 #endif
@@ -265,6 +260,7 @@ const HEAD = /* glsl */`
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+precision highp sampler2DArray;
 `;
 
 export const PASS_VERTEX = /* glsl */`
@@ -295,6 +291,49 @@ vec4 dfGet( highp sampler2D s, int id ) {
 int dfNeighbour( highp sampler2D list, int k ) {
 	vec4 t = texelFetch( list, dfAt( k >> 2 ), 0 );
 	return int( t[ k & 3 ] + 0.5 );
+}
+`;
+
+export const MORPH_ACTIVE = 32;
+
+export const PASS_MORPH = /* glsl */`${HEAD}
+uniform sampler2D tPos;
+uniform sampler2D tNrm;
+uniform sampler2DArray tMorph;
+uniform sampler2DArray tMorphN;
+uniform float uActive;
+uniform float uHasN;
+uniform float uMorphIdx[ ${MORPH_ACTIVE} ];
+uniform float uMorphW[ ${MORPH_ACTIVE} ];
+${INDEX}
+layout( location = 0 ) out highp vec4 oPos;
+layout( location = 1 ) out highp vec4 oNrm;
+layout( location = 2 ) out highp vec4 oOff;
+
+void main() {
+	int id = dfId();
+	if ( float( id ) >= uCount ) {
+		oPos = vec4( 0.0 );
+		oNrm = vec4( 0.0, 1.0, 0.0, 0.0 );
+		oOff = vec4( 0.0 );
+		return;
+	}
+	vec3 v = dfGet( tPos, id ).xyz;
+	vec3 n = dfGet( tNrm, id ).xyz;
+	ivec2 c = dfAt( id );
+	vec3 off = vec3( 0.0 );
+	vec3 noff = vec3( 0.0 );
+	int count = int( uActive + 0.5 );
+	for ( int k = 0; k < ${MORPH_ACTIVE}; k ++ ) {
+		if ( k >= count ) break;
+		int layer = int( uMorphIdx[ k ] + 0.5 );
+		off += texelFetch( tMorph, ivec3( c, layer ), 0 ).xyz * uMorphW[ k ];
+		if ( uHasN > 0.5 ) noff += texelFetch( tMorphN, ivec3( c, layer ), 0 ).xyz * uMorphW[ k ];
+	}
+	vec3 nn = n + noff;
+	oPos = vec4( v + off, 1.0 );
+	oNrm = vec4( length( nn ) > 0.0 ? normalize( nn ) : n, 0.0 );
+	oOff = vec4( off, 0.0 );
 }
 `;
 
@@ -364,6 +403,8 @@ export const PASS_DDM = /* glsl */`${HEAD}
 uniform sampler2D tOmega;
 uniform sampler2D tSm;
 uniform sampler2D tDelta;
+uniform sampler2D tOff;
+uniform float uHasOff;
 uniform sampler2D boneTexture;
 uniform float uKeep;
 ${INDEX}
@@ -389,6 +430,7 @@ void main() {
 	}
 	vec3 p = dfGet( tSm, id ).xyz;
 	vec3 d = dfGet( tDelta, id ).xyz;
+	if ( uHasOff > 0.5 ) d += dfGet( tOff, id ).xyz;
 	int keep = int( uKeep + 0.5 );
 	vec3 c0 = vec3( 0.0 );
 	vec3 c1 = vec3( 0.0 );
@@ -474,6 +516,8 @@ uniform sampler2D tQ;
 uniform sampler2D tR;
 uniform sampler2D tDelta;
 uniform sampler2D tNLocal;
+uniform sampler2D tOff;
+uniform float uHasOff;
 ${INDEX}
 ${COMMON}
 layout( location = 0 ) out highp vec4 oPos;
@@ -489,7 +533,9 @@ void main() {
 	int rep = int( dfGet( tRep, id ).x + 0.5 );
 	vec3 q = dfGet( tQ, rep ).xyz;
 	vec4 r = dfGet( tR, rep );
-	oPos = vec4( q + dfQrot( r, dfGet( tDelta, id ).xyz ), 1.0 );
+	vec3 d = dfGet( tDelta, id ).xyz;
+	if ( uHasOff > 0.5 ) d += dfGet( tOff, id ).xyz;
+	oPos = vec4( q + dfQrot( r, d ), 1.0 );
 	oNrm = vec4( dfQrot( r, dfGet( tNLocal, id ).xyz ), 0.0 );
 }
 `;

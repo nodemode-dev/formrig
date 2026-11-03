@@ -70,6 +70,14 @@ impl Engine {
         Ok(PyBytes::new(py, &bytes.map_err(PyValueError::new_err)?))
     }
 
+    fn preview_pack<'py>(&self, py: Python<'py>, mesh: usize, iterations: usize, step: f32) -> PyResult<Bound<'py, PyBytes>> {
+        let bytes = {
+            let session = self.session.lock().unwrap_or_else(|e| e.into_inner());
+            guarded(|| frg_drive::preview::pack_bytes(&session.doc, mesh, iterations, step), |detail| Err(format!("the engine hit an internal error: {detail}")))
+        };
+        Ok(PyBytes::new(py, &bytes.map_err(PyValueError::new_err)?))
+    }
+
     fn weight_counts(&self) -> PyResult<Vec<usize>> {
         let session = self.session.lock().unwrap_or_else(|e| e.into_inner());
         Ok(frg_weights::counts(&session.doc))

@@ -19,11 +19,12 @@ pub struct Material {
     pub emissive_tex: Option<usize>,
     pub occlusion_tex: Option<usize>,
     pub metal_rough_tex: Option<usize>,
+    pub specular_color_tex: Option<usize>,
 }
 
 impl Default for Material {
     fn default() -> Self {
-        Material { name: String::new(), base_color: [0.8, 0.8, 0.8, 1.0], emissive: [0.0; 3], base_tex: None, normal_tex: None, emissive_tex: None, occlusion_tex: None, metal_rough_tex: None }
+        Material { name: String::new(), base_color: [0.8, 0.8, 0.8, 1.0], emissive: [0.0; 3], base_tex: None, normal_tex: None, emissive_tex: None, occlusion_tex: None, metal_rough_tex: None, specular_color_tex: None }
     }
 }
 

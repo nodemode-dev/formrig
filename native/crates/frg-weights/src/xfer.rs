@@ -7,6 +7,7 @@ use crate::infl::{self, finalize, read, Fill, Infl};
 use crate::ops::{bad, close, fail, store, Fail, Stats};
 use crate::sparse;
 use crate::topo::{diagonal, Topo};
+use crate::uvisl::{islands, Islands};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Assoc {
@@ -24,6 +25,29 @@ impl Assoc {
             "ray_cast" => Some(Assoc::RayCast),
             "uv_space" => Some(Assoc::UvSpace),
             _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InpaintMode {
+    Harmonic,
+    Paper,
+}
+
+impl InpaintMode {
+    pub fn parse(text: &str) -> Option<InpaintMode> {
+        match text {
+            "harmonic" => Some(InpaintMode::Harmonic),
+            "paper" => Some(InpaintMode::Paper),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            InpaintMode::Harmonic => "harmonic",
+            InpaintMode::Paper => "paper",
         }
     }
 }
@@ -155,6 +179,8 @@ pub struct Options {
     pub max_normal_angle: f32,
     pub flip_normals_pass: bool,
     pub inpaint: bool,
+    pub inpaint_mode: InpaintMode,
+    pub uv_islands: bool,
     pub smooth_iterations: usize,
     pub passes: Vec<Pass>,
     pub per_component: bool,
@@ -171,8 +197,35 @@ pub struct MapEntry {
     pub pass: &'static str,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct CompReport {
+    pub vertices: usize,
+    pub matched: usize,
+    pub unknown: usize,
+    pub min_before_clamp: f32,
+    pub rigid: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct UvReport {
+    pub source_islands: usize,
+    pub target_islands: usize,
+    pub paired: usize,
+    pub mirrored_islands: usize,
+    pub overlapped_islands: usize,
+    pub target_mirrored_islands: usize,
+    pub ambiguous: usize,
+    pub unmatched: usize,
+    pub rejected_far: usize,
+    pub overlap_decided: usize,
+}
+
 #[derive(Debug, Default)]
 pub struct Report {
+    pub inpaint_mode: &'static str,
+    pub low_confidence: usize,
+    pub components_detail: Vec<CompReport>,
+    pub uv: Option<UvReport>,
     pub vertices: usize,
     pub matched: usize,
     pub matched_fraction: f32,
@@ -639,6 +692,104 @@ impl UvGrid {
     }
 }
 
+struct UvJob<'a> {
+    grid: &'a UvGrid,
+    suvs: &'a [[f32; 2]],
+    stris: &'a [[u32; 3]],
+    surf: &'a Surface,
+    sisl: &'a Islands,
+    tisl: &'a Islands,
+    tuvs: &'a [[f32; 2]],
+    tpos: &'a [Vec3],
+    tn: &'a [Vec3],
+    maxd: f32,
+    diag: f32,
+}
+
+fn uv_match(job: &UvJob, reps: &[usize]) -> (HashMap<usize, (usize, [f32; 3])>, UvReport) {
+    let mut report = UvReport {
+        source_islands: job.sisl.count,
+        target_islands: job.tisl.count,
+        mirrored_islands: job.sisl.mirrored.iter().filter(|m| **m).count(),
+        overlapped_islands: job.sisl.overlapped.iter().filter(|m| **m).count(),
+        target_mirrored_islands: job.tisl.mirrored.iter().filter(|m| **m).count(),
+        ..UvReport::default()
+    };
+    let point = |ti: usize, b: [f32; 3]| -> Vec3 {
+        let q = job.surf.tri_points(ti);
+        q[0] * b[0] + q[1] * b[1] + q[2] * b[2]
+    };
+    let cands: Vec<Vec<(usize, [f32; 3], f32)>> = reps
+        .iter()
+        .map(|r| job.grid.find(job.suvs, job.stris, job.tuvs[*r]).into_iter().map(|(ti, b)| (ti, b, (point(ti, b) - job.tpos[*r]).length())).collect())
+        .collect();
+    let mut stat: HashMap<(u32, u32), (f64, u32)> = HashMap::new();
+    for (k, r) in reps.iter().enumerate() {
+        let t = job.tisl.of_vertex[*r];
+        for (ti, _, d) in &cands[k] {
+            let e = stat.entry((t, job.sisl.of_tri[*ti])).or_insert((0.0, 0));
+            e.0 += f64::from(*d);
+            e.1 += 1;
+        }
+    }
+    let mut pair: HashMap<u32, u32> = HashMap::new();
+    let mut by_target: HashMap<u32, Vec<(u32, f64, u32)>> = HashMap::new();
+    for ((t, s), (sum, count)) in &stat {
+        by_target.entry(*t).or_default().push((*s, sum / f64::from(*count), *count));
+    }
+    for (t, list) in &by_target {
+        let top = list.iter().map(|e| e.2).max().unwrap_or(0);
+        let best = list.iter().filter(|e| e.2 * 2 >= top).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+        if let Some(e) = best.filter(|e| e.1 <= f64::from(job.maxd)) {
+            pair.insert(*t, e.0);
+        }
+    }
+    report.paired = pair.len();
+    let tie = 1e-6 * job.diag;
+    let mut picks = HashMap::new();
+    for (k, r) in reps.iter().enumerate() {
+        let all = &cands[k];
+        if all.is_empty() {
+            report.unmatched += 1;
+            continue;
+        }
+        let dmin = all.iter().map(|e| e.2).fold(f32::INFINITY, f32::min);
+        let mut near: Vec<u32> = all.iter().filter(|e| e.2 <= dmin * 1.05 + tie).map(|e| job.sisl.of_tri[e.0]).collect();
+        near.sort_unstable();
+        near.dedup();
+        if near.len() > 1 {
+            report.ambiguous += 1;
+        }
+        let mut islands: Vec<u32> = all.iter().map(|e| job.sisl.of_tri[e.0]).collect();
+        islands.sort_unstable();
+        islands.dedup();
+        if islands.len() > 1 {
+            report.overlap_decided += 1;
+        }
+        let want = pair.get(&job.tisl.of_vertex[*r]).copied();
+        let mut set: Vec<&(usize, [f32; 3], f32)> = all.iter().filter(|e| Some(job.sisl.of_tri[e.0]) == want).collect();
+        if set.is_empty() {
+            set = all.iter().collect();
+        }
+        let best = set.into_iter().min_by(|a, b| {
+            if (a.2 - b.2).abs() <= tie {
+                let (na, nb) = (job.surf.fnrm[a.0].dot(job.tn[*r]), job.surf.fnrm[b.0].dot(job.tn[*r]));
+                nb.total_cmp(&na).then(a.0.cmp(&b.0))
+            } else {
+                a.2.total_cmp(&b.2)
+            }
+        });
+        match best {
+            Some(e) if e.2 <= job.maxd => {
+                picks.insert(*r, (e.0, e.1));
+            }
+            Some(_) => report.rejected_far += 1,
+            None => report.unmatched += 1,
+        }
+    }
+    (picks, report)
+}
+
 fn components(topo: &Topo, n: usize) -> Vec<Vec<u32>> {
     let mut seen = vec![false; n];
     let mut out = Vec::new();
@@ -780,6 +931,19 @@ pub fn transfer(doc: &mut Document, src: &Document, same_skeleton: bool, o: &Opt
         mix([&srows[t[0] as usize], &srows[t[1] as usize], &srows[t[2] as usize]], hit.bary)
     };
     let forced: HashSet<u32> = o.nomatch.iter().flat_map(|v| ttopo.members(*v)).map(|v| ttopo.rep[v as usize]).collect();
+    let uv_pick = match (&uv_data, o.uv_islands) {
+        (Some((grid, stris)), true) => {
+            let sflat: Vec<[f32; 3]> = surf.pos.iter().map(|p| p.to_array()).collect();
+            let sisl = islands(&surf.pos, &smesh.uvs, stris, diagonal(&sflat));
+            let tisl = islands(&tpos, &tmesh.uvs, &ttris, diag);
+            let reps: Vec<usize> = (0..n).filter(|r| ttopo.rep[*r] as usize == *r && !forced.contains(&(*r as u32))).collect();
+            let job = UvJob { grid, suvs: &smesh.uvs, stris, surf: &surf, sisl: &sisl, tisl: &tisl, tuvs: &tmesh.uvs, tpos: &tpos, tn: &tn, maxd, diag };
+            let (picks, uv_report) = uv_match(&job, &reps);
+            report.uv = Some(uv_report);
+            Some(picks)
+        }
+        _ => None,
+    };
     let mut rows: Vec<Infl> = vec![Vec::new(); n];
     let mut matched = vec![false; n];
     for r in 0..n {
@@ -803,13 +967,16 @@ pub fn transfer(doc: &mut Document, src: &Document, same_skeleton: bool, o: &Opt
             rows[r] = row_at(&h);
             matched[r] = true;
         } else if let Some((grid, tris)) = &uv_data {
-            let nearest = grid.find(&smesh.uvs, tris, tmesh.uvs[r]).into_iter().min_by(|a, b| {
-                let dist = |ti: usize| {
-                    let q = surf.tri_points(ti);
-                    (closest_on_triangle(tpos[r], q[0], q[1], q[2]).0 - tpos[r]).length()
-                };
-                dist(a.0).total_cmp(&dist(b.0))
-            });
+            let nearest = match &uv_pick {
+                Some(picks) => picks.get(&r).copied(),
+                None => grid.find(&smesh.uvs, tris, tmesh.uvs[r]).into_iter().min_by(|a, b| {
+                    let dist = |ti: usize| {
+                        let q = surf.tri_points(ti);
+                        (closest_on_triangle(tpos[r], q[0], q[1], q[2]).0 - tpos[r]).length()
+                    };
+                    dist(a.0).total_cmp(&dist(b.0))
+                }),
+            };
             if let Some((ti, bary)) = nearest {
                 let t = tris[ti];
                 rows[r] = mix([&srows[t[0] as usize], &srows[t[1] as usize], &srows[t[2] as usize]], bary);
@@ -844,6 +1011,7 @@ pub fn transfer(doc: &mut Document, src: &Document, same_skeleton: bool, o: &Opt
     let mut fallback_reps: Vec<u32> = Vec::new();
     let mut gave_up = vec![false; n];
     let mut inpainted_reps: Vec<u32> = Vec::new();
+    let mut rigid_pieces: Vec<Vec<u32>> = Vec::new();
     for (ci, comp) in comps.iter().enumerate() {
         let unknown: Vec<u32> = comp.iter().copied().filter(|v| !matched[*v as usize]).collect();
         if unknown.is_empty() {
@@ -852,6 +1020,11 @@ pub fn transfer(doc: &mut Document, src: &Document, same_skeleton: bool, o: &Opt
         let known: Vec<u32> = comp.iter().copied().filter(|v| matched[*v as usize]).collect();
         if known.is_empty() {
             report.orphan_components += 1;
+            report.low_confidence += 1;
+            report.components_detail.push(CompReport { vertices: comp.len(), matched: 0, unknown: unknown.len(), min_before_clamp: 0.0, rigid: o.inpaint_mode == InpaintMode::Harmonic });
+            if o.inpaint_mode == InpaintMode::Harmonic {
+                rigid_pieces.push(unknown.clone());
+            }
             fallback_reps.extend(unknown);
             continue;
         }
@@ -864,25 +1037,30 @@ pub fn transfer(doc: &mut Document, src: &Document, same_skeleton: bool, o: &Opt
         }
         let lpos: Vec<Vec3> = comp.iter().map(|v| tpos[*v as usize]).collect();
         let ltris: Vec<[u32; 3]> = tri_bucket[ci].iter().map(|t| [local[t[0] as usize], local[t[1] as usize], local[t[2] as usize]]).collect();
-        let ops = sparse::operators(&lpos, &ltris);
+        let paper = o.inpaint_mode == InpaintMode::Paper;
+        let ops = paper.then(|| sparse::operators(&lpos, &ltris));
+        let clamped = (!paper).then(|| sparse::clamped_laplacian(&lpos, &ltris));
+        let lap: &sparse::Csr = ops.as_ref().map(|p| &p.lap).or(clamped.as_ref()).ok_or_else(|| fail("internal", "no Laplacian was built"))?;
         let mut uidx = vec![u32::MAX; comp.len()];
         let ulist: Vec<usize> = (0..comp.len()).filter(|i| !matched[comp[*i] as usize]).collect();
         for (k, i) in ulist.iter().enumerate() {
             uidx[*i] = k as u32;
         }
-        let dinv: Vec<f64> = ops.mass.iter().map(|m| 1.0 / m).collect();
+        let dinv: Vec<f64> = ops.as_ref().map_or(Vec::new(), |p| p.mass.iter().map(|m| 1.0 / m).collect());
         let mut t: Vec<(u32, u32, f64)> = Vec::new();
         for (ui, i) in ulist.iter().enumerate() {
-            for (j, v) in ops.lap.row(*i) {
+            for (j, v) in lap.row(*i) {
                 if uidx[j] != u32::MAX {
                     t.push((ui as u32, uidx[j], v));
                 }
             }
-            for (k, lik) in ops.lap.row(*i) {
-                let f = lik * dinv[k];
-                for (j, lkj) in ops.lap.row(k) {
-                    if uidx[j] != u32::MAX {
-                        t.push((ui as u32, uidx[j], f * lkj));
+            if paper {
+                for (k, lik) in lap.row(*i) {
+                    let f = lik * dinv[k];
+                    for (j, lkj) in lap.row(k) {
+                        if uidx[j] != u32::MAX {
+                            t.push((ui as u32, uidx[j], f * lkj));
+                        }
                     }
                 }
             }
@@ -898,22 +1076,32 @@ pub fn transfer(doc: &mut Document, src: &Document, same_skeleton: bool, o: &Opt
                 w[local[*v as usize] as usize] = infl::channel(&rows[*v as usize], *c) as f64;
             }
             let mut lw = vec![0f64; comp.len()];
-            ops.lap.mul(&w, &mut lw);
-            let s: Vec<f64> = lw.iter().zip(&dinv).map(|(a, b)| a * b).collect();
-            let mut ls = vec![0f64; comp.len()];
-            ops.lap.mul(&s, &mut ls);
-            rhs.push(ulist.iter().map(|i| -(lw[*i] + ls[*i])).collect());
+            lap.mul(&w, &mut lw);
+            if paper {
+                let s: Vec<f64> = lw.iter().zip(&dinv).map(|(a, b)| a * b).collect();
+                let mut ls = vec![0f64; comp.len()];
+                lap.mul(&s, &mut ls);
+                rhs.push(ulist.iter().map(|i| -(lw[*i] + ls[*i])).collect());
+            } else {
+                rhs.push(ulist.iter().map(|i| -lw[*i]).collect());
+            }
         }
         let sol = sparse::solve(&q, &rhs);
+        let mut here = f32::INFINITY;
         let mut fresh: Vec<Infl> = vec![Vec::new(); ulist.len()];
         for (ci2, c) in cols.iter().enumerate() {
             for (k, x) in sol[ci2].iter().enumerate() {
-                min_before = min_before.min(*x as f32);
+                here = here.min(*x as f32);
                 if *x > 0.0 {
                     fresh[k].push((*c, *x as f32));
                 }
             }
         }
+        min_before = min_before.min(here);
+        if known.len() < 3 {
+            report.low_confidence += 1;
+        }
+        report.components_detail.push(CompReport { vertices: comp.len(), matched: known.len(), unknown: ulist.len(), min_before_clamp: if here.is_finite() { here } else { 0.0 }, rigid: false });
         for (k, i) in ulist.iter().enumerate() {
             let v = comp[*i];
             let sum: f32 = fresh[k].iter().map(|e| e.1).sum();
@@ -965,6 +1153,21 @@ pub fn transfer(doc: &mut Document, src: &Document, same_skeleton: bool, o: &Opt
                 None => nearest_joint_row(p, &src_joint_pos, &jm.to).unwrap_or_default(),
             };
         }
+        for piece in &rigid_pieces {
+            let mut acc: HashMap<u16, f32> = HashMap::new();
+            for v in piece {
+                for e in &rows[*v as usize] {
+                    *acc.entry(e.0).or_insert(0.0) += e.1;
+                }
+            }
+            let mut one: Infl = acc.into_iter().collect();
+            one.sort_by_key(|e| e.0);
+            if !one.is_empty() {
+                for v in piece {
+                    rows[*v as usize] = one.clone();
+                }
+            }
+        }
     }
     report.fallback = fallback_reps.len();
     report.inpainted = inpainted_reps.len();
@@ -1005,6 +1208,14 @@ pub fn transfer(doc: &mut Document, src: &Document, same_skeleton: bool, o: &Opt
     }
     close(doc, &stats);
     report.matched_fraction = if n > 0 { report.matched as f32 / n as f32 } else { 0.0 };
+    report.inpaint_mode = o.inpaint_mode.name();
+    report.components_detail.sort_by_key(|c| std::cmp::Reverse(c.vertices));
+    if report.low_confidence > 0 {
+        report.warnings.push(format!("{} {} fewer than three matched vertices, so their weights are low confidence", report.low_confidence, if report.low_confidence == 1 { "component had" } else { "components had" }));
+    }
+    if let Some(uv) = report.uv.as_ref().filter(|u| u.overlap_decided > 0) {
+        report.warnings.push(format!("{} target vertices sit in UV islands that overlap another island; the 3D distance chose the side", uv.overlap_decided));
+    }
     if report.min_before_clamp < -0.03 {
         report.warnings.push(format!("inpainting produced weights as low as {:.4} before clamping, below the -0.03 expected for a clean region", report.min_before_clamp));
     }

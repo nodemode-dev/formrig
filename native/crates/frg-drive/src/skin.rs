@@ -26,6 +26,18 @@ pub fn influences(mesh: &Mesh, v: usize, limit: usize) -> impl Iterator<Item = (
     })
 }
 
+pub fn ordered(mesh: &Mesh, v: usize, limit: usize) -> Vec<(usize, f32)> {
+    let mut out: Vec<(usize, f32)> = Vec::with_capacity(4);
+    for (j, w) in influences(mesh, v, limit) {
+        match out.iter_mut().find(|e| e.0 == j) {
+            Some(e) => e.1 += w,
+            None => out.push((j, w)),
+        }
+    }
+    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    out
+}
+
 pub fn lbs_with_morphs(doc: &Document, locals: &[Mat4], weights: &[Vec<f32>]) -> Vec<Vec<[f32; 3]>> {
     let skel = Skel::new(doc);
     let skin = skel.as_ref().map(|s| s.skin(locals));
@@ -79,8 +91,8 @@ pub fn dqs_with_morphs(doc: &Document, locals: &[Mat4], weights: &[Vec<f32>]) ->
             base.iter()
                 .enumerate()
                 .map(|(v, p)| {
-                    let inf: Vec<(usize, f32)> = influences(mesh, v, skin.len()).collect();
-                    let Some(lead) = inf.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)) else { return p.to_array() };
+                    let inf = ordered(mesh, v, skin.len());
+                    let Some(lead) = inf.first().copied() else { return p.to_array() };
                     let pivot = duals[lead.0].0;
                     let (mut r, mut d) = (Quat::from_xyzw(0.0, 0.0, 0.0, 0.0), Quat::from_xyzw(0.0, 0.0, 0.0, 0.0));
                     for (j, w) in inf {
@@ -93,7 +105,7 @@ pub fn dqs_with_morphs(doc: &Document, locals: &[Mat4], weights: &[Vec<f32>]) ->
                     if n < 1e-9 {
                         return p.to_array();
                     }
-                    let (r, d) = (r * (1.0 / n), d * (1.0 / n));
+                    let (r, d) = (r / n, d / n);
                     let t = d * r.conjugate() * 2.0;
                     (r * *p + Vec3::new(t.x, t.y, t.z)).to_array()
                 })
@@ -143,18 +155,23 @@ pub fn topo(mesh: &Mesh) -> Topo {
     Topo { rep, adj }
 }
 
-pub fn delta_mush(doc: &Document, locals: &[Mat4], iterations: usize, step: f32) -> Vec<Vec<[f32; 3]>> {
-    let linear = lbs(doc, locals);
+pub fn delta_mush_with_morphs(doc: &Document, locals: &[Mat4], weights: &[Vec<f32>], iterations: usize, step: f32) -> Vec<Vec<[f32; 3]>> {
+    let linear = lbs_with_morphs(doc, locals, weights);
     let Some(skin) = Skel::new(doc).map(|s| s.skin(locals)) else { return linear };
     doc.meshes
         .iter()
+        .enumerate()
         .zip(linear)
-        .map(|(mesh, pose)| {
+        .map(|((mi, mesh), pose)| {
             if !mesh.skinned() || iterations == 0 {
                 return pose;
             }
-            let rest: Vec<Vec3> = mesh.positions.iter().map(|p| Vec3::from(*p)).collect();
+            let rest = morphed(mesh, weights.get(mi).map_or(&[][..], |w| w.as_slice()));
             crate::ddm::build(mesh, skin.len(), iterations, step, usize::MAX).solve(&rest, &[], &skin).0
         })
         .collect()
+}
+
+pub fn delta_mush(doc: &Document, locals: &[Mat4], iterations: usize, step: f32) -> Vec<Vec<[f32; 3]>> {
+    delta_mush_with_morphs(doc, locals, &[], iterations, step)
 }

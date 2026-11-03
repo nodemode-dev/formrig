@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { call } from '../../engine/service';
+import { call, serviceUrl } from '../../engine/service';
 import { OMEGA_WIDTH } from './glsl';
 
 export interface PackData {
@@ -49,7 +49,35 @@ export function decode(text: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+const MAGIC = 0x50445246;
+const HEADER_WORDS = 16;
+
+export function parsePack(buffer: ArrayBuffer): PackData {
+  if (buffer.byteLength < HEADER_WORDS * 4) throw new Error('preview pack is too short');
+  const head = new DataView(buffer);
+  const word = (i: number): number => head.getUint32(i * 4, true);
+  if (word(0) !== MAGIC || word(1) !== 1) throw new Error('preview pack has an unknown layout');
+  let at = HEADER_WORDS * 4;
+  const u32 = (len: number): Uint32Array => { const a = new Uint32Array(buffer, at, len); at += len * 4; return a; };
+  const f32 = (len: number): Float32Array => { const a = new Float32Array(buffer, at, len); at += len * 4; return a; };
+  const rep = u32(word(9));
+  const nbrOff = u32(word(10));
+  const nbr = u32(word(11));
+  const smoothed = f32(word(12));
+  const delta = f32(word(13));
+  const normal = f32(word(14));
+  const omega = f32(word(15));
+  return { mesh: word(2), vertices: word(3), welds: word(4), iterations: word(5), step: head.getFloat32(6 * 4, true), rep, nbrOff, nbr, smoothed, delta, normal, keep: word(7), omega };
+}
+
 export async function fetchPack(mesh: number, iterations: number, step: number): Promise<PackData> {
+  const response = await fetch(serviceUrl(`/api/engine/preview_pack?mesh=${mesh}&iterations=${iterations}&step=${step}`), { cache: 'no-store' });
+  if (response.ok) return parsePack(await response.arrayBuffer());
+  if (response.status >= 400 && response.status < 500 && response.status !== 404 && response.status !== 405) throw new Error(`preview pack ${response.status}`);
+  return fetchPackJson(mesh, iterations, step);
+}
+
+export async function fetchPackJson(mesh: number, iterations: number, step: number): Promise<PackData> {
   const r = await call<PackReply>('deform.preview_pack', { mesh, iterations, step });
   return {
     mesh: r.mesh,

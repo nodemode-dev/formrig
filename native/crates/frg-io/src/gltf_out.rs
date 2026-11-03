@@ -247,6 +247,9 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
                 if let Some(t) = live(m.emissive_tex) {
                     v["emissiveTexture"] = t;
                 }
+                if let Some(t) = live(m.specular_color_tex) {
+                    v["extensions"] = json!({"KHR_materials_specular": {"specularColorTexture": t}});
+                }
                 if m.emissive != [0.0; 3] || m.emissive_tex.is_some() {
                     v["emissiveFactor"] = json!(if m.emissive == [0.0; 3] { [1.0, 1.0, 1.0] } else { m.emissive });
                 }
@@ -254,6 +257,9 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
             })
             .collect();
         root.insert("materials".into(), Value::Array(mats));
+        if doc.materials.iter().any(|m| m.specular_color_tex.is_some_and(|i| i < doc.images.len())) {
+            root.insert("extensionsUsed".into(), json!(["KHR_materials_specular"]));
+        }
     }
     if !doc.images.is_empty() {
         let mut images = Vec::new();
@@ -349,6 +355,21 @@ fn animations(doc: &Document, b: &mut Builder, mesh_node: &[Option<usize>], targ
                 samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
                 channels.push(json!({"sampler": samplers.len() - 1, "target": {"node": joint.node, "path": "translation"}}));
             }
+        }
+        for track in &clip.scales {
+            let Some(joint) = doc.skeleton.as_ref().and_then(|s| s.joints.iter().find(|j| j.name == track.joint)) else { continue };
+            let n = track.times.len().min(track.scales.len());
+            let keep: Vec<usize> = (0..n).filter(|i| *i == 0 || track.times[*i] > track.times[*i - 1]).collect();
+            if keep.is_empty() {
+                continue;
+            }
+            let times: Vec<f32> = keep.iter().map(|i| track.times[*i]).collect();
+            let bounds = (vec![times[0]], vec![times[times.len() - 1]]);
+            let input = b.floats(&times, None, times.len(), "SCALAR", Some(bounds));
+            let values: Vec<f32> = keep.iter().flat_map(|i| track.scales[*i]).collect();
+            let output = b.floats(&values, None, times.len(), "VEC3", None);
+            samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
+            channels.push(json!({"sampler": samplers.len() - 1, "target": {"node": joint.node, "path": "scale"}}));
         }
         if !channels.is_empty() {
             out.push(json!({"name": clip.name, "samplers": samplers, "channels": channels}));

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { MeshChain, placeholder } from './chain';
+import { MeshChain, morphLimit, placeholder, type MorphState } from './chain';
 import { DqBuffer } from './dq';
-import { patchFragment, patchVertex } from './glsl';
+import { MORPH_ACTIVE, patchFragment, patchVertex } from './glsl';
 import { fetchPack, toSkinSpace, type PackData } from './pack';
 import { buildRamp } from './ramp';
 import { deformStore, HEAT_LIMIT, type DeformMethod, type DeformSettings, type ViewState } from './store';
@@ -23,6 +23,26 @@ function signature(geo: THREE.BufferGeometry): string {
   let sum = 0;
   for (let i = 0; i < pos.count; i++) sum += pos.getX(i) * 1.0001 + pos.getY(i) * 1.0003 + pos.getZ(i) * 1.0007;
   return `${pos.count}|${geo.index ? geo.index.count : 0}|${sum.toFixed(5)}`;
+}
+
+export function pivotOrder(idx: THREE.BufferAttribute, wgt: THREE.BufferAttribute, count: number): { idx: Float32Array; wgt: Float32Array } {
+  const outIdx = new Float32Array(count * 4);
+  const outWgt = new Float32Array(count * 4);
+  const list: Array<[number, number]> = [];
+  for (let i = 0; i < count; i++) {
+    list.length = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = wgt.getComponent(i, k);
+      if (!(w > 0)) continue;
+      const j = idx.getComponent(i, k);
+      const hit = list.find((e) => e[0] === j);
+      if (hit) hit[1] = Math.fround(hit[1] + w);
+      else list.push([j, w]);
+    }
+    list.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    list.forEach((e, k) => { outIdx[i * 4 + k] = e[0]; outWgt[i * 4 + k] = e[1]; });
+  }
+  return { idx: outIdx, wgt: outWgt };
 }
 
 function zeros(geo: THREE.BufferGeometry, name: string, size: number, count: number): THREE.BufferAttribute {
@@ -49,6 +69,8 @@ export class MeshDeform {
   private readonly delta: THREE.BufferAttribute;
   private readonly local: THREE.BufferAttribute;
   private readonly hold = placeholder();
+  private readonly pivot: { idx: Float32Array; wgt: Float32Array };
+  private readonly morphState: MorphState = { count: 0, idx: new Float32Array(MORPH_ACTIVE), w: new Float32Array(MORPH_ACTIVE) };
 
   constructor(private readonly host: MeshHost, readonly mesh: THREE.SkinnedMesh, readonly index: number) {
     const geo = mesh.geometry;
@@ -71,6 +93,11 @@ export class MeshDeform {
     this.weld = zeros(geo, 'aWeld', 1, this.count);
     this.delta = zeros(geo, 'aDelta', 3, this.count);
     this.local = zeros(geo, 'aNLocal', 3, this.count);
+    const si = geo.getAttribute('skinIndex') as THREE.BufferAttribute;
+    const sw = geo.getAttribute('skinWeight') as THREE.BufferAttribute;
+    this.pivot = pivotOrder(si, sw, this.count);
+    geo.setAttribute('aDqIdx', new THREE.BufferAttribute(this.pivot.idx.slice(), 4));
+    geo.setAttribute('aDqWgt', new THREE.BufferAttribute(this.pivot.wgt.slice(), 4));
     const material = (mesh.material as THREE.Material).clone();
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
@@ -96,19 +123,58 @@ export class MeshDeform {
     (u.uHeatOn as THREE.IUniform).value = view.heat && this.ranHeat && this.host.floatTargets ? 1 : 0;
   }
 
+  private collectMorphs(bind: THREE.Matrix4): { pos: Float32Array[]; nrm: Float32Array[] | null } | undefined {
+    const geo = this.mesh.geometry;
+    const list = geo.morphAttributes.position as THREE.BufferAttribute[] | undefined;
+    if (!list || list.length === 0) return undefined;
+    const keep = Math.min(list.length, morphLimit(this.host.renderer));
+    const n = this.count;
+    const base = geo.getAttribute('position') as THREE.BufferAttribute;
+    const normals = geo.morphAttributes.normal as THREE.BufferAttribute[] | undefined;
+    const baseN = geo.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    const relative = geo.morphTargetsRelative;
+    const matrix = new THREE.Matrix3().setFromMatrix4(bind);
+    const v = new THREE.Vector3();
+    const convert = (attr: THREE.BufferAttribute, ref: THREE.BufferAttribute | undefined): Float32Array => {
+      const out = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(attr, i);
+        if (!relative && ref) v.sub(new THREE.Vector3().fromBufferAttribute(ref, i));
+        v.applyMatrix3(matrix);
+        out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z;
+      }
+      return out;
+    };
+    const pos = list.slice(0, keep).map((a) => convert(a, base));
+    const nrm = normals && normals.length >= keep && baseN ? normals.slice(0, keep).map((a) => convert(a, baseN)) : null;
+    return { pos, nrm };
+  }
+
+  private morphs(): MorphState | undefined {
+    const inf = this.mesh.morphTargetInfluences;
+    const chain = this.chain;
+    if (!inf || !chain || chain.morphCount === 0) return undefined;
+    const active: number[] = [];
+    for (let k = 0; k < Math.min(inf.length, chain.morphCount); k++) if (Math.abs(inf[k] as number) > 1e-6) active.push(k);
+    if (active.length > MORPH_ACTIVE) {
+      active.sort((a, b) => Math.abs(inf[b] as number) - Math.abs(inf[a] as number));
+      active.length = MORPH_ACTIVE;
+    }
+    active.sort((a, b) => a - b);
+    const s = this.morphState;
+    s.count = active.length;
+    active.forEach((k, slot) => { s.idx[slot] = k; s.w[slot] = inf[k] as number; });
+    return s;
+  }
+
   private build(): MeshChain | null {
     if (this.chain) return this.chain;
     const geo = this.mesh.geometry;
     const n = this.count;
     const pos = geo.getAttribute('position') as THREE.BufferAttribute;
     const nrm = geo.getAttribute('normal') as THREE.BufferAttribute | undefined;
-    const idx = geo.getAttribute('skinIndex') as THREE.BufferAttribute | undefined;
-    const wgt = geo.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
-    if (!idx || !wgt) return null;
     const p = new Float32Array(n * 3);
     const q = new Float32Array(n * 3);
-    const si = new Float32Array(n * 4);
-    const sw = new Float32Array(n * 4);
     const bind = this.mesh.bindMatrix;
     const normalMatrix = new THREE.Matrix3().setFromMatrix4(bind);
     const v = new THREE.Vector3();
@@ -116,10 +182,8 @@ export class MeshDeform {
       v.fromBufferAttribute(pos, i).applyMatrix4(bind);
       p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z;
       if (nrm) { v.fromBufferAttribute(nrm, i).applyMatrix3(normalMatrix).normalize(); q[i * 3] = v.x; q[i * 3 + 1] = v.y; q[i * 3 + 2] = v.z; }
-      si[i * 4] = idx.getX(i); si[i * 4 + 1] = idx.getY(i); si[i * 4 + 2] = idx.getZ(i); si[i * 4 + 3] = idx.getW(i);
-      sw[i * 4] = wgt.getX(i); sw[i * 4 + 1] = wgt.getY(i); sw[i * 4 + 2] = wgt.getZ(i); sw[i * 4 + 3] = wgt.getW(i);
     }
-    this.chain = new MeshChain(this.host.renderer, { count: n, pos: p, nrm: q, idx: si, wgt: sw });
+    this.chain = new MeshChain(this.host.renderer, { count: n, pos: p, nrm: q, idx: this.pivot.idx, wgt: this.pivot.wgt, morphs: this.collectMorphs(bind) });
     const [a, b] = this.chain.frameTextures;
     (this.uniforms.uDmPos as THREE.IUniform).value = a;
     (this.uniforms.uDmR as THREE.IUniform).value = b;
@@ -198,7 +262,9 @@ export class MeshDeform {
     const skinMode = !dm && view.method === 'dqs' ? 1 : 0;
     let scaled = 0;
     if (skinMode === 1) scaled = this.dq.update(skeleton);
-    const sig = `${skinMode}|${scaled > 0 ? 1 : 0}|${dm ? 1 : 0}|${view.heat ? 1 : 0}|${chain.version}|${pack.iterations}|${pack.step}`;
+    const morph = this.morphs();
+    const morphKey = morph ? Array.from(morph.idx.subarray(0, morph.count)).join(',') + '/' + Array.from(morph.w.subarray(0, morph.count)).join(',') : '';
+    const sig = `${skinMode}|${scaled > 0 ? 1 : 0}|${dm ? 1 : 0}|${view.heat ? 1 : 0}|${chain.version}|${pack.iterations}|${pack.step}|${morphKey}`;
     const bones = skeleton.boneMatrices as Float32Array;
     if (sig === this.lastSig && bones.length === this.lastBones.length && bones.every((v, i) => v === this.lastBones[i])) return;
     this.lastSig = sig;
@@ -210,6 +276,7 @@ export class MeshDeform {
       heat: view.heat,
       boneTexture: skeleton.boneTexture as THREE.Texture,
       dqTexture: this.dq.texture,
+      morph,
     });
     this.ranMush = dm;
     this.ranHeat = view.heat;
@@ -229,6 +296,7 @@ export class MeshDeform {
       heat: false,
       boneTexture: skeleton.boneTexture as THREE.Texture,
       dqTexture: this.dq.texture,
+      morph: this.morphs(),
     });
     this.lastSig = '';
     return method === 'delta_mush' ? chain.readMush() : chain.readSkin();

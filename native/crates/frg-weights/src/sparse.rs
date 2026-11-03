@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use glam::Vec3;
 
 pub struct Csr {
@@ -105,6 +107,31 @@ pub fn operators(pos: &[Vec3], tris: &[[u32; 3]]) -> Operators {
         }
     }
     Operators { lap: Csr::from_triplets(n, t), mass }
+}
+
+const EDGE_FLOOR: f64 = 1e-6;
+
+pub fn clamped_laplacian(pos: &[Vec3], tris: &[[u32; 3]]) -> Csr {
+    let mut edge: HashMap<(u32, u32), f64> = HashMap::with_capacity(tris.len() * 2);
+    for tri in tris {
+        let p = [pos[tri[0] as usize], pos[tri[1] as usize], pos[tri[2] as usize]];
+        if (p[1] - p[0]).cross(p[2] - p[0]).length() < 2e-20 {
+            continue;
+        }
+        for k in 0..3 {
+            let (i, j) = (tri[(k + 1) % 3], tri[(k + 2) % 3]);
+            *edge.entry((i.min(j), i.max(j))).or_insert(0.0) += 0.5 * cot(p[(k + 1) % 3] - p[k], p[(k + 2) % 3] - p[k]);
+        }
+    }
+    let mut t: Vec<(u32, u32, f64)> = Vec::with_capacity(edge.len() * 4);
+    for ((i, j), w) in edge {
+        let w = w.max(EDGE_FLOOR);
+        t.push((i, j, -w));
+        t.push((j, i, -w));
+        t.push((i, i, w));
+        t.push((j, j, w));
+    }
+    Csr::from_triplets(pos.len(), t)
 }
 
 fn order(a: &Csr) -> Vec<usize> {

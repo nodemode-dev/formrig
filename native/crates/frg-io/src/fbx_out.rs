@@ -665,7 +665,7 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
             sc.op(tid, mat_id[mi], prop);
             texture_total += 1;
         }
-        for (slot, tex) in [("occlusion", material.occlusion_tex), ("metallic_roughness", material.metal_rough_tex)] {
+        for (slot, tex) in [("occlusion", material.occlusion_tex), ("metallic_roughness", material.metal_rough_tex), ("specular_color", material.specular_color_tex)] {
             if tex.is_some() {
                 dropped.push(format!("{name}: {slot}"));
             }
@@ -943,6 +943,23 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
                     sc.op(node, model, "Lcl Translation");
                     sc.oo(node, layer);
                 }
+            }
+            for track in &clip.scales {
+                let Some(&ji) = joint_by_name.get(track.joint.as_str()) else { continue };
+                let model = node_id[skel.map(|k| k.joints[ji].node).unwrap_or(0)];
+                let n = track.times.len().min(track.scales.len());
+                let (keep, kt) = keep_times(&track.times, n);
+                if keep.is_empty() {
+                    continue;
+                }
+                last_time = last_time.max(*kt.last().unwrap());
+                let node = curve_node(&mut sc, "S", &[("X", track.scales[keep[0]][0] as f64), ("Y", track.scales[keep[0]][1] as f64), ("Z", track.scales[keep[0]][2] as f64)]);
+                for (c, label) in ["d|X", "d|Y", "d|Z"].iter().enumerate() {
+                    let id = curve(&mut sc, &kt, keep.iter().map(|i| track.scales[*i][c]).collect());
+                    sc.op(id, node, label);
+                }
+                sc.op(node, model, "Lcl Scaling");
+                sc.oo(node, layer);
             }
             for track in &clip.morphs {
                 let Some(channels) = channel_ids.get(track.mesh).filter(|c| !c.is_empty()) else { continue };

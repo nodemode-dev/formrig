@@ -181,7 +181,8 @@ pub fn generate(doc: &mut Document, spec: &Spec) -> Result<Generated, String> {
                 b += skin[k] * w;
             }
             let m3 = Mat3::from_mat4(b);
-            if m3.determinant().abs() < 1e-3 {
+            let size = (m3.x_axis.length_squared() + m3.y_axis.length_squared() + m3.z_axis.length_squared()).sqrt() / 3f32.sqrt();
+            if size < 1e-12 || m3.determinant().abs() < 1e-3 * size * size * size {
                 singular += 1;
                 continue;
             }
@@ -194,7 +195,9 @@ pub fn generate(doc: &mut Document, spec: &Spec) -> Result<Generated, String> {
     }
     let hit: Vec<usize> = deltas.iter().filter(|(_, d)| d.1 > 1e-5).map(|(m, _)| *m).collect();
     if hit.is_empty() {
-        return Err("the corrective changes nothing: the joint moves no vertex that the method displaces".into());
+        let refused: usize = deltas.values().map(|d| d.3).sum();
+        let moved: usize = deltas.values().map(|d| d.2).sum();
+        return Err(format!("the corrective changes nothing: the joint moves no vertex that the method displaces ({moved} usable, {refused} refused as singular)"));
     }
     let mut group: Vec<usize> = hit.clone();
     for node in &doc.nodes {
