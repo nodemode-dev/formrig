@@ -243,7 +243,7 @@ fn limb_schema() -> Value {
         "type": "object",
         "properties": {
             "limb": {"type": "string", "description": "Limb id from control.state."},
-            "settings": {"type": "object", "description": "Any subset of: solver (two_bone, leg3, spline or fk), coupling_k (0 to 2, hock flexion per degree of stifle flexion), bias ([b1, b2], 0 to 4), hock_min and hock_max (degrees of hock flexion), soft_reach (0.5 to 1, share of full reach where easing starts), stretch (0 to 1), fit (fixed, stretch or blend), stretch_amount (0 to 1, blend), curve (bezier, catmull_rom or bspline), even_divisions (bool), twist_start and twist_end (degrees), twist_ease (linear, ease_in, ease_out or ease_in_out)."}
+            "settings": {"type": "object", "description": "Any subset of: solver (two_bone, leg3, spline or fk), coupling_k (0 to 2, hock flexion per degree of stifle flexion), bias ([b1, b2], 0 to 4), hock_min and hock_max (degrees of hock flexion), soft_reach (0.5 to 1, share of full reach where easing starts), stretch (0 to 1), fit (fixed, stretch or blend), stretch_amount (0 to 1, blend), curve (bezier, catmull_rom or bspline), even_divisions (bool), twist_start and twist_end (degrees), twist_ease (linear, ease_in, ease_out or ease_in_out), drag (off or fabrik, tail, tentacle or neck: the last curve control drags the tip and the chain follows inside its limits), cone (degrees 1 to 180, one number or one per joint from the root, how far a bone may bend from its rest relation to the bone before it while dragging; default 25 tentacle, 20 neck and tail), twist_limit (degrees 0 to 180, number or list, default 45), up_mode (none, scene_up, vector, object or object_rotation: how the chain twist is kept toward an up direction), up_vector ([x, y, z] for vector), up_object and up_object_end (joint or control name; up points at it for object, or its up_axis for object_rotation, blended along the chain) and up_axis (x, y, z, -x, -y or -z)."}
         },
         "required": ["limb", "settings"],
         "additionalProperties": false
@@ -303,6 +303,14 @@ fn limb(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let settings = a.get("settings").filter(|v| v.is_object()).ok_or_else(|| bad("settings must be an object"))?;
     let mut rig = rig_of(s)?;
     frg_control::set_limb(&mut rig, &id, settings).map_err(failed)?;
+    if let Some(rec) = rig.limb(&id) {
+        for name in [&rec.settings.up_object, &rec.settings.up_object_end] {
+            let known = name.is_empty() || rig.controls.iter().any(|c| &c.name == name) || s.doc.skeleton.as_ref().is_some_and(|k| k.joints.iter().any(|j| &j.name == name));
+            if !known {
+                return Err(failed(format!("there is no joint or control named {name}")));
+            }
+        }
+    }
     commit(s, "Limb Settings", &rig);
     Ok(rig.limb(&id).map(frg_control::limb_json).unwrap_or(Value::Null))
 }
@@ -350,7 +358,7 @@ fn fit_coupling(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mut rig = rig_of(s)?;
     let fit = frg_control::fit_coupling(&s.doc, &mut rig, &id, clip).map_err(failed)?;
     commit(s, "Fit Coupling", &rig);
-    Ok(json!({"limb": id, "k": fit.k, "unclamped_k": fit.raw, "rms_hock_error_deg": fit.rms_deg, "samples": fit.samples, "stifle_range_deg": fit.stifle_range, "hock_range_deg": fit.hock_range}))
+    Ok(json!({"limb": id, "k": fit.k, "unclamped_k": fit.raw, "rms_hock_error_deg": fit.rms_deg, "rms_all_frames_deg": fit.rms_all_deg, "saturated_frames": fit.saturated, "outlier_frames": fit.outliers, "samples": fit.samples, "stifle_range_deg": fit.stifle_range, "hock_range_deg": fit.hock_range}))
 }
 
 pub(crate) fn commands() -> Vec<Command> {
@@ -404,7 +412,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "control_fit_coupling",
             group: Group::Control,
             label: "Fit Hock Coupling",
-            description: "Fit the hock coupling of a leg from a clip: the least squares slope of hock flexion against stifle flexion, clamped to 0.25 to 1.5, stored on the limb. Returns k, the unclamped slope and the RMS hock error in degrees.",
+            description: "Fit the hock coupling of a leg from a clip: the least squares slope of hock flexion against stifle flexion, clamped to 0.25 to 1.5, stored on the limb. Frames where a flexion sits at a limit and frames far off the line (soft reach, key interpolation) are left out of the fit. Returns k, the unclamped slope, the RMS hock error in degrees over the frames used and over all frames, and how many frames were left out.",
             keys: &[],
             hints: WRITE,
             schema: fit_schema,

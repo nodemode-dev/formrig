@@ -7,6 +7,13 @@ pub struct Track {
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
+pub struct ScaleTrack {
+    pub joint: String,
+    pub times: Vec<f32>,
+    pub scales: Vec<[f32; 3]>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MorphTrack {
     pub mesh: usize,
     pub times: Vec<f32>,
@@ -21,4 +28,5 @@ pub struct Clip {
     pub duration: f32,
     pub tracks: Vec<Track>,
     pub morphs: Vec<MorphTrack>,
+    pub scales: Vec<ScaleTrack>,
 }

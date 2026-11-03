@@ -77,7 +77,8 @@ pub fn read(path: &str, stem: &str) -> Result<Vec<Motion>, String> {
                     Some(p) => mat(&evaluated.nodes[ids[p]].node_to_world).inverse() * world,
                     None => world,
                 };
-                let (_, mut r, t) = local.to_scale_rotation_translation();
+                let (sc, mut r, t) = local.to_scale_rotation_translation();
+                motion.scales[j].push(sc.to_array());
                 if let Some(prev) = motion.rotations[j].last() {
                     if Quat::from_array(*prev).dot(r) < 0.0 {
                         r = -r;
@@ -85,6 +86,12 @@ pub fn read(path: &str, stem: &str) -> Result<Vec<Motion>, String> {
                 }
                 motion.rotations[j].push(r.to_array());
                 motion.translations[j].push(t.to_array());
+            }
+        }
+        for (j, joint) in joints.iter().enumerate() {
+            let rest = joint.rest_s;
+            if motion.scales[j].iter().all(|s| (0..3).all(|k| (s[k] - rest[k]).abs() < 1e-5)) {
+                motion.scales[j].clear();
             }
         }
         out.push(motion);

@@ -121,5 +121,11 @@ impl Pose {
                 }
             }
         }
+        for track in &clip.scales {
+            let Some(&node) = by_name.get(track.joint.as_str()) else { continue };
+            if let Some(s) = frg_anim::sample_scale(track, time) {
+                self.s[node] = s;
+            }
+        }
     }
 }

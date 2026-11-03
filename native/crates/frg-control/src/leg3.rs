@@ -233,6 +233,16 @@ pub fn solve(p: &mut Pose, chain: &[usize], target: Vec3, end_rot: Quat, pole: V
     let ns = ph + q * pts[0];
     let nk = ph + q * pts[1];
     let ne = ph + q * pts[2];
+    let hinge_rigid = (b[0] - 1.0).abs() < 1e-9 && b[1].abs() < 1e-9;
+    let nk = if hinge_rigid {
+        let qa = glam::DQuat::from_rotation_arc(d1, (ns - ph).normalize_or(d1));
+        let hock = qa * (pk - ps) * scale;
+        let chord = qa * (pe - ps) * scale;
+        let qb = glam::DQuat::from_rotation_arc(chord.normalize_or(DVec3::X), (ne - ns).normalize_or(DVec3::X));
+        ns + qb * hock
+    } else {
+        nk
+    };
 
     let swing = |p: &mut Pose, node: usize, from: Vec3, to: Vec3| {
         let (a, b) = (dv(from).normalize_or_zero(), dv(to).normalize_or_zero());

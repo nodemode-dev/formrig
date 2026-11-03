@@ -174,6 +174,18 @@ pub fn retarget(doc: &Document, motion: &Motion) -> Result<Retargeted, String> {
         }
     }
     let duration = (motion.frames.saturating_sub(1)) as f32 / fps;
-    let clip = Clip { name: motion.name.clone(), source: motion.source.clone(), fps, duration, tracks, ..Clip::default() };
+    let mut scales = Vec::new();
+    for (t, mapped) in tgt_to_src.iter().enumerate() {
+        let Some(s) = *mapped else { continue };
+        let Some(series) = motion.scales.get(s).filter(|v| !v.is_empty()) else { continue };
+        let (src_rest, own) = (motion.joints[s].rest_s, target.rest_s[target.node_of[t]]);
+        let ratio = |k: usize, v: f32| if src_rest[k].abs() > 1e-9 { own[k] * v / src_rest[k] } else { own[k] };
+        scales.push(frg_core::ScaleTrack {
+            joint: target.names[t].clone(),
+            times: (0..series.len()).map(|f| f as f32 / fps).collect(),
+            scales: series.iter().map(|v| [ratio(0, v[0]), ratio(1, v[1]), ratio(2, v[2])]).collect(),
+        });
+    }
+    let clip = Clip { name: motion.name.clone(), source: motion.source.clone(), fps, duration, tracks, scales, ..Clip::default() };
     Ok(Retargeted { mapped: clip.tracks.len(), clip, unmapped })
 }

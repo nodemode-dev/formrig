@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use frg_core::{Clip, Document, Track};
+use frg_core::{Clip, Document, ScaleTrack, Track};
 use glam::{Quat, Vec3};
 use serde_json::{json, Value};
 
@@ -342,8 +342,33 @@ pub fn key(doc: &mut Document, a: &KeyArgs) -> Result<(usize, usize), String> {
                 track.rotations[i] = (-cur).to_array();
             }
         }
+        let (s, rest_s) = (solved.pose.s[*node], rest.s[*node]);
+        let slot = clip.scales.iter().position(|x| x.joint == *jname);
+        if (s - rest_s).abs().max_element() > 1e-6 || slot.is_some() {
+            let si = match slot {
+                Some(i) => i,
+                None => {
+                    let mut fresh = ScaleTrack { joint: jname.clone(), ..Default::default() };
+                    if a.time > 1e-4 {
+                        fresh.times.push(0.0);
+                        fresh.scales.push(rest_s.to_array());
+                    }
+                    clip.scales.push(fresh);
+                    clip.scales.len() - 1
+                }
+            };
+            let st = &mut clip.scales[si];
+            match st.times.iter().position(|x| (x - a.time).abs() < 1e-4) {
+                Some(i) => st.scales[i] = s.to_array(),
+                None => {
+                    let pos = st.times.partition_point(|x| *x < a.time);
+                    st.times.insert(pos, a.time);
+                    st.scales.insert(pos, s.to_array());
+                }
+            }
+        }
     }
-    clip.duration = clip.tracks.iter().filter_map(|t| t.times.last().copied()).fold(0.0, f32::max);
+    clip.duration = clip.tracks.iter().filter_map(|t| t.times.last().copied()).chain(clip.scales.iter().filter_map(|t| t.times.last().copied())).fold(0.0, f32::max);
     if a.reset {
         if let Some(mut rig) = rig {
             for c in rig.controls.iter_mut().filter(|c| c.anchor.is_none()) {

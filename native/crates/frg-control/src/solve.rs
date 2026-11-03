@@ -389,6 +389,45 @@ impl<'a> Run<'a> {
         }
     }
 
+    fn up_object(&self, name: &str) -> Option<(DVec3, DVec3, Quat, Quat)> {
+        if let Some(n) = self.node(name) {
+            return Some((self.base.pos(n).as_dvec3(), self.cur.pos(n).as_dvec3(), self.base.wq[n], self.cur.wq[n]));
+        }
+        let o = self.outs.iter().find(|o| o.name == name)?;
+        Some((o.frame.w_axis.truncate().as_dvec3(), o.world.w_axis.truncate().as_dvec3(), rot_of(&o.frame), rot_of(&o.world)))
+    }
+
+    fn up_pair(&self, st: &crate::model::Settings) -> Option<(spline::Up, spline::Up)> {
+        let fixed = |v: DVec3| spline::Up { start: v, end: v, toward: false };
+        match st.up_mode.as_str() {
+            "scene_up" => Some((fixed(DVec3::Y), fixed(DVec3::Y))),
+            "vector" => {
+                let v = DVec3::new(st.up_vector[0] as f64, st.up_vector[1] as f64, st.up_vector[2] as f64).try_normalize()?;
+                Some((fixed(v), fixed(v)))
+            }
+            "object" | "object_rotation" => {
+                let a = self.up_object(&st.up_object)?;
+                let b = if st.up_object_end.is_empty() { a } else { self.up_object(&st.up_object_end)? };
+                if st.up_mode == "object" {
+                    let mk = |s: DVec3, e: DVec3| spline::Up { start: s, end: e, toward: true };
+                    return Some((mk(a.0, b.0), mk(a.1, b.1)));
+                }
+                let ax = match st.up_axis.as_str() {
+                    "x" => Vec3::X,
+                    "z" => Vec3::Z,
+                    "-x" => -Vec3::X,
+                    "-y" => -Vec3::Y,
+                    "-z" => -Vec3::Z,
+                    _ => Vec3::Y,
+                };
+                let dir = |q: Quat| (q * ax).as_dvec3();
+                let mk = |s: Quat, e: Quat| spline::Up { start: dir(s), end: dir(e), toward: false };
+                Some((mk(a.2, b.2), mk(a.3, b.3)))
+            }
+            _ => None,
+        }
+    }
+
     fn splines(&mut self) {
         let rig = self.rig;
         for limb in rig.limbs.iter().filter(|l| l.solver_name() == "spline") {
@@ -404,17 +443,40 @@ impl<'a> Run<'a> {
             let mrot = self.cur.parent[nodes[0]].map(|p| self.cur.wq[p] * self.base.wq[p].inverse()).unwrap_or(Quat::IDENTITY);
             let mut new = old.clone();
             let mut moved = false;
+            let st = &limb.settings;
+            let dragging = st.drag == "fabrik";
+            let last = ctl.len() - 1;
+            let mut tip_off = Vec3::ZERO;
             for (k, c) in ctl.iter().enumerate() {
                 let t = self.v.t(c);
-                moved |= t.length() > 1e-9;
-                let off = (mrot * t).as_dvec3();
+                let live = !dragging || k == last;
+                if live {
+                    moved |= t.length() > 1e-9;
+                }
+                let off = if live { (mrot * t).as_dvec3() } else { DVec3::ZERO };
+                if dragging && k == last {
+                    tip_off = off.as_vec3();
+                }
                 new[k] += off;
                 let at = |v: DVec3| Mat4::from_rotation_translation(mrot, v.as_vec3());
                 self.outs.push(CtlOut { name: c.name.clone(), world: at(old[k] + off), frame: at(old[k]) });
             }
-            let st = &limb.settings;
-            if moved || st.twist_start != 0.0 || st.twist_end != 0.0 {
-                spline::solve(self.cur, &nodes, &old, &new, st);
+            if dragging {
+                if moved {
+                    let bones = nodes.len() - 1;
+                    let (dc, dt) = spline::default_limits(&limb.kind);
+                    let pick = |list: &[f32], one: Option<f32>, def: f64| -> Vec<f64> { (0..bones).map(|i| list.get(i).copied().or(one).map_or(def, f64::from)).collect() };
+                    let cone = pick(&st.cone_list, st.cone, dc);
+                    let twist = pick(&st.twist_list, st.twist_limit, dt);
+                    let goal = self.cur.pos(nodes[nodes.len() - 1]) + tip_off;
+                    spline::drag(self.cur, self.base, &nodes, goal, mrot, &cone, &twist);
+                }
+                continue;
+            }
+            let up = self.up_pair(st);
+            let up_moved = up.is_some_and(|(a, b)| a != b);
+            if moved || up_moved || st.twist_start != 0.0 || st.twist_end != 0.0 {
+                spline::solve(self.cur, &nodes, &old, &new, st, up);
             }
         }
     }

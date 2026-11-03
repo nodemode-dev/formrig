@@ -100,6 +100,13 @@ fn catmull(pts: &[DVec3], t: f64) -> DVec3 {
     b1 * ((t2 - tt) / (t2 - t1)) + b2 * ((tt - t1) / (t2 - t1))
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub struct Up {
+    pub start: DVec3,
+    pub end: DVec3,
+    pub toward: bool,
+}
+
 #[derive(Clone)]
 pub struct Curve {
     pub kind: Kind,
@@ -122,6 +129,10 @@ impl Curve {
     }
 
     pub fn new(kind: Kind, pts: Vec<DVec3>, start: Option<DVec3>) -> Curve {
+        Curve::with_up(kind, pts, start, None)
+    }
+
+    pub fn with_up(kind: Kind, pts: Vec<DVec3>, start: Option<DVec3>, up: Option<&Up>) -> Curve {
         let ts: Vec<f64> = (0..=TABLE).map(|i| i as f64 / TABLE as f64).collect();
         let pos: Vec<DVec3> = ts.iter().map(|t| Curve::eval_raw(kind, &pts, *t)).collect();
         let mut cum = vec![0.0; ts.len()];
@@ -136,7 +147,17 @@ impl Curve {
             })
             .collect();
         let mut frames = Vec::with_capacity(ts.len());
-        let mut r = start.map(|s| s - tan[0] * tan[0].dot(s)).and_then(|s| s.try_normalize()).unwrap_or_else(|| tan[0].any_orthonormal_vector());
+        let total = cum[ts.len() - 1].max(1e-15);
+        let upat = |i: usize, tn: DVec3| -> Option<DVec3> {
+            let u = up?;
+            let w = cum[i] / total;
+            let v = if u.toward { u.start.lerp(u.end, w) - pos[i] } else { u.start.lerp(u.end, w) };
+            let v = v - tn * tn.dot(v);
+            v.try_normalize()
+        };
+        let mut r = upat(0, tan[0])
+            .or_else(|| start.map(|s| s - tan[0] * tan[0].dot(s)).and_then(|s| s.try_normalize()))
+            .unwrap_or_else(|| tan[0].any_orthonormal_vector());
         frames.push((tan[0], r));
         for i in 1..ts.len() {
             let v1 = pos[i] - pos[i - 1];
@@ -149,6 +170,9 @@ impl Curve {
                 r = if c2 > 1e-24 { rl - v2 * (2.0 / c2 * v2.dot(rl)) } else { rl };
             }
             r = (r - tan[i] * tan[i].dot(r)).try_normalize().unwrap_or(tan[i].any_orthonormal_vector());
+            if let Some(u) = upat(i, tan[i]) {
+                r = u;
+            }
             frames.push((tan[i], r));
         }
         Curve { kind, pts, ts, cum, frames }
@@ -305,17 +329,17 @@ fn basis(f: (DVec3, DVec3)) -> DMat3 {
     DMat3::from_cols(f.0, f.1, f.0.cross(f.1))
 }
 
-pub fn solve(p: &mut Pose, nodes: &[usize], old: &[DVec3], new: &[DVec3], set: &Settings) -> Option<()> {
+pub fn solve(p: &mut Pose, nodes: &[usize], old: &[DVec3], new: &[DVec3], set: &Settings, up: Option<(Up, Up)>) -> Option<()> {
     let n = nodes.len();
     if n < 3 {
         return None;
     }
     let kind = kind_of(&set.curve);
-    let co = Curve::new(kind, old.to_vec(), None);
+    let co = Curve::with_up(kind, old.to_vec(), None, up.as_ref().map(|u| &u.0));
     let (t_old, r_old) = co.first_frame();
     let probe = Curve::new(kind, new.to_vec(), None);
     let carried = DQuat::from_rotation_arc(t_old, probe.first_frame().0) * r_old;
-    let cn = Curve::new(kind, new.to_vec(), Some(carried));
+    let cn = Curve::with_up(kind, new.to_vec(), Some(carried), up.as_ref().map(|u| &u.1));
     let pos: Vec<DVec3> = nodes.iter().map(|i| dv(p.pos(*i))).collect();
     let seg: Vec<f64> = (0..n - 1).map(|i| pos[i + 1].distance(pos[i])).collect();
     let total: f64 = seg.iter().sum();
@@ -382,6 +406,112 @@ pub fn solve(p: &mut Pose, nodes: &[usize], old: &[DVec3], new: &[DVec3], set: &
     for i in 0..n {
         p.set_world_rot(nodes[i], wanted[i]);
         p.fk();
+    }
+    Some(())
+}
+
+pub fn default_limits(kind: &str) -> (f64, f64) {
+    match kind {
+        "tentacle" => (25.0, 45.0),
+        "spine" => (15.0, 45.0),
+        _ => (20.0, 45.0),
+    }
+}
+
+fn cone_clamp(d: DVec3, r: DVec3, cone: f64) -> DVec3 {
+    let ang = d.dot(r).clamp(-1.0, 1.0).acos();
+    if ang <= cone {
+        return d;
+    }
+    let perp = (d - r * r.dot(d)).try_normalize().unwrap_or_else(|| r.any_orthonormal_vector());
+    r * cone.cos() + perp * cone.sin()
+}
+
+pub fn drag(p: &mut Pose, base: &Pose, nodes: &[usize], goal: Vec3, mrot: Quat, cone: &[f64], twist: &[f64]) -> Option<()> {
+    let n = nodes.len();
+    if n < 3 || cone.len() + 1 < n || twist.len() + 1 < n {
+        return None;
+    }
+    let mut pts: Vec<DVec3> = nodes.iter().map(|i| dv(p.pos(*i))).collect();
+    let seg: Vec<f64> = (0..n - 1).map(|i| pts[i + 1].distance(pts[i])).collect();
+    let total: f64 = seg.iter().sum();
+    if total < 1e-12 {
+        return None;
+    }
+    let rest: Vec<DVec3> = (0..n - 1)
+        .map(|i| {
+            let v = mrot * (base.pos(nodes[i + 1]) - base.pos(nodes[i]));
+            dv(v).try_normalize().unwrap_or(DVec3::X)
+        })
+        .collect();
+    let root = pts[0];
+    let target = dv(goal);
+    let forward = |pts: &mut Vec<DVec3>, clamped: &mut usize| {
+        pts[0] = root;
+        let mut prev: Option<DVec3> = None;
+        for i in 0..n - 1 {
+            let refd = match prev {
+                None => rest[i],
+                Some(pd) => (DQuat::from_rotation_arc(rest[i - 1], pd) * rest[i]).normalize(),
+            };
+            let mut d = (pts[i + 1] - pts[i]).try_normalize().unwrap_or(refd);
+            let c = cone[i].to_radians();
+            let lim = cone_clamp(d, refd, c);
+            if lim.dot(d) < 1.0 - 1e-12 {
+                *clamped += 1;
+            }
+            d = lim;
+            pts[i + 1] = pts[i] + d * seg[i];
+            prev = Some(d);
+        }
+    };
+    let mut clamped = 0;
+    if target.distance(root) >= total {
+        let d = (target - root).normalize();
+        for i in 0..n - 1 {
+            pts[i + 1] = pts[i] + d * seg[i];
+        }
+        forward(&mut pts, &mut clamped);
+    } else {
+        for _ in 0..40 {
+            pts[n - 1] = target;
+            for i in (0..n - 1).rev() {
+                let d = (pts[i] - pts[i + 1]).try_normalize().unwrap_or(DVec3::X);
+                pts[i] = pts[i + 1] + d * seg[i];
+            }
+            clamped = 0;
+            forward(&mut pts, &mut clamped);
+            if pts[n - 1].distance(target) < 1e-6 * total {
+                break;
+            }
+        }
+    }
+    for i in 0..n - 1 {
+        let at = dv(p.pos(nodes[i]));
+        let cur = (dv(p.pos(nodes[i + 1])) - at).try_normalize()?;
+        let want = (pts[i + 1] - at).try_normalize()?;
+        let d = DQuat::from_rotation_arc(cur, want);
+        let r = Quat::from_xyzw(d.x as f32, d.y as f32, d.z as f32, d.w as f32) * p.wq[nodes[i]];
+        p.set_world_rot(nodes[i], r.normalize());
+        p.fk();
+        if i >= 1 {
+            let (par, nd) = (nodes[i - 1], nodes[i]);
+            let axis = (base.wq[nd].inverse() * (base.pos(nodes[i + 1]) - base.pos(nd))).normalize_or_zero();
+            if axis != Vec3::ZERO {
+                let rel_rest = base.wq[par].inverse() * base.wq[nd];
+                let rel_now = p.wq[par].inverse() * p.wq[nd];
+                let dq = rel_rest.inverse() * rel_now;
+                let dq = if dq.w < 0.0 { -dq } else { dq };
+                let ang = 2.0 * (Vec3::new(dq.x, dq.y, dq.z).dot(axis)).atan2(dq.w);
+                let lim = (twist[i] as f32).to_radians();
+                if ang.abs() > lim {
+                    let fix = Quat::from_axis_angle(axis, ang.signum() * lim - ang);
+                    let world = p.wq[par] * rel_rest * (dq * fix);
+                    p.set_world_rot(nd, world.normalize());
+                    p.fk();
+                }
+            }
+        }
     }
     Some(())
 }

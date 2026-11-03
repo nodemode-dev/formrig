@@ -13,4 +13,4 @@ pub use motion::{Motion, SrcJoint, World};
 pub use names::{canonical, detect, Convention};
 pub use retarget::{map_names, retarget, Retargeted};
 pub use rom::{range_of_motion, NAME as ROM_NAME};
-pub use sample::{joint_positions, sample, world_at};
+pub use sample::{joint_positions, sample, sample_scale, world_at};

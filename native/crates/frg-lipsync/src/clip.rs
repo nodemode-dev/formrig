@@ -196,6 +196,6 @@ pub fn build(doc: &Document, cues: &[Cue], o: &Options, maps: &Maps) -> Result<B
     }
     let morphs = meshes.iter().zip(weights).map(|(&mesh, weights)| MorphTrack { mesh, times: times.clone(), weights }).collect();
     let driven = found.into_iter().collect();
-    let clip = Clip { name: o.name.clone(), source: "lipsync".into(), fps, duration, tracks: Vec::new(), morphs };
+    let clip = Clip { name: o.name.clone(), source: "lipsync".into(), fps, duration, tracks: Vec::new(), morphs, ..Clip::default() };
     Ok(Built { clip, meshes, driven, missing })
 }

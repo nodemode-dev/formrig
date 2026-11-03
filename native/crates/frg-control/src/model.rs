@@ -189,6 +189,42 @@ pub struct Settings {
     pub twist_end: f32,
     #[serde(default = "linear")]
     pub twist_ease: String,
+    #[serde(default = "off")]
+    pub drag: String,
+    #[serde(default)]
+    pub cone: Option<f32>,
+    #[serde(default)]
+    pub cone_list: Vec<f32>,
+    #[serde(default)]
+    pub twist_limit: Option<f32>,
+    #[serde(default)]
+    pub twist_list: Vec<f32>,
+    #[serde(default = "none")]
+    pub up_mode: String,
+    #[serde(default = "up_y")]
+    pub up_vector: [f32; 3],
+    #[serde(default)]
+    pub up_object: String,
+    #[serde(default)]
+    pub up_object_end: String,
+    #[serde(default = "axis_y")]
+    pub up_axis: String,
+}
+
+fn off() -> String {
+    "off".into()
+}
+
+fn none() -> String {
+    "none".into()
+}
+
+fn up_y() -> [f32; 3] {
+    [0.0, 1.0, 0.0]
+}
+
+fn axis_y() -> String {
+    "y".into()
 }
 
 impl Default for Settings {
@@ -207,6 +243,16 @@ impl Default for Settings {
             twist_start: 0.0,
             twist_end: 0.0,
             twist_ease: linear(),
+            drag: off(),
+            cone: None,
+            cone_list: Vec::new(),
+            twist_limit: None,
+            twist_list: Vec::new(),
+            up_mode: none(),
+            up_vector: up_y(),
+            up_object: String::new(),
+            up_object_end: String::new(),
+            up_axis: axis_y(),
         }
     }
 }

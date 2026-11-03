@@ -27,6 +27,27 @@ fn choice(v: &Value, key: &str, allowed: &[&str]) -> Result<String, String> {
     }
 }
 
+fn in_range(f: f32, key: &str, lo: f32, hi: f32) -> Result<f32, String> {
+    if f < lo || f > hi {
+        return Err(format!("{key} must be between {lo} and {hi} degrees"));
+    }
+    Ok(f)
+}
+
+fn limit_value(v: &Value, key: &str, lo: f32, hi: f32) -> Result<(Option<f32>, Vec<f32>), String> {
+    match v {
+        Value::Null => Ok((None, Vec::new())),
+        Value::Array(a) => {
+            if a.is_empty() || a.len() > 64 {
+                return Err(format!("{key} as a list needs one to 64 numbers, one per joint from the root"));
+            }
+            let list = a.iter().map(|x| num(x, key).and_then(|f| in_range(f, key, lo, hi))).collect::<Result<Vec<f32>, String>>()?;
+            Ok((None, list))
+        }
+        _ => Ok((Some(in_range(num(v, key)?, key, lo, hi)?), Vec::new())),
+    }
+}
+
 fn names(rig: &Rig) -> HashSet<String> {
     rig.controls.iter().map(|c| c.name.clone()).collect()
 }
@@ -71,8 +92,40 @@ pub fn set_limb(rig: &mut Rig, id: &str, settings: &Value) -> Result<(), String>
             "twist_start" => s.twist_start = num(v, k)?.clamp(-720.0, 720.0),
             "twist_end" => s.twist_end = num(v, k)?.clamp(-720.0, 720.0),
             "twist_ease" => s.twist_ease = choice(v, k, &["linear", "ease_in", "ease_out", "ease_in_out"])?,
+            "drag" => {
+                let want = choice(v, k, &["off", "fabrik"])?;
+                if want == "fabrik" && !matches!(rec.kind.as_str(), "tail" | "tentacle" | "neck") {
+                    return Err(format!("drag needs a tail, tentacle or neck, and limb {id} is not one"));
+                }
+                s.drag = want;
+            }
+            "cone" => {
+                let (one, list) = limit_value(v, k, 1.0, 180.0)?;
+                s.cone = one;
+                s.cone_list = list;
+            }
+            "twist_limit" => {
+                let (one, list) = limit_value(v, k, 0.0, 180.0)?;
+                s.twist_limit = one;
+                s.twist_list = list;
+            }
+            "up_mode" => s.up_mode = choice(v, k, &["none", "scene_up", "vector", "object", "object_rotation"])?,
+            "up_vector" => {
+                let a = v.as_array().filter(|a| a.len() == 3).ok_or("up_vector must be three numbers")?;
+                let w = [num(&a[0], k)?, num(&a[1], k)?, num(&a[2], k)?];
+                if w.iter().map(|x| x * x).sum::<f32>() < 1e-12 {
+                    return Err("up_vector must not be zero".into());
+                }
+                s.up_vector = w;
+            }
+            "up_object" => s.up_object = v.as_str().ok_or("up_object must be a joint or control name")?.to_string(),
+            "up_object_end" => s.up_object_end = v.as_str().ok_or("up_object_end must be a joint or control name")?.to_string(),
+            "up_axis" => s.up_axis = choice(v, k, &["x", "y", "z", "-x", "-y", "-z"])?,
             other => return Err(format!("unknown setting {other}")),
         }
+    }
+    if matches!(rec.settings.up_mode.as_str(), "object" | "object_rotation") && rec.settings.up_object.is_empty() {
+        return Err("up_mode object needs up_object, the joint or control that gives the up direction".into());
     }
     if rec.settings.hock_max < rec.settings.hock_min {
         rec.settings.hock_max = rec.settings.hock_min;
@@ -213,6 +266,9 @@ pub struct Fit {
     pub k: f32,
     pub raw: f32,
     pub rms_deg: f32,
+    pub rms_all_deg: f32,
+    pub saturated: usize,
+    pub outliers: usize,
     pub samples: usize,
     pub stifle_range: f32,
     pub hock_range: f32,
@@ -243,19 +299,51 @@ pub fn fit_coupling(doc: &Document, rig: &mut Rig, limb: &str, clip: usize) -> R
     if n < 2 {
         return Err("the clip gives no usable frames for this limb".into());
     }
-    let (m1, m2) = (f1.iter().sum::<f64>() / n as f64, f2.iter().sum::<f64>() / n as f64);
-    let var: f64 = f1.iter().map(|x| (x - m1) * (x - m1)).sum();
-    let cov: f64 = f1.iter().zip(&f2).map(|(x, y)| (x - m1) * (y - m2)).sum();
     let range = |v: &[f64]| (v.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - v.iter().cloned().fold(f64::INFINITY, f64::min)) as f32;
     let (r1, r2) = (range(&f1), range(&f2));
-    if var.sqrt() / (n as f64).sqrt() < 0.05 {
+    let fit = |idx: &[usize]| -> Option<(f64, f64, f64, f64)> {
+        let m = idx.len() as f64;
+        let (m1, m2) = (idx.iter().map(|&i| f1[i]).sum::<f64>() / m, idx.iter().map(|&i| f2[i]).sum::<f64>() / m);
+        let var: f64 = idx.iter().map(|&i| (f1[i] - m1).powi(2)).sum();
+        let cov: f64 = idx.iter().map(|&i| (f1[i] - m1) * (f2[i] - m2)).sum();
+        if var.sqrt() / m.sqrt() < 0.05 {
+            return None;
+        }
+        let raw = cov / var;
+        Some((raw, raw.clamp(0.25, 1.5), m1, m2))
+    };
+    let rms_of = |idx: &[usize], k: f64, m1: f64, m2: f64| -> f64 { (idx.iter().map(|&i| (f2[i] - m2 - k * (f1[i] - m1)).powi(2)).sum::<f64>() / idx.len().max(1) as f64).sqrt() };
+    let all: Vec<usize> = (0..n).collect();
+    let Some((raw_all, k_all, a1, a2)) = fit(&all) else {
         return Err("the clip does not bend the stifle, so the coupling cannot be fitted".into());
+    };
+    let rms_all = rms_of(&all, k_all, a1, a2);
+    let margin = 0.75;
+    let (h_lo, h_hi) = (rec.settings.hock_min as f64, rec.settings.hock_max as f64);
+    let free: Vec<usize> = all.iter().copied().filter(|&i| f1[i] > 2.0 + margin && f1[i] < 170.0 - margin && f2[i] > h_lo + margin && f2[i] < h_hi - margin).collect();
+    let mut used = if free.len() >= 4 && fit(&free).is_some() { free } else { all.clone() };
+    let saturated = n - used.len();
+    let before = used.len();
+    let (mut raw, mut k, mut m1, mut m2) = fit(&used).unwrap_or((raw_all, k_all, a1, a2));
+    for _ in 0..3 {
+        let rms = rms_of(&used, k, m1, m2);
+        let cut = (2.0 * rms).max(0.5);
+        let keep: Vec<usize> = used.iter().copied().filter(|&i| (f2[i] - m2 - k * (f1[i] - m1)).abs() <= cut).collect();
+        if keep.len() == used.len() || keep.len() * 10 < before * 7 {
+            break;
+        }
+        match fit(&keep) {
+            Some(f) => {
+                (raw, k, m1, m2) = f;
+                used = keep;
+            }
+            None => break,
+        }
     }
-    let raw = cov / var;
-    let k = raw.clamp(0.25, 1.5);
-    let sse: f64 = f1.iter().zip(&f2).map(|(x, y)| (y - m2 - k * (x - m1)).powi(2)).sum();
+    let outliers = before - used.len();
+    let rms = rms_of(&used, k, m1, m2);
     if let Some(l) = rig.limbs.iter_mut().find(|l| l.id == limb) {
         l.settings.coupling_k = k as f32;
     }
-    Ok(Fit { k: k as f32, raw: raw as f32, rms_deg: (sse / n as f64).sqrt() as f32, samples: n, stifle_range: r1, hock_range: r2 })
+    Ok(Fit { k: k as f32, raw: raw as f32, rms_deg: rms as f32, rms_all_deg: rms_all as f32, saturated, outliers, samples: n, stifle_range: r1, hock_range: r2 })
 }

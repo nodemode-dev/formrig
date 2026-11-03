@@ -15,6 +15,7 @@ mod spline;
 
 pub use advanced::{fit_coupling, limb_json, remove_piston, set_eyes, set_limb, set_piston, Fit, PistonArgs};
 pub use build::{build, Build};
+pub use leg3::{flexion as leg3_flexion, solve as leg3_solve, Params as Leg3Params};
 pub use model::{clear, load, store, value_of, Anchor, Attr, Control, EyeRanges, EyeRec, FingerRec, Layer, LimbRec, Options, PistonRec, Rig, Settings, KEY};
 pub use ops::{control_json, key, reset, set, set_layer, set_pin, set_space, snap, state, KeyArgs, Snap};
 pub use pose::{quat_of, Pose};
