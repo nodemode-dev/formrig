@@ -31,6 +31,31 @@ Use it to move weights from one character onto a re-meshed copy, a new version o
 
 The result card shows Matched (the percentage of vertices that found a source), Lowest weight before clamp (a small negative number means the fill had to be corrected), and the Joint map, how each source joint went to a joint here. If Matched is low, raise the reach or the angle, or turn on Fit to target size. A mesh transferred onto itself comes back unchanged. With the harmonic fill the lowest weight before clamp was 0 on all nine re-mesh runs; the older solve went as low as -0.64. Warnings name pieces with fewer than three matched vertices ("low confidence") and, for UV space, target vertices in overlapping islands.
 
+## Layers
+
+The Layers panel is described on [Skin and weights](Skin-and-Weights). Every tool on this page edits the active layer, and rows a tool writes into a layer sum to 1 on the vertices it touches. Partial effect comes from the layer's opacity and mask. If something outside the weights tools rewrites the skin while layers exist (a new bind, an import to the base), the next layers or weights command takes the new weights as the base, keeps the layers on top and warns.
+
+## Weight files
+
+The Weight files block has Export weights and Import weights.
+
+**Export.** Format FormRig weights writes a `.frweights.json` (format `formrig.weights`, version 1) with positions, UVs when present, the influence names, the base weights, the blend mask and, with Layers set to Every layer, the whole stack. Floats are written in the shortest form that reads back identically. glTF with weights writes the composite as a GLB. Influences per vertex (1 to 8, default 4) caps the written rows.
+
+**Import.** Reads a FormRig file, a Maya deformerWeights XML or a Maya JSON. Automatic picks by content.
+
+| Option | Choices |
+| --- | --- |
+| Match vertices by | Vertex number (the default when the counts agree), Position (a grid hash, with Match distance as a fraction of the bounding box diagonal, default 0.001), UV |
+| Match joints by | Name, path, namespace (default), Name only, or Joint order |
+| Joints not found | Stop and report, Drop them, or Fold into the parent |
+| Weights go to | Active layer or base, Base weights, or New layer |
+| Layers in the file | Bring them back or Ignore them |
+| Normalise | rows are renormalised after the import (on by default) |
+
+The result card shows Vertices matched and not matched (the first unmatched numbers are listed), Matched by, Joints matched and not found, Layers brought back, and a note when the blend mask came back too. In the browser the file is uploaded through `POST /api/files/store?kind=weights` (JSON and XML, 512 MB); without that, type a path.
+
+Measured on Xbot: export then import by vertex number gives a difference of 0.0 (names, order, active layer, composite and mask equal); import by position onto a copy with shuffled vertices matched all 12,473 with a difference of 0.0. The Maya XML reader is a hand written tag scanner; Maya's layout is not published, so it was reconstructed and tested only on a file written to match (maximum difference 7.5e-4 at the file's precision of three decimals). Test it on your own export and report a file that fails. The FormRig binary weight file and barycentric matching are not built.
+
 ## Limits
 
 - Gradient points are clicked on the model and sent in screen space, so the ramp follows the camera of the moment you clicked.
@@ -54,3 +79,12 @@ All commands take `mesh` and, unless noted, `vertices` (omit for every vertex), 
 | `weights.invert` | `joint`, `add_weights` |
 | `weights.levels` | `joint`, `offset` (-1 to 1), `gain` (0 to 16) |
 | `weights.quantize` | `joint` (omit for all), `steps` (2 to 100) |
+| `weights.export` | `format` (`formrig`, `gltf`), `layers` (`evaluated`, `all`), `file`, `max_influences` |
+| `weights.import` | `file`, `format` (`auto`, `formrig`, `maya_xml`, `maya_json`), `vertex_match` (`index`, `position`, `uv`), `position_tolerance`, `joint_match`, `missing_influence` (`error`, `drop`, `fold_to_parent`), `normalize`, `target` (`active`, `base`, `new_layer`), `mesh`; returns `matched`, `unmatched`, `unmatched_vertices`, `influences_matched`, `influences_missing`, `warnings` |
+| `layers.list`, `layers.get` | read the stack of a mesh, or one layer's mask |
+| `layers.create`, `layers.set`, `layers.select`, `layers.reorder`, `layers.duplicate`, `layers.delete` | edit the stack; layer index 0 is the lowest above the base, -1 the base |
+| `layers.mask` | `op` (`paint`, `flood`, `invert`, `clear`, `from_selection`), `value`, `indices`, `falloff` |
+| `layers.convert_mask`, `layers.merge_down`, `layers.flatten` | `flatten` takes `keep_layers` and `respect_locks` |
+| `layers.evaluate` | read: row sum error, negative weights, empty rows |
+| `dq.get`, `dq.paint`, `dq.flood`, `dq.smooth`, `dq.gradient`, `dq.clear` | the blend mask of a mesh (1 is dual quaternion, 0 linear); `dq.paint` takes `mode` (`replace`, `add`, `subtract`, `scale`) |
+| `roundtrip.stamp`, `roundtrip.inspect`, `roundtrip.apply` | the edits returned from Unity or Unreal, see [GoF](GoF); `apply` takes `method` (`rows`, `transfer`) and `shapes` |

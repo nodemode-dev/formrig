@@ -52,17 +52,18 @@ Armpit repair acts only on Move the mesh. The region is the skin within 1.5 uppe
 
 | Mode | What it does |
 | --- | --- |
-| Automatic (default) | tries Off, Smooth weights (1, 2, 4 and 8 passes), Delta mush (2, 5 and 10 iterations) and Helper joint on a copy and keeps the one with the lowest score, then lists what it tried. The score counts the armpit volume outside 0.90 to 1.10 of rest, the shortest edge below 0.6, the longest above 1.6, the 99th percentile above 1.3 and flipped faces |
+| Automatic (default) | tries Off, Fit weights (3 and 8 sweeps), Smooth weights (1, 2, 4 and 8 passes), Delta mush (2, 5 and 10 iterations) and Helper joint on a copy and keeps the one with the lowest score, then lists what it tried. The score counts the armpit volume outside 0.90 to 1.10 of rest, the shortest edge below 0.6, the longest above 1.6, the 99th percentile above 1.3 and flipped faces |
+| Fit weights | chooses the weights of each armpit vertex (at most four skin classes, a pattern search of 1 to 20 sweeps) so that the dual quaternion result of the unchanged rest vertex keeps its edge lengths and the region volume and has no flips, while staying near the old weights and its neighbours. Each arm is fitted on its own region. The posed positions are always the skinning of the chosen weights; nothing is relaxed afterward |
 | Smooth weights | smooths the skin weights in the region (border pinned, 4 influences) |
 | Delta mush | blends a Direct Delta Mush result (10 iterations, step 0.5) into the region through a smooth mask |
 | Helper joint | adds a shoulder volume helper to the exported copy and bakes it with swing only |
 | Off | plain dual quaternion |
 
-The status card shows the chosen method with its passes, the volume per side before and after the repair, the edge range, flipped faces, and for Keep the mesh the bind difference. The volume is the unsigned sum of the triangle fans from the region centroid, which also works on a rig like Soldier's. Measured at arm angle 45 and 30 (volume, shortest edge): Soldier at 30 meets every limit (Delta mush: volume 0.90 and 0.93, shortest edge 0.67 and 0.79, longest 1.16 and 1.10, no flips). Michelle at 30 reaches volume 0.87 and at 45 volume 0.87 with a shortest edge of 0.57, and Soldier at 45 has a shortest edge of 0.50 on one side and volume 1.12 on the other, so those stay a little outside the limits; Delta mush on Michelle overshoots (volume 1.3). Check the shoulders in your target at a large arm angle.
+The status card shows the chosen method with its passes, the volume per side before and after the repair, the edge range, flipped faces, and for Keep the mesh the bind difference. The volume is the unsigned sum of the triangle fans from the region centroid, which also works on a rig like Soldier's. Measured at arm angle 45 and 30 with Automatic, which now chooses Fit weights (volume, shortest edge, longest edge, left and right; plain dual quaternion in brackets): Michelle at 45 0.99 and 1.01, 0.75 and 0.79, 1.22 and 1.30 (0.80, 0.49, 1.19); Michelle at 30 1.01 and 1.01, 0.78 and 0.81, 1.32 and 1.28; Soldier at 45 0.99 and 0.94, 0.74 and 0.70, 1.22 and 1.16 (0.76, 0.40, 1.14); Soldier at 30 1.00 and 0.99, 0.82 and 0.75, 1.09 and 1.11. All eight sides sit inside volume 0.90 to 1.10, shortest edge at least 0.6, longest edge at most 1.6, with no flipped faces. The longest edge over the whole mesh is unchanged by the repair (Michelle 1.52 and 1.33, Soldier 1.76 and 1.50, the same as without it). Fit is the same weight change as the older methods, made before the pose is evaluated, which is what the limits measure. Fit weights is rejected when the worst edge ratio is not better than the plain pose, which keeps it from making the Fox worse (an unguarded fit gave 7.8 there). Re-binding the armpit after the pose cannot change the posed positions that the limits measure, so it is not offered. Check the shoulders in your target at a large arm angle.
 
 ### Quadruped reference pose
 
-For a fox or a horse, T pose and A pose both mean one reference pose: the spine level, every leg chain from its root to the foot vertical and the soles on the floor. Fox spine pitch went from 22.4 to 0.0 degrees and the Horse from 14.4 to 0.0. Skin influences from a joint far from the vertex (a hoof vertex weighted 44 percent to the pelvis, say) are dropped on the exported copy before the bake and the rest renormalised. The longest edge ratio is 1.60 on the Fox and 2.38 on the Horse, at the hind upper leg to pelvis join where the leg turns about 3.5 degrees.
+For a fox or a horse, T pose and A pose both mean one reference pose: the spine level, every leg chain from its root to the foot vertical and the soles on the floor. Fox spine pitch went from 22.4 to 0.0 degrees and the Horse from 14.4 to 0.0. Skin influences from a joint far from the vertex (a hoof vertex weighted 44 percent to the pelvis, say) are dropped on the exported copy before the bake and the rest renormalised. With Armpit repair on Automatic or Fit weights, a four-legged bake also fits the hot spots at the hips (edge ratios outside 0.65 to 1.5 plus two rings, one fit per connected spot). The Horse reference pose had 2 of 1,750 hip edges above 1.6 (the longest 2.38); it now has none and the longest is 1.15. The Fox longest edge ratio stays 1.60.
 
 ### Pose choice
 
@@ -72,7 +73,11 @@ The Pose choice in the Export pane is Automatic (what the profile asks for), T p
 
 The Unity, Unreal, Godot, VRChat, Blender, Maya and USD facts were read from the vendors' public pages and are cited in the profile data. Not verifiable from those pages: which 15 bones Unity marks as required (FormRig uses hips, spine, head and three leg and three arm bones), the Unreal Mannequin bone names, the `vrc.v_` aliases, Godot's influence limit, Maya's default influence count and the USD metres-per-unit default. Loading each export in its real target remains the final check.
 
-Not done: BVH as a profile (a quadruped BVH still imports as a retarget source, see [Retarget](Retarget)), vertex and bone budgets per target, and an armpit repair that meets every limit on both test characters at 45 degrees.
+Not done: BVH as a profile (a quadruped BVH still imports as a retarget source, see [Retarget](Retarget)) and vertex and bone budgets per target.
+
+## Units
+
+The document stores what one model unit is (metres, centimetres, millimetres, inches, feet or a custom number). Export reports use it: the Unreal profile's sole shift (`sole_y_shift_m`) and every length in the status are in real metres whatever the mesh is drawn in. Set it in the Check tab, see [Check](Check).
 
 ## VRM licence fields
 

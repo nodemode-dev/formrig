@@ -12,6 +12,10 @@ Retargeting moves an animation made for one skeleton onto yours. FormRig matches
 
 CMU data is read at 120 fps and resampled to 30. Lengths are converted to metres, the clip starts at the origin, and its lowest foot is put on the floor.
 
+## Units
+
+Every length in a retarget report (foot slide, pelvis drop and offsets, hand error, contact thresholds, ground speed in metres per second) uses the document's units, set in the Check tab (see [Check](Check)); the old guess from the leg length is gone for the target. The unit of the source is the document unit when the source clip comes from the same document or its leg length equals the target's, otherwise it is still guessed from the source's leg length, because a BVH carries no unit. A Fox in centimetres reads a Walk pelvis drop of 62.6 mm; with the unit wrongly set to millimetres by hand it reads 6.3.
+
 ## Run it
 
 Open Retarget in the clip strip. Choose a source (or several files for a batch, which is one undo step), set the options and press Retarget. The new clip is selected and plays. Options are remembered.
@@ -54,7 +58,9 @@ With Four-legged on Auto, a skeleton that has no biped legs (a fox, a horse) pla
 
 The legs of a four-legged skeleton always use the animal detector (Foot contact Animal forces it for every leg). It sets a floor for the clip and one for each foot, scales its speed and height limits by the leg length, keeps a stance until the foot passes one and a half times the limit, and drops stances shorter than the larger of 2 frames and 0.04 seconds. A skeleton with no toe joint under the wrist (a fox) uses a virtual paw point 0.45 of the forearm length beyond the wrist. The result card lists, per leg, the stance count, duty, shortest and median stance and how many were flagged short.
 
-Most mocap clips are made in place (the treadmill clips of the library, say). For a four-legged target, Ground speed Auto adds forward travel when the source hips move less than 10 percent of a leg length: the speed is searched for the most stance coverage. Value sets metres per second yourself. Default sends nothing, so a biped keeps its old behaviour; agents pass `ground_speed` as a number or `auto`. The Fox Walk gets 7 stances with no slide on planted frames and the Run 5 short ones; duty stays under the usual 0.55, probably because the wrist and paw roll in the clip.
+Most mocap clips are made in place (the treadmill clips of the library, say). For a four-legged target, Ground speed Auto adds forward travel when the source hips move less than 10 percent of a leg length: the speed is searched for the most stance coverage. Value sets metres per second yourself. Default sends nothing, so a biped keeps its old behaviour; agents pass `ground_speed` as a number or `auto`. The Fox Walk gets 7 stances with no slide on planted frames and the Run 5.
+
+Fox stance duty. A real animal clip does not slide the foot at the treadmill speed during stance, so the speed limit alone rejected most stance frames (Fox left hind moves back at 73 down to 4 cm per second in stance). The detector now also accepts a frame as stance when the paw is within 1.6 times the height limit and moves backward against the body by more than 15 percent of the ground speed, and a hind leg with a toe joint uses the toe as the paw point. Duty, Walk (right front, left front, left hind, right hind, mean): 0.14, 0.27, 0.27, 0.41 (mean 0.27) before, 0.636, 0.591, 0.455, 0.500 (mean 0.55) now. Run: 0.06, 0.06, 0.06, 0.14 before, 0.333, 0.361, 0.333, 0.333 now. Slide after planting is 0.0 on every leg. The automatic ground speed for the Fox moves from 1.011 to 0.880 m/s on the Walk and from 1.811 to 1.024 on the Run. The Horse gait is unchanged except that the pelvis drop reads 110.6 mm instead of 108.0.
 
 ## Hands
 
@@ -91,7 +97,7 @@ A line drawing of the source skeleton can be drawn over the character for compar
 ## Limits
 
 - A twist share for four-legged limbs is not built.
-- Fox stances are still sparse and its duty stays under the target; a Horse gait is exact (slide 0.0 mm, 6 stances).
+- Fox duty is 0.55 on the Walk and 0.33 to 0.36 on the Run, which has not been compared with a reference. A Horse gait is exact (slide 0.0 mm, 6 stances). A Fox BVH onto the Horse plants 6 stances with slide 0.0 mm after, from 76.8 to 272.3 mm before (longer stances give a longer unplanted slide).
 - Facing correction is by yaw only; Z up sources are not supported.
 - The CMU toe joint can sit 5 to 8 cm above the floor.
 - Source and target must both be Y up.

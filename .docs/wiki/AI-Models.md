@@ -12,6 +12,15 @@ FormRig can use a rigging model to propose a skeleton and skin weights. Models a
 
 A model that cannot run here (for example, no NVIDIA GPU) says why and offers a cloud model or FormRig's own bind instead.
 
+### On a machine without a GPU
+
+Tried on a machine with no NVIDIA GPU:
+
+- The list shows Make-It-Animatable and the four recipes as unable to run, with the reason "no NVIDIA GPU". Pressing Run answers that the model is unavailable and offers the cloud and geometric choices. The Install button does not check hardware, so it will start downloading several GB; read the reason before pressing it.
+- The Stub model runs end to end: 0.9 s, 22 joints, 16,340 vertices bound by the voxel method, convention VRM, and apply works.
+- The four recipes install their files with `loader.py install` (no download), refuse without the two consent flags and a second install without `--force`, and appear in the list as Own. The size shown before consent is 5,545.7 MB for UniRig.
+- **Make-It-Animatable install does not complete, on any machine.** It creates its Python 3.11 environment and downloads the torch 2.1.2 CUDA 12.1 stack (about 2.4 GB), then stops at 32 percent with "pip failed: ... No matching distribution found for fvcore". `fvcore` (a dependency of PyTorch3D) and `iopath` ship only as source on PyPI, and the installer allows binary wheels only. The install never reaches the code fetch, the weights or the CUDA check. A `--no-binary fvcore` line in the manifest was considered; its dry run did not finish in 270 s and it is untested, so the manifest is unchanged. The card shows the error text clamped to three lines (full text on hover) and offers Install again. Until this is fixed, use a cloud model, FormRig's own bind, or a recipe you install yourself.
+
 ## Bring-your-own recipes
 
 UniRig, SkinTokens, MagicArticulate and Puppeteer are not built in. All four use or vendor code from the Michelangelo shape encoder, whose code licence (GPL-3.0) and checkpoint card (LGPL-3.0) disagree; Puppeteer's skinning stage also needs PartField under a non-commercial licence. FormRig therefore does not offer them in the model list by default. It documents each as a recipe that you install yourself, and still shows every licence conflict first.

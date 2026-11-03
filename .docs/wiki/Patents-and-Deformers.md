@@ -31,7 +31,13 @@ These keep dual quaternion skinning clear of both Disney patents. They stand for
 3. Linear blend and dual quaternion are evaluated in parallel from the same rest vertex and then mixed. Never apply a non-rigid phase to the mesh and then a rigid phase to the result. If a change seems to need sequential phases, stop and ask counsel first.
 4. No centre of rotation per vertex found from the similarity of skin weights.
 
-The price is visible and accepted: a scaled joint falls back to linear blend, so the candy-wrapper and volume loss return on scaled joints.
+### The per-vertex blend mask
+
+v0.12.0 adds a painted blend mask: a number from 0 to 1 on each vertex that says how much of the dual quaternion result to use. It is rule 3 made visible, not a new method. For each vertex, linear blend and dual quaternion are both evaluated from the same rest vertex, in parallel, and the output is `mix(linear, dual quaternion, m)`. Neither result is fed into the other. The mask is a number that a person paints; no code derives it from skin weights, so it is not rule 4's centre of rotation found from weight similarity, and no joint is classified or given a compensation matrix (rule 1) or a support joint (rule 2). A comment beside the mix in `frg-drive` records this. Mask 0 equals linear blend and mask 1 equals dual quaternion exactly, so a mask never changes what the two plain methods give.
+
+Where the mask lives: the engine bake, the correctives and the live preview use it; GLB and glTF carry it in their extras; FBX and VRM do not, so those export plain weights and a baked pose. As everywhere on this page this is engineering diligence, not legal advice, and counsel has not read the mix. Any change near it (an auto mask, a per vertex pivot, phases run one after the other) needs the owner and counsel first.
+
+The price of the four rules is visible and accepted: a scaled joint falls back to linear blend, so the candy-wrapper and volume loss return on scaled joints.
 
 ## What counsel has not seen
 
@@ -39,6 +45,7 @@ The price is visible and accepted: a scaled joint falls back to linear blend, so
 - A claim-language and classification search (G06T13/40, G06T17/20, G06T19/20) in the European, US and WIPO databases, which could not be reached, and non-US coverage for every patent above.
 - Disney US9613456B2: that FormRig's per-bone "is this joint scaled" flag and the mix with linear blend stay outside the claim, and the status of the patent after its 2024 fee event.
 - Disney and other hits that only mention dual quaternion skinning in passing, and the US counterpart of EP3454302B1.
+- Whether a painted per vertex mix of the two results sits outside Disney US9613456B2 and US10262447B2; the mix was built to the rules above, not reviewed.
 - Whether an open-source distributor's position differs from a user's.
 - The licence of Kavan's dual quaternion code gives no patent statement.
 

@@ -39,7 +39,7 @@ cd formrig
 | Window (dev) | localhost:5270, HMR 5271 | `FORMRIG_FRONTEND_PORT` |
 | Data folder | `~/Formrig` | `FORMRIG_DATA_DIR` |
 
-The data folder holds imported uploads (`imports/`), lip sync audio (`audio/`), add-ons (`addons/`), AI model environments (`models/`, with your own recipes in `models/byo/<id>/`), the send folder for other apps (`GoF/`), the recent list and, only where the system has no password store, your cloud keys (`keys/`).
+The data folder holds imported uploads (`imports/`), lip sync audio (`audio/`), add-ons (`addons/`), AI model environments (`models/`, with your own recipes in `models/byo/<id>/`), the send folder for other apps (`GoF/`, with `.sends/` records and the `Return/` folder), `engine.json` while the service runs, the recent list and, only where the system has no password store, your cloud keys (`keys/`).
 
 Both servers answer this computer only. Vite runs with `host: false` and `strictPort`, and uvicorn binds 127.0.0.1.
 
@@ -70,14 +70,31 @@ Both servers answer this computer only. Vite runs with `host: false` and `strict
 
 On macOS the freeze is a one-folder build. When `APPLE_SIGNING_IDENTITY` is set, the freeze script signs every nested Mach-O file. FormRig has no updater of its own: formportal installs and updates it.
 
+### AppImage
+
+`FRG_BUNDLES=appimage ./build_app` (or `deb,rpm,appimage`) makes a Linux AppImage. A build on a 2 core machine took 4 s for the window, 21 s for the frozen service (43.8 MB) and 639 s for the bundle, giving `FormRig_0.11.0_amd64.AppImage` of 123.44 MiB. Set `NO_STRIP=true` and `APPIMAGE_EXTRACT_AND_RUN=1` if the bundler cannot strip libraries or FUSE is missing. Started under a virtual display (Xvfb 1440x900, software GL) it opened a 1296 by 810 window and showed the Start page. It was built on Ubuntu 24.04, so its glibc is newer than the 22.04 baseline; for a build that runs on older systems use the release workflow, which builds on Ubuntu 22.04. The AppImage was started, not driven through a rig.
+
+### Release workflow
+
+`.github/workflows/release-build.yml` is a manual workflow ("Run workflow" on GitHub) that builds the desktop bundles on GitHub's own runners. The `targets` input picks which; one job per target runs `./build_app --no-install` (macOS, Linux) or `build_app.bat` (Windows).
+
+| Target | Runner | Bundles |
+| --- | --- | --- |
+| `macos-arm64` | macos-latest | app and dmg |
+| `macos-intel` | macos-15-intel | app and dmg |
+| `windows` | windows-latest | msi and NSIS exe |
+| `linux` | ubuntu-22.04 | AppImage and deb |
+
+Each upload carries a `SHA256SUMS` file. No secret is needed. Without a certificate the macOS app is ad-hoc signed; with an `APPLE_CERTIFICATE` secret it is signed with that identity, and with `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` as well it is notarised. The Windows bundles are unsigned. The workflow parses and passes `actionlint`, and its plan step was run for every target, a list and an unknown name, but it has not been run on GitHub: the first run is yours.
+
 ## Optional add-ons
 
 These install on demand, after you accept each licence, into `<data>/addons/<name>/` in their own environment:
 
 | Add-on | Used for | Licence |
 | --- | --- | --- |
-| MediaPipe | face landmarks from images (about 400 MB) | Apache-2.0 |
-| Rhubarb Lip Sync | better viseme timing | MIT |
+| MediaPipe | face landmarks from images (about 400 MB; 399 MB measured) | Apache-2.0; its environment also holds LGPL libraries (FFmpeg and Qt inside the OpenCV wheel), listed in `LICENSES.md` |
+| Rhubarb Lip Sync | better viseme timing (v1.14.0 installs and runs on Linux) | MIT |
 | OpenUSD (`usd-core`) | USD export (about 224 MB) | TOST-1.0 |
 
 Add-ons need Local only turned off while they download. See [Cloud and Local only](Cloud-and-Local-Only).

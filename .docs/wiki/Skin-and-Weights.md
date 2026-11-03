@@ -51,6 +51,27 @@ Choose Paint weights in the rail. The viewport shows a heat map of one joint, or
 
 Seams do not tear: a stroke is applied to every vertex at the same position.
 
+## Paint layers
+
+The Layers panel in paint mode stacks edits on top of the base weights the way an image editor stacks layers. The base is the bind; every layer above it holds a sparse set of weight rows, an opacity and an optional mask. A layer is switched off with its eye, and the stack can be reordered, renamed, duplicated and deleted.
+
+- **Channel** chooses what the brush paints: Weights (the active layer, or the base when it is active), Layer mask (how much of the layer shows, 1 where unmasked) or Blend mask (see below).
+- **Opacity** and **Blend mode** per layer. Only Over ships: the layer's rows cover the rows below by opacity times mask, and a vertex the layer never touched keeps the base row bit for bit. Add and Replace influences are refused in plain words.
+- Every weights tool in [Weight tools](Weight-Tools) edits the active layer, so a smooth or a gradient can be thrown away by deleting the layer. Locked joints stay locked across layers.
+- Mask tools: Invert mask, Clear mask, Apply mask (turn a binary mask into the layer's coverage) and Mask from selection.
+- **Merge down** folds a layer into the one below, exactly for two Over layers. **Flatten** writes the composite into the base and removes the layers; the composite is what export, pose, deform and every other command already read, so export always writes flattened weights.
+- Layers are stored losslessly in the `.frig` (reopening gives the same stack, composite difference 5.96e-8) and are left out of GLB and glTF files. A project with a very large stack on a 60,000 vertex mesh can reach the 16 MiB manifest limit.
+
+Measured on Xbot (12,473 and 15,901 vertices) and Michelle: an empty layer changes the composite by 0.0; a random five layer stack against an independent computation differs by 5.9e-8 with rows summing to 1 within 3e-8; merge down at most 5.96e-8; flatten leaves the composite unchanged; undo of a layer delete is exact.
+
+## Blend mask
+
+The Blend mask channel paints, per vertex, how much dual quaternion skinning is mixed into linear blend: red is dual quaternion (1), blue is linear blend (0), and the brush value sets the mix. The panel has Smooth mask and Clear blend mask; agents can also flood and paint a gradient. There is no tool that derives the mask from the weights. Preview with the blend mask shows it live as the Blend mask mix method of the Deform section; see [Live deform preview](Live-Deform-Preview). The mask is used by the bake and corrective generation too. GLB and glTF carry it in the file's extras; FBX and VRM have no place for it, so those export the plain weights and a pose bake uses the mix. Why this is the safe form of dual quaternion is on [Patents and deformers](Patents-and-Deformers).
+
+## Weight files
+
+Weights can be written to a file and read back from the Weight files block. Details and every option are on [Weight tools](Weight-Tools).
+
 ## Candidates
 
 An AI model or a previous bind can be kept as a candidate and blended into the live weights region by region. See [AI models](AI-Models).
