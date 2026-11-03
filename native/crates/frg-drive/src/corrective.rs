@@ -159,9 +159,10 @@ pub fn generate(doc: &mut Document, spec: &Spec) -> Result<Generated, String> {
     let linear = lbs(doc, &locals);
     let reference = match spec.method.as_str() {
         "dqs" => dqs(doc, &locals),
+        "blended" => crate::skin::blended(doc, &locals),
         "deltamush" => delta_mush(doc, &locals, spec.iterations.max(1), 0.5),
         "volume" => volume(doc, &skel, &locals, &linear, j)?,
-        other => return Err(format!("method must be dqs, deltamush or volume, got {other}")),
+        other => return Err(format!("method must be dqs, blended, deltamush or volume, got {other}")),
     };
     let name = spec.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("corr_{}_{}_{}", skel.names[j].replace(':', "_"), spec.axis, spec.angle_deg.round() as i32));
     let mut deltas: HashMap<usize, Delta> = HashMap::new();

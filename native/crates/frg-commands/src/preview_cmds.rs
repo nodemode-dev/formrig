@@ -108,7 +108,7 @@ fn evaluate_schema() -> Value {
         "type": "object",
         "properties": {
             "mesh": {"type": "integer", "description": "Mesh index."},
-            "method": {"type": "string", "enum": ["lbs", "dqs", "delta_mush"]},
+            "method": {"type": "string", "enum": ["lbs", "dqs", "blended", "delta_mush"]},
             "iterations": {"type": "integer", "description": "Delta mush smoothing iterations, default 10."},
             "step": {"type": "number", "description": "Delta mush smoothing step, default 0.5."},
             "clip": {"type": "integer", "description": "Clip index sampled as the base pose."},

@@ -1,5 +1,6 @@
 mod bake;
 mod corrective;
+pub mod dqmask;
 mod ddm;
 mod eval;
 mod model;
@@ -15,7 +16,7 @@ pub use corrective::{generate, pose_rotation, remove_corrective, Generated, Spec
 pub use eval::{apply, base_weights};
 pub use model::{load, store, Config, Driver, Parameter};
 pub use skel::Skel;
-pub use skin::{delta_mush, delta_mush_with_morphs, dqs, dqs_with_morphs, lbs, lbs_with_morphs};
+pub use skin::{blended, blended_with_morphs, delta_mush, delta_mush_with_morphs, dqs, dqs_with_morphs, lbs, lbs_with_morphs, mix_by_mask};
 
 pub fn rest_locals(doc: &Document) -> Vec<glam::Mat4> {
     Skel::new(doc).map(|s| s.rest).unwrap_or_default()

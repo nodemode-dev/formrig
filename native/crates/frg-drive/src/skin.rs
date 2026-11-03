@@ -118,6 +118,30 @@ pub fn dqs(doc: &Document, locals: &[Mat4]) -> Vec<Vec<[f32; 3]>> {
     dqs_with_morphs(doc, locals, &[])
 }
 
+// Patent guardrail (law 13): a painted per-vertex scalar mixes two independent evaluations of the same rest vertex. No joint classification, no phases, no mask derived from weights.
+pub fn mix_by_mask(linear: &[[f32; 3]], dual: &[[f32; 3]], mask: Option<&[f32]>) -> Vec<[f32; 3]> {
+    linear
+        .iter()
+        .zip(dual)
+        .enumerate()
+        .map(|(v, (a, b))| match mask.and_then(|m| m.get(v)).copied().unwrap_or(0.0) {
+            m if m <= 0.0 => *a,
+            m if m >= 1.0 => *b,
+            m => [a[0] * (1.0 - m) + b[0] * m, a[1] * (1.0 - m) + b[1] * m, a[2] * (1.0 - m) + b[2] * m],
+        })
+        .collect()
+}
+
+pub fn blended_with_morphs(doc: &Document, locals: &[Mat4], weights: &[Vec<f32>]) -> Vec<Vec<[f32; 3]>> {
+    let linear = lbs_with_morphs(doc, locals, weights);
+    let dual = dqs_with_morphs(doc, locals, weights);
+    linear.iter().zip(&dual).enumerate().map(|(mi, (a, b))| mix_by_mask(a, b, crate::dqmask::load(doc, mi).as_deref())).collect()
+}
+
+pub fn blended(doc: &Document, locals: &[Mat4]) -> Vec<Vec<[f32; 3]>> {
+    blended_with_morphs(doc, locals, &[])
+}
+
 pub struct Topo {
     pub rep: Vec<usize>,
     pub adj: Vec<Vec<usize>>,

@@ -69,7 +69,7 @@ fn stats_json(doc: &Document, stats: &Stats) -> Value {
 fn run(s: &mut Session, label: &str, f: impl FnOnce(&mut Document) -> Result<Stats, Fail>) -> Result<Value, CommandError> {
     need_doc(s)?;
     let mut doc = s.doc.clone();
-    let stats = f(&mut doc).map_err(conv)?;
+    let stats = frg_weights::stack::with_active(&mut doc, f).map_err(conv)?;
     let shown = stats_json(&doc, &stats);
     if stats.changed > 0 {
         doc.dirty = true;
@@ -517,7 +517,7 @@ fn transfer(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         }
     };
     let mut doc = s.doc.clone();
-    let (stats, report) = frg_weights::transfer(&mut doc, &source, same, &opts).map_err(conv)?;
+    let (stats, report) = frg_weights::stack::with_active(&mut doc, |d| frg_weights::transfer(d, &source, same, &opts)).map_err(conv)?;
     let shown = stats_json(&doc, &stats);
     if stats.changed > 0 {
         doc.dirty = true;
@@ -648,7 +648,7 @@ fn quantize(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
 }
 
 pub(crate) fn commands() -> Vec<Command> {
-    vec![
+    let mut list = vec![
         Command { id: "weights.stroke", mcp: "weights_stroke", group: Group::Skin, label: "Weight Stroke", description: "Apply one brush stroke to a joint's skin weights: the vertices and falloffs the stroke touched, with replace, add, subtract, scale, smooth or sharpen. Locked joints never change; one undo step.", keys: &[], hints: WRITE, schema: stroke_schema, run: stroke },
         Command { id: "weights.flood", mcp: "weights_flood", group: Group::Skin, label: "Flood Weights", description: "Apply a paint mode and value to a joint over a whole mesh or every skinned mesh.", keys: &[], hints: WRITE, schema: flood_schema, run: flood },
         Command { id: "weights.smooth", mcp: "weights_smooth", group: Group::Skin, label: "Smooth Weights", description: "Laplacian smoothing of skin weights over the mesh edges, for one joint or all of them.", keys: &[], hints: WRITE, schema: smooth_schema, run: smooth },
@@ -669,5 +669,11 @@ pub(crate) fn commands() -> Vec<Command> {
         Command { id: "weights.invert", mcp: "weights_invert", group: Group::Skin, label: "Invert Weights", description: "Replace one joint's weight by one minus the weight on the chosen vertices; the other joints rescale so every row still sums to one. One undo step.", keys: &[], hints: WRITE, schema: invert_schema, run: invert },
         Command { id: "weights.levels", mcp: "weights_levels", group: Group::Skin, label: "Weight Levels", description: "Apply gain and offset to one joint's weights, clamped to 0..1, on the chosen vertices; other joints rescale to keep rows at one. One undo step.", keys: &[], hints: WRITE, schema: levels_schema, run: levels },
         Command { id: "weights.quantize", mcp: "weights_quantize", group: Group::Skin, label: "Quantize Weights", description: "Round one joint's weights (or every joint's) to a number of steps between 0 and 1. With every joint the rows are renormalised afterwards and the largest deviation from the steps is reported. One undo step.", keys: &[], hints: WRITE, schema: quantize_schema, run: quantize },
-    ]
+    ];
+    list.extend(layers::commands());
+    list.extend(files::commands());
+    list
 }
+
+mod files;
+mod layers;

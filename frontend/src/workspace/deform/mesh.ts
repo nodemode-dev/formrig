@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { MeshChain, morphLimit, placeholder, type MorphState } from './chain';
 import { DqBuffer } from './dq';
 import { MORPH_ACTIVE, patchFragment, patchVertex } from './glsl';
-import { fetchPack, toSkinSpace, type PackData } from './pack';
+import { fetchMask, fetchPack, toSkinSpace, type PackData } from './pack';
 import { buildRamp } from './ramp';
 import { deformStore, HEAT_LIMIT, type DeformMethod, type DeformSettings, type ViewState } from './store';
 
-const MODE: Record<DeformMethod, number> = { lbs: 0, dqs: 1, delta_mush: 2 };
+const MODE: Record<DeformMethod, number> = { lbs: 0, dqs: 1, blended: 1, delta_mush: 2 };
 const CACHE_LIMIT = 6;
 const packCache = new Map<string, PackData>();
 const RAMP = buildRamp();
@@ -56,6 +56,7 @@ export class MeshDeform {
   readonly uniforms: Record<string, THREE.IUniform>;
   readonly dq: DqBuffer;
   chain: MeshChain | null = null;
+  mask: Float32Array | null = null;
   packKey = '';
   private pending = '';
   private failed = false;
@@ -68,6 +69,8 @@ export class MeshDeform {
   private readonly weld: THREE.BufferAttribute;
   private readonly delta: THREE.BufferAttribute;
   private readonly local: THREE.BufferAttribute;
+  private readonly maskAttr: THREE.BufferAttribute;
+  private maskVersion = 0;
   private readonly hold = placeholder();
   private readonly pivot: { idx: Float32Array; wgt: Float32Array };
   private readonly morphState: MorphState = { count: 0, idx: new Float32Array(MORPH_ACTIVE), w: new Float32Array(MORPH_ACTIVE) };
@@ -81,6 +84,7 @@ export class MeshDeform {
     this.uniforms = {
       uDeformMode: { value: 0 },
       uHasScale: { value: 0 },
+      uDqMask: { value: 0 },
       uHeatOn: { value: 0 },
       uHeatRange: { value: HEAT_LIMIT },
       uHeatMix: { value: 0.9 },
@@ -93,6 +97,7 @@ export class MeshDeform {
     this.weld = zeros(geo, 'aWeld', 1, this.count);
     this.delta = zeros(geo, 'aDelta', 3, this.count);
     this.local = zeros(geo, 'aNLocal', 3, this.count);
+    this.maskAttr = zeros(geo, 'aDqMask', 1, this.count);
     const si = geo.getAttribute('skinIndex') as THREE.BufferAttribute;
     const sw = geo.getAttribute('skinWeight') as THREE.BufferAttribute;
     this.pivot = pivotOrder(si, sw, this.count);
@@ -114,11 +119,12 @@ export class MeshDeform {
     const u = this.uniforms;
     const mush = view.method === 'delta_mush' && this.host.floatTargets && this.ranMush;
     const method: DeformMethod = view.method === 'delta_mush' ? (mush ? 'delta_mush' : 'lbs') : view.method;
-    if (method === 'dqs') {
+    if (method === 'dqs' || method === 'blended') {
       const scaled = this.dq.update(this.mesh.skeleton);
       (u.uHasScale as THREE.IUniform).value = scaled > 0 ? 1 : 0;
       deformStore.report({ scaledBones: scaled });
     } else (u.uHasScale as THREE.IUniform).value = 0;
+    (u.uDqMask as THREE.IUniform).value = method === 'blended' ? 1 : 0;
     (u.uDeformMode as THREE.IUniform).value = MODE[method];
     (u.uHeatOn as THREE.IUniform).value = view.heat && this.ranHeat && this.host.floatTargets ? 1 : 0;
   }
@@ -184,6 +190,7 @@ export class MeshDeform {
       if (nrm) { v.fromBufferAttribute(nrm, i).applyMatrix3(normalMatrix).normalize(); q[i * 3] = v.x; q[i * 3 + 1] = v.y; q[i * 3 + 2] = v.z; }
     }
     this.chain = new MeshChain(this.host.renderer, { count: n, pos: p, nrm: q, idx: this.pivot.idx, wgt: this.pivot.wgt, morphs: this.collectMorphs(bind) });
+    this.chain.setMask(this.mask);
     const [a, b] = this.chain.frameTextures;
     (this.uniforms.uDmPos as THREE.IUniform).value = a;
     (this.uniforms.uDmR as THREE.IUniform).value = b;
@@ -259,12 +266,13 @@ export class MeshDeform {
     const skeleton = this.mesh.skeleton;
     if (!skeleton.boneTexture) skeleton.computeBoneTexture();
     skeleton.update();
-    const skinMode = !dm && view.method === 'dqs' ? 1 : 0;
+    const skinMode = !dm && (view.method === 'dqs' || view.method === 'blended') ? 1 : 0;
+    const useMask = skinMode === 1 && view.method === 'blended' ? 1 : 0;
     let scaled = 0;
     if (skinMode === 1) scaled = this.dq.update(skeleton);
     const morph = this.morphs();
     const morphKey = morph ? Array.from(morph.idx.subarray(0, morph.count)).join(',') + '/' + Array.from(morph.w.subarray(0, morph.count)).join(',') : '';
-    const sig = `${skinMode}|${scaled > 0 ? 1 : 0}|${dm ? 1 : 0}|${view.heat ? 1 : 0}|${chain.version}|${pack.iterations}|${pack.step}|${morphKey}`;
+    const sig = `${skinMode}|${useMask}|${this.maskVersion}|${scaled > 0 ? 1 : 0}|${dm ? 1 : 0}|${view.heat ? 1 : 0}|${chain.version}|${pack.iterations}|${pack.step}|${morphKey}`;
     const bones = skeleton.boneMatrices as Float32Array;
     if (sig === this.lastSig && bones.length === this.lastBones.length && bones.every((v, i) => v === this.lastBones[i])) return;
     this.lastSig = sig;
@@ -274,6 +282,7 @@ export class MeshDeform {
       hasScale: scaled > 0 ? 1 : 0,
       dm,
       heat: view.heat,
+      mask: useMask as 0 | 1,
       boneTexture: skeleton.boneTexture as THREE.Texture,
       dqTexture: this.dq.texture,
       morph,
@@ -288,18 +297,44 @@ export class MeshDeform {
     const skeleton = this.mesh.skeleton;
     if (!skeleton.boneTexture) skeleton.computeBoneTexture();
     skeleton.update();
-    const scaled = method === 'dqs' ? this.dq.update(skeleton) : 0;
+    const dual = method === 'dqs' || method === 'blended';
+    const scaled = dual ? this.dq.update(skeleton) : 0;
     chain.run({
-      skinMode: method === 'dqs' ? 1 : 0,
+      skinMode: dual ? 1 : 0,
       hasScale: scaled > 0 ? 1 : 0,
       dm: method === 'delta_mush',
       heat: false,
+      mask: method === 'blended' ? 1 : 0,
       boneTexture: skeleton.boneTexture as THREE.Texture,
       dqTexture: this.dq.texture,
       morph: this.morphs(),
     });
     this.lastSig = '';
     return method === 'delta_mush' ? chain.readMush() : chain.readSkin();
+  }
+
+  setMask(values: Float32Array | null): void {
+    const fits = values !== null && values.length === this.count;
+    const a = this.maskAttr.array as Float32Array;
+    a.fill(0);
+    if (fits) a.set(values);
+    this.maskAttr.needsUpdate = true;
+    this.mask = fits ? values : null;
+    this.chain?.setMask(this.mask);
+    this.maskVersion++;
+    this.lastSig = '';
+    this.host.draw();
+  }
+
+  async refreshMask(): Promise<boolean> {
+    try {
+      const r = await fetchMask(this.index);
+      this.setMask(r.painted ? r.mask : null);
+      return r.painted;
+    } catch {
+      this.setMask(null);
+      return false;
+    }
   }
 
   dispose(): void {

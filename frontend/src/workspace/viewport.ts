@@ -308,6 +308,10 @@ export class Viewport {
     this.request();
   }
 
+  async refreshBlendMask(): Promise<void> {
+    await this.deform?.refreshMasks();
+  }
+
   async swap(bytes: ArrayBuffer | null, summary: DocSummary | null, frame: boolean): Promise<void> {
     if (!this.renderer) return;
     let next: THREE.Object3D | null = null;
@@ -335,6 +339,7 @@ export class Viewport {
       this.deform?.release(old);
       disposeTree(old);
     }
+    if (next) void this.deform?.refreshMasks();
     this.collectMaterials();
     this.applyMode();
     this.buildOverlay(summary?.skeleton?.joints ?? []);

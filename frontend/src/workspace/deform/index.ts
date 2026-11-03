@@ -28,6 +28,7 @@ export class DeformPreview implements MeshHost {
   private meshes: MeshDeform[] = [];
   private readonly views = new Map<THREE.Camera, ViewState>();
   private anchor: MeshChain | null = null;
+  private generation = 0;
 
   constructor(readonly renderer: THREE.WebGLRenderer, private readonly request: () => void) {
     this.floatTargets = renderer.extensions.has('EXT_color_buffer_float');
@@ -91,10 +92,24 @@ export class DeformPreview implements MeshHost {
     orderMeshes(root, parser).forEach((mesh, index) => {
       if (mesh instanceof THREE.SkinnedMesh && !Array.isArray(mesh.material)) this.meshes.push(new MeshDeform(this, mesh, index));
     });
+    this.generation++;
+  }
+
+  async refreshMasks(): Promise<void> {
+    const gen = this.generation;
+    const live = this.meshes.slice();
+    const painted = await Promise.all(live.map((m) => m.refreshMask()));
+    if (gen !== this.generation) return;
+    deformStore.report({ maskPainted: painted.some(Boolean) });
+  }
+
+  setMask(index: number, values: Float32Array | null): void {
+    this.meshes.find((m) => m.index === index)?.setMask(values);
   }
 
   release(root: THREE.Object3D | null): void {
     if (!root) return;
+    this.generation++;
     this.meshes = this.meshes.filter((m) => {
       if (!root.getObjectById(m.mesh.id)) return true;
       m.dispose();

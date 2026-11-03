@@ -22,6 +22,7 @@ export interface RunOptions {
   hasScale: 0 | 1;
   dm: boolean;
   heat: boolean;
+  mask?: 0 | 1;
   boneTexture: THREE.Texture;
   dqTexture: THREE.Texture;
   morph?: MorphState;
@@ -104,6 +105,7 @@ export class MeshChain {
   private readonly nrm: THREE.DataTexture;
   private readonly idx: THREE.DataTexture;
   private readonly wgt: THREE.DataTexture;
+  private readonly maskTex: THREE.DataTexture;
   private readonly packTextures: THREE.DataTexture[] = [];
   private nbr: THREE.Texture;
   private list: THREE.Texture;
@@ -143,7 +145,8 @@ export class MeshChain {
     this.nrm = texel(geo.nrm, 3, 0);
     this.idx = texel(geo.idx, 4, 0);
     this.wgt = texel(geo.wgt, 4, 0);
-    this.statics.push(this.pos, this.nrm, this.idx, this.wgt);
+    this.maskTex = texel(new Float32Array(n), 1, 0);
+    this.statics.push(this.pos, this.nrm, this.idx, this.wgt, this.maskTex);
     this.morphCount = geo.morphs?.pos.length ?? 0;
     if (geo.morphs && this.morphCount > 0) {
       const layer = DATA_WIDTH * this.height * 4;
@@ -172,7 +175,7 @@ export class MeshChain {
     this.rtM = target(DATA_WIDTH, this.height, 3);
     this.rtD = target(DATA_WIDTH, this.height, 1);
     const size = { uCount: u(n), uWidth: u(DATA_WIDTH) };
-    this.matA = pass(PASS_SKIN, { ...size, tPos: u(this.pos), tNrm: u(this.nrm), tIdx: u(this.idx), tWgt: u(this.wgt), boneTexture: u<THREE.Texture>(this.hold), uDqTex: u<THREE.Texture>(this.hold), uMode: u(0), uHasScale: u(0) });
+    this.matA = pass(PASS_SKIN, { ...size, tPos: u(this.pos), tNrm: u(this.nrm), tIdx: u(this.idx), tWgt: u(this.wgt), boneTexture: u<THREE.Texture>(this.hold), uDqTex: u<THREE.Texture>(this.hold), uMode: u(0), uHasScale: u(0), uUseMask: u(0), tMask: u(this.maskTex) });
     this.matM = pass(PASS_DDM, { ...size, tOmega: u<THREE.Texture>(this.hold), tSm: u<THREE.Texture>(this.hold), tDelta: u<THREE.Texture>(this.hold), boneTexture: u<THREE.Texture>(this.hold), uKeep: u(1), tOff: u<THREE.Texture>(this.hold), uHasOff: u(0) });
     this.matD = pass(PASS_HEAT, { ...size, tPose: u<THREE.Texture>(this.hold), tPos: u(this.pos), tNbr: u<THREE.Texture>(this.hold), tList: u<THREE.Texture>(this.hold) });
   }
@@ -222,6 +225,13 @@ export class MeshChain {
     this.version++;
   }
 
+  setMask(values: Float32Array | null): void {
+    const out = this.maskTex.image.data as Float32Array;
+    out.fill(0);
+    if (values) for (let i = 0; i < this.geo.count; i++) out[i * 4] = values[i] ?? 0;
+    this.maskTex.needsUpdate = true;
+  }
+
   private draw(mat: THREE.Material, rt: THREE.WebGLRenderTarget): void {
     quad.material = mat;
     this.renderer.setRenderTarget(rt);
@@ -266,6 +276,7 @@ export class MeshChain {
       (a.uDqTex as THREE.IUniform).value = o.dqTexture;
       (a.uMode as THREE.IUniform).value = o.skinMode;
       (a.uHasScale as THREE.IUniform).value = o.hasScale;
+      (a.uUseMask as THREE.IUniform).value = o.mask ?? 0;
       this.draw(this.matA, this.rtA);
     }
     if (pack && o.heat) {

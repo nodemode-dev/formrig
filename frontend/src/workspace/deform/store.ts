@@ -1,4 +1,4 @@
-export type DeformMethod = 'lbs' | 'dqs' | 'delta_mush';
+export type DeformMethod = 'lbs' | 'dqs' | 'blended' | 'delta_mush';
 
 export interface ViewState {
   method: DeformMethod;
@@ -23,6 +23,7 @@ class DeformStore {
   settings: DeformSettings = { iterations: 10, step: 0.5 };
   floatTargets = true;
   scaledBones = 0;
+  maskPainted = false;
   notice: DeformNotice = 'none';
   available = false;
   private readonly listeners = new Set<Listener>();
@@ -63,12 +64,14 @@ class DeformStore {
     this.emit();
   }
 
-  report(patch: { floatTargets?: boolean; scaledBones?: number; notice?: DeformNotice; available?: boolean }): void {
+  report(patch: { floatTargets?: boolean; scaledBones?: number; notice?: DeformNotice; available?: boolean; maskPainted?: boolean }): void {
     const f = patch.floatTargets ?? this.floatTargets;
     const s = patch.scaledBones ?? this.scaledBones;
     const n = patch.notice ?? this.notice;
     const a = patch.available ?? this.available;
-    if (f === this.floatTargets && s === this.scaledBones && n === this.notice && a === this.available) return;
+    const m = patch.maskPainted ?? this.maskPainted;
+    if (f === this.floatTargets && s === this.scaledBones && n === this.notice && a === this.available && m === this.maskPainted) return;
+    this.maskPainted = m;
     this.floatTargets = f;
     this.scaledBones = s;
     this.notice = n;

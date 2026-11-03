@@ -228,6 +228,22 @@ pub fn evaluate(doc: &Document, locals: &[Mat4], morph: &[f32], req: &Request) -
             let positions = dqs_with_morphs(doc, locals, &weights).swap_remove(mesh_index);
             Ok(Evaluated { positions, normals: dqs_normals(mesh, &nrm, &skin), engine_diff: None, near_ties: near_ties(mesh, &skin) })
         }
+        "blended" => {
+            let mask = crate::dqmask::load(doc, mesh_index);
+            let positions = crate::skin::blended_with_morphs(doc, locals, &weights).swap_remove(mesh_index);
+            let (ln, dn) = (lbs_normals(mesh, &nrm, &skin), dqs_normals(mesh, &nrm, &skin));
+            let normals = ln
+                .iter()
+                .zip(&dn)
+                .enumerate()
+                .map(|(v, (a, b))| match mask.as_ref().map_or(0.0, |m| m[v]) {
+                    m if m <= 0.0 => *a,
+                    m if m >= 1.0 => *b,
+                    m => (Vec3::from(*a) * (1.0 - m) + Vec3::from(*b) * m).try_normalize().unwrap_or(Vec3::from(*a)).to_array(),
+                })
+                .collect();
+            Ok(Evaluated { positions, normals, engine_diff: None, near_ties: near_ties(mesh, &skin) })
+        }
         "delta_mush" => {
             let iterations = iterations.max(1);
             let rest = morphed(mesh, morph);
@@ -238,6 +254,6 @@ pub fn evaluate(doc: &Document, locals: &[Mat4], morph: &[f32], req: &Request) -
             });
             Ok(Evaluated { positions, normals, engine_diff, near_ties: Vec::new() })
         }
-        other => Err(format!("method must be lbs, dqs or delta_mush, got {other}")),
+        other => Err(format!("method must be lbs, dqs, blended or delta_mush, got {other}")),
     }
 }

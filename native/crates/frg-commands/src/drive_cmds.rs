@@ -225,7 +225,7 @@ fn generate_schema() -> Value {
             "joint": {"type": ["string", "integer"], "description": "Joint name or index that is posed."},
             "axis": {"type": "string", "enum": ["x", "y", "z", "swing"], "description": "x, y, z rotate about that axis of the parent frame; swing bends perpendicular to the bone (forward, or back for knees)."},
             "angle_deg": {"type": "number"},
-            "method": {"type": "string", "enum": ["dqs", "deltamush", "volume"]},
+            "method": {"type": "string", "enum": ["dqs", "blended", "deltamush", "volume"]},
             "name": {"type": "string"},
             "toward": {"type": "string", "enum": ["auto", "forward", "back"], "description": "Bend side for swing."},
             "iterations": {"type": "integer", "description": "Delta mush smoothing iterations, default 20."}

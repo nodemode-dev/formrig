@@ -1,11 +1,26 @@
+mod dq;
 mod edit;
 mod infl;
+mod layers;
 mod ops;
 mod sparse;
 mod sym;
 mod topo;
 mod uvisl;
+mod wfile;
 mod xfer;
+
+pub mod blend {
+    pub use crate::dq::{edit, Dab, Op};
+}
+
+pub mod stack {
+    pub use crate::layers::{convert_mask, create, delete, describe, duplicate, flatten, layer_of, merge_down, mask, reorder, report, select, set, with_active, Created, Edit, MaskOp};
+}
+
+pub mod files {
+    pub use crate::wfile::{export_formrig, import, parse, Dest, Imported, Match, Missing, Options, Source};
+}
 
 pub use edit::{copy, gradient, hammer, invert, levels, move_weights, paste, quantize, Clip, Gradient, Missing, PasteMode, PasteOpts, Pick, Split};
 pub use infl::Norm;

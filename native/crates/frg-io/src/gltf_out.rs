@@ -209,8 +209,9 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
 
     let mut root = Map::new();
     root.insert("asset".into(), json!({"version": "2.0", "generator": format!("FormRig {}", frg_core::ENGINE_VERSION)}));
-    if !doc.ext.is_empty() {
-        root.insert("extras".into(), json!({"formrig": doc.ext}));
+    let carried: std::collections::BTreeMap<&String, &Value> = doc.ext.iter().filter(|(k, _)| k.as_str() != "paint_layers").collect();
+    if !carried.is_empty() {
+        root.insert("extras".into(), json!({"formrig": carried}));
     }
     root.insert("scene".into(), json!(0));
     root.insert("scenes".into(), json!([{"name": doc.name, "nodes": roots}]));

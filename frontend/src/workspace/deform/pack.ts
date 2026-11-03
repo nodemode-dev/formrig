@@ -96,6 +96,11 @@ export async function fetchPackJson(mesh: number, iterations: number, step: numb
   };
 }
 
+export async function fetchMask(mesh: number): Promise<{ painted: boolean; mask: Float32Array }> {
+  const r = await call<{ painted: boolean; mask: string }>('dq.get', { mesh });
+  return { painted: r.painted, mask: new Float32Array(decode(r.mask)) };
+}
+
 export function omegaHeight(vertices: number, keep: number): number {
   return Math.max(1, Math.ceil((vertices * keep * 3) / OMEGA_WIDTH));
 }

@@ -128,6 +128,7 @@ varying float vHeat;
 
 	uniform float uDeformMode;
 	uniform float uHasScale;
+	uniform float uDqMask;
 	uniform float uHeatOn;
 	uniform highp sampler2D uDqTex;
 	uniform highp sampler2D uDmPos;
@@ -138,6 +139,7 @@ varying float vHeat;
 	attribute vec3 aNLocal;
 	attribute vec4 aDqIdx;
 	attribute vec4 aDqWgt;
+	attribute float aDqMask;
 
 	${COMMON}
 
@@ -157,7 +159,8 @@ const BASE = /* glsl */`
 	mat4 boneMatY = mat4( 1.0 );
 	mat4 boneMatZ = mat4( 1.0 );
 	mat4 boneMatW = mat4( 1.0 );
-	bool dfLinear = uDeformMode < 0.5 || ( uDeformMode < 1.5 && uHasScale > 0.5 );
+	bool dfMasked = uDeformMode > 0.5 && uDeformMode < 1.5 && uDqMask > 0.5;
+	bool dfLinear = uDeformMode < 0.5 || ( uDeformMode < 1.5 && ( uHasScale > 0.5 || dfMasked ) );
 	if ( dfLinear ) {
 		boneMatX = getBoneMatrix( skinIndex.x );
 		boneMatY = getBoneMatrix( skinIndex.y );
@@ -196,10 +199,10 @@ const NORMAL = /* glsl */`
 	}
 	if ( uDeformMode > 0.5 && uDeformMode < 1.5 ) {
 		vec3 dqN = ( bindMatrixInverse * vec4( dfQrot( dfQ, ( bindMatrix * vec4( dfObjN, 0.0 ) ).xyz ), 0.0 ) ).xyz;
-		objectNormal = dfLinear ? mix( dqN, objectNormal, dfScaled ) : dqN;
+		objectNormal = dfMasked ? mix( objectNormal, dqN, aDqMask * ( 1.0 - dfScaled ) ) : ( dfLinear ? mix( dqN, objectNormal, dfScaled ) : dqN );
 		#ifdef USE_TANGENT
 			vec3 dqTn = ( bindMatrixInverse * vec4( dfQrot( dfQ, ( bindMatrix * vec4( dfObjT, 0.0 ) ).xyz ), 0.0 ) ).xyz;
-			objectTangent = dfLinear ? mix( dqTn, objectTangent, dfScaled ) : dqTn;
+			objectTangent = dfMasked ? mix( objectTangent, dqTn, aDqMask * ( 1.0 - dfScaled ) ) : ( dfLinear ? mix( dqTn, objectTangent, dfScaled ) : dqTn );
 		#endif
 	} else if ( uDeformMode > 1.5 ) {
 		objectNormal = ( bindMatrixInverse * vec4( dfQrot( dfRq, aNLocal ), 0.0 ) ).xyz;
@@ -217,7 +220,7 @@ const POSITION = /* glsl */`
 	}
 	if ( uDeformMode > 0.5 && uDeformMode < 1.5 ) {
 		vec3 dqP = ( bindMatrixInverse * vec4( dfQrot( dfQ, ( bindMatrix * vec4( dfRest, 1.0 ) ).xyz ) + dfT, 1.0 ) ).xyz;
-		transformed = dfLinear ? mix( dqP, transformed, dfScaled ) : dqP;
+		transformed = dfMasked ? mix( transformed, dqP, aDqMask * ( 1.0 - dfScaled ) ) : ( dfLinear ? mix( dqP, transformed, dfScaled ) : dqP );
 	} else if ( uDeformMode > 1.5 ) {
 		vec3 dfOff = ( bindMatrix * vec4( dfRest - position, 0.0 ) ).xyz;
 		transformed = ( bindMatrixInverse * vec4( dfP + dfQrot( dfRq, aDelta + dfOff ), 1.0 ) ).xyz;
@@ -346,6 +349,8 @@ uniform sampler2D boneTexture;
 uniform sampler2D uDqTex;
 uniform float uMode;
 uniform float uHasScale;
+uniform float uUseMask;
+uniform sampler2D tMask;
 ${INDEX}
 ${COMMON}
 ${BONE}
@@ -365,7 +370,8 @@ void main() {
 	vec4 wt = dfGet( tWgt, id );
 	vec3 lp = v;
 	vec3 ln = n;
-	bool lin = uMode < 0.5 || uHasScale > 0.5;
+	bool masked = uMode > 0.5 && uUseMask > 0.5;
+	bool lin = uMode < 0.5 || uHasScale > 0.5 || masked;
 	if ( lin && ( wt.x + wt.y + wt.z + wt.w ) > 1e-9 ) {
 		mat4 bx = dfBone( boneTexture, idx.x );
 		mat4 by = dfBone( boneTexture, idx.y );
@@ -391,8 +397,14 @@ void main() {
 		dfDqBlend( uDqTex, idx, wt, R, T, scaled );
 		vec3 dp = dfQrot( R, v ) + T;
 		vec3 dn = dfQrot( R, n );
-		lp = lin ? mix( dp, lp, scaled ) : dp;
-		ln = lin ? mix( dn, ln, scaled ) : dn;
+		if ( masked ) {
+			float m = dfGet( tMask, id ).x * ( 1.0 - scaled );
+			lp = mix( lp, dp, m );
+			ln = mix( ln, dn, m );
+		} else {
+			lp = lin ? mix( dp, lp, scaled ) : dp;
+			ln = lin ? mix( dn, ln, scaled ) : dn;
+		}
 	}
 	oPos = vec4( lp, 1.0 );
 	oNrm = vec4( length( ln ) > 0.0 ? normalize( ln ) : n, 0.0 );
