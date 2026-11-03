@@ -350,7 +350,8 @@ fn main() {
             let handle = app.handle().clone();
             reveal::round_splash(&handle);
             let launch_args: Vec<String> = std::env::args().collect();
-            open_paths(&handle, paths_from_args(&launch_args, None));
+            let launch_dir = std::env::current_dir().ok().map(|dir| dir.to_string_lossy().into_owned());
+            open_paths(&handle, paths_from_args(&launch_args, launch_dir.as_deref()));
             let engine = match packaged::engine_folder() {
                 Some(program) => app.shell().command(program),
                 None => app
