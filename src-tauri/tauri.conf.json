@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "FormRig",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "identifier": "ai.nodemode.formrig",
   "build": {
     "devUrl": "http://localhost:5270",
@@ -47,7 +47,8 @@
       "entitlements": "entitlements.plist"
     },
     "fileAssociations": [
-      { "ext": ["frig"], "name": "FormRig project", "description": "FormRig rigging project", "role": "Editor", "mimeType": "application/x-formrig" }
+      { "ext": ["frig"], "name": "FormRig project", "description": "FormRig rigging project", "role": "Editor", "mimeType": "application/x-formrig" },
+      { "ext": ["frgreturn"], "name": "FormRig return", "description": "Edits sent back to FormRig from a game engine", "role": "Viewer", "mimeType": "application/x-formrig-return" }
     ],
     "createUpdaterArtifacts": false
   }

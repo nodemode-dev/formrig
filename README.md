@@ -7,7 +7,7 @@
 <p align="center"><b>The rigging studio of the form family: skeleton, skin, controls, face & retargeting from any mesh, on your own computer.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.11.0-f97316" alt="version v0.11.0" />
+  <img src="https://img.shields.io/badge/version-v0.12.0-f97316" alt="version v0.12.0" />
   <img src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white" alt="Node.js 22" />
   <img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white" alt="Python 3.12+" />
   <img src="https://img.shields.io/badge/Rust-1.99.1-000000?logo=rust&logoColor=white" alt="Rust 1.99.1" />
@@ -18,15 +18,15 @@
 
 formrig (FormRig in the app) is a desktop rigging studio for macOS, Linux & Windows, built in the image of its siblings formvis & formsculpt. It takes any mesh or an already rigged character & hands back a production rig: a skeleton, skin weights scored by a quality report, an IK & FK control rig, a face w/ the ARKit shapes & VRM expressions, secondary motion & retargeted animation, exported ready for Unity, Unreal, Godot, VRM, VRChat, Blender & Maya. Everything runs locally; the network stays off unless you turn a cloud service on w/ your own key. Projects save as `.frig` files.
 
-**Stack:** Tauri 2 shell · vanilla TypeScript + Vite · three.js viewport · Python + FastAPI · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** v0.11.0, 152 engine commands, 28 themes, 30 interface languages
+**Stack:** Tauri 2 shell · vanilla TypeScript + Vite · three.js viewport · Python + FastAPI · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** v0.12.0, 177 engine commands, 28 themes, 30 interface languages
 
 ## Highlights
 
-- **Any character in** GLB, glTF, FBX, OBJ, STL, PLY, VRM & USD, or a mesh sent from formsculpt through GoF; a mesh check fixes scale, facing, origin & seams in one click
+- **Any character in** GLB, glTF, FBX, OBJ, STL, PLY, VRM & USD, or a mesh sent from formsculpt through GoF, & weight edits made in Unity or Unreal come back as a returned file you review & apply; a mesh check fixes scale, facing, origin & seams in one click
 - **Guided or automatic** place markers like a one-click auto-rigger, let formrig guess them from the shape, or run an AI rigging model you choose; skeletons for humanoids, quadrupeds, birds, multi-legged creatures, tentacles, machines & props
-- **Skin that holds** per-part binding, a quality report w/ range of motion cards, weight painting, twist & volume helpers that never lower range of motion, & weight tools: hammer, move, copy & paste, transfer onto a re-meshed model w/ a harmonic fill, gradient, invert, levels & quantize
+- **Skin that holds** per-part binding, a quality report w/ range of motion cards, weight painting w/ layers, masks & flatten, twist & volume helpers that never lower range of motion, weight files (FormRig, Maya XML & JSON), & weight tools: hammer, move, copy & paste, transfer onto a re-meshed model w/ a harmonic fill, gradient, invert, levels & quantize
 - **Pro control rig** IK & FK w/ snapping, space switching, stretch, spline spines, foot roll, fingers, three bone digitigrade legs, spline tails & tentacles w/ FABRIK drag, eye aim w/ VRM limits & pistons that key their stretch
-- **See the deform live** linear blend, dual quaternion & Direct Delta Mush in the viewport w/ blend shapes & a stretch map, switched w/o a flash (delta mush is evaluated directly after a patent check, see [Patents and Deformers](.docs/wiki/Patents-and-Deformers.md))
+- **See the deform live** linear blend, dual quaternion, a painted per-vertex mix of the two & Direct Delta Mush in the viewport w/ blend shapes & a stretch map, switched w/o a flash (delta mush is evaluated directly after a patent check, see [Patents and Deformers](.docs/wiki/Patents-and-Deformers.md))
 - **Faces** eyes & landmarks found geometrically or w/ the MediaPipe add-on, a joint face rig, the ARKit 52 shapes, VRM presets & visemes, a hybrid profile that opens the jaw by bone, stylized mouths, a synthesised tongue, look shapes, & lip sync from a WAV
 - **Secondary motion** spring chains, cloth grids that link neighbouring chains, jiggle bones, colliders & a VRChat PhysBones limit check
 - **Adopt & retarget** keeps or renames rigs from Mixamo, Unreal, Unity, VRM, Character Creator, Rigify, Auto-Rig Pro & more w/o re-skinning, & retargets FBX, BVH & CMU clips onto humanoid or four-legged rigs w/ planted feet, hand reach, shared twist joints & stride & orient warping
@@ -125,7 +125,7 @@ Branch & release rules are in [BRANCHING.md](BRANCHING.md); docs live in [.docs/
 
 ## Status
 
-Early development, v0.11.0. Turns 1 to 8 built the planned app end to end, Turn 9 added advanced limbs, the live deform preview & weight tools, & Turn 10 added retarget & face pass 2, cloth grids & jiggle, FBX textures, the installed MCP entry & the Direct Delta Mush design-around. Turn 11 closed the open items w/ hand IK & orient warp, a quadruped pose bake & armpit repair, FABRIK drag & a scale channel, a lip-slit mouth & synthesised tongue, a binary deform preview w/ blend shapes & harmonic weight transfer; the armpit at 45 degrees on Michelle & Soldier, Soldier's mouth & real-GPU frame times stay open. The owner's checks on real Mixamo & MPFB2 characters, real engines, GPUs & macOS & Windows machines are still to come.
+Early development, v0.12.0. Turns 1 to 8 built the planned app end to end, Turn 9 added advanced limbs, the live deform preview & weight tools, & Turn 10 added retarget & face pass 2, cloth grids & jiggle, FBX textures, the installed MCP entry & the Direct Delta Mush design-around. Turn 11 closed the open items w/ hand IK & orient warp, a quadruped pose bake & armpit repair, FABRIK drag & a scale channel, a lip-slit mouth & synthesised tongue, a binary deform preview w/ blend shapes & harmonic weight transfer; the armpit at 45 degrees on Michelle & Soldier, Soldier's mouth & real-GPU frame times stayed open. Turn 12 added the round trip from Unity & Unreal, paint layers, weight files & the blend mask, closed those armpit & mouth items w/ a fitted armpit & proportion-based mouth, corrected the rig name tables, & ran Rhubarb & an AppImage for real; the Make-It-Animatable install (an unbuildable `fvcore`) & real-GPU frame times stay open. The owner's checks on real Mixamo & MPFB2 characters, real engines, GPUs & macOS & Windows machines are still to come.
 
 ## Contributors
 
