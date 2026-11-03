@@ -17,6 +17,8 @@ pub struct Fingers {
     pub names: BTreeMap<String, String>,
     pub thumb: Vec<String>,
     pub other: Vec<String>,
+    #[serde(default)]
+    pub thumb_v0: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Default, Clone)]
@@ -119,6 +121,7 @@ pub struct Entry {
     pub name: String,
     pub target: Target,
     pub variant: bool,
+    pub v0: bool,
 }
 
 pub struct Table {
@@ -138,7 +141,7 @@ pub fn side_token(conv: &Conv, side: &str) -> String {
 
 fn entries_of(conv: &Conv) -> Vec<Entry> {
     let mut out = Vec::new();
-    let add = |name: String, target: Target, variant: bool, out: &mut Vec<Entry>| out.push(Entry { name, target, variant });
+    let add = |name: String, target: Target, variant: bool, out: &mut Vec<Entry>| out.push(Entry { name, target, variant, v0: false });
     for (slot, name) in &conv.central {
         add(name.clone(), Target::Slot(slot.clone()), false, &mut out);
         for v in &conv.variants {
@@ -173,6 +176,12 @@ fn entries_of(conv: &Conv) -> Vec<Entry> {
                     for v in &conv.variants {
                         add(fill(&fg.pattern, &tok, "", &format!("{fname}{v}"), text), Target::Slot(slot_name.clone()), true, &mut out);
                     }
+                }
+            }
+            if let Some(fname) = fg.names.get("Thumb") {
+                for (k, text) in fg.thumb_v0.iter().enumerate() {
+                    let slot_name = format!("{side}Thumb{}", THUMB_STAGES[k.min(2)]);
+                    out.push(Entry { name: fill(&fg.pattern, &tok, "", fname, text), target: Target::Slot(slot_name), variant: false, v0: true });
                 }
             }
         }
@@ -256,7 +265,7 @@ pub fn strip_prefix<'a>(conv: &Conv, name: &'a str) -> Option<&'a str> {
 
 pub fn name_for(table: &Table, canonical: &str) -> Option<String> {
     let conv = table.conv;
-    if let Some(e) = table.entries.iter().find(|e| !e.variant && matches!(&e.target, Target::Slot(s) if s == canonical)) {
+    if let Some(e) = table.entries.iter().find(|e| !e.variant && !e.v0 && matches!(&e.target, Target::Slot(s) if s == canonical)) {
         return Some(format!("{}{}", conv.prefix_out, e.name));
     }
     for (chain, names) in &conv.chains {

@@ -40,6 +40,7 @@ pub fn detection_json(doc: &Document) -> Value {
     let stored = doc.ext.get(KEY).map(|v| json!({"mode": v.get("mode"), "convention": v.get("convention"), "has_map": v.get("map").is_some(), "user": v.get("user").and_then(Value::as_object).map_or(0, Map::len)}));
     json!({
         "convention": det.convention,
+        "status": det.status,
         "label": det.label,
         "confidence": (det.confidence * 1000.0).round() / 1000.0,
         "scores": det.scores.iter().take(5).map(|(id, s)| json!({"convention": id, "score": (s * 1000.0).round() / 1000.0})).collect::<Vec<_>>(),

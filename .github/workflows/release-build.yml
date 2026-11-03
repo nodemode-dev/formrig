@@ -1,0 +1,169 @@
+name: release-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Targets to build: all, or a comma separated list of macos-arm64, macos-intel, windows, linux'
+        required: false
+        default: all
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          WANTED: ${{ inputs.targets }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          every = [
+              {"name": "macos-arm64", "os": "macos-latest", "family": "macos", "triple": "aarch64-apple-darwin", "sidecar": "src-tauri/engine/formrig-engine", "bundles": "app and dmg"},
+              {"name": "macos-intel", "os": "macos-15-intel", "family": "macos", "triple": "x86_64-apple-darwin", "sidecar": "src-tauri/engine/formrig-engine", "bundles": "app and dmg"},
+              {"name": "windows", "os": "windows-latest", "family": "windows", "triple": "x86_64-pc-windows-msvc", "sidecar": "src-tauri/binaries/formrig-engine-x86_64-pc-windows-msvc.exe", "bundles": "msi and nsis"},
+              {"name": "linux", "os": "ubuntu-22.04", "family": "linux", "triple": "x86_64-unknown-linux-gnu", "sidecar": "src-tauri/binaries/formrig-engine-x86_64-unknown-linux-gnu", "bundles": "appimage and deb"},
+          ]
+          wanted = [w.strip() for w in os.environ.get("WANTED", "all").split(",") if w.strip()]
+          chosen = every if not wanted or "all" in wanted else [t for t in every if t["name"] in wanted]
+          if not chosen:
+              raise SystemExit("no known target in: " + ",".join(wanted))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("matrix=" + json.dumps({"include": chosen}) + "\n")
+          PY
+
+  bundle:
+    needs: plan
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      FRG_TARGET: ${{ matrix.triple }}
+      HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tauri system packages
+        if: matrix.family == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Rust 1.99.1 (pinned in rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install 1.99.1 --profile minimal && rustc --version
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native
+            src-tauri
+
+      - name: Apple signing certificate (only when the APPLE_CERTIFICATE secret exists)
+        if: matrix.family == 'macos' && env.HAS_APPLE_CERT == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY_SECRET: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID_SECRET: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD_SECRET: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID_SECRET: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          keychain="$RUNNER_TEMP/formrig-build.keychain-db"
+          pass="$(uuidgen)"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          identity="$APPLE_SIGNING_IDENTITY_SECRET"
+          if [ -z "$identity" ]; then
+            identity="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)"
+          fi
+          [ -n "$identity" ] || { echo "the certificate holds no Developer ID Application identity and APPLE_SIGNING_IDENTITY is not set"; exit 1; }
+          echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+          if [ -n "$APPLE_ID_SECRET" ] && [ -n "$APPLE_PASSWORD_SECRET" ] && [ -n "$APPLE_TEAM_ID_SECRET" ]; then
+            echo "APPLE_ID=$APPLE_ID_SECRET" >> "$GITHUB_ENV"
+            echo "APPLE_PASSWORD=$APPLE_PASSWORD_SECRET" >> "$GITHUB_ENV"
+            echo "APPLE_TEAM_ID=$APPLE_TEAM_ID_SECRET" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the app on macOS (ad-hoc signed unless the secrets above exist)
+        if: matrix.family == 'macos'
+        run: ./build_app --no-install
+
+      - name: Build the app on Linux
+        if: matrix.family == 'linux'
+        env:
+          FRG_BUNDLES: appimage,deb
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          NO_STRIP: 'true'
+        run: ./build_app --no-install
+
+      - name: Build the app on Windows (unsigned, no Windows signing variables are documented)
+        if: matrix.family == 'windows'
+        shell: cmd
+        run: build_app.bat
+
+      - name: Check the sidecar for this target
+        shell: bash
+        run: |
+          test -e "${{ matrix.sidecar }}" || { echo "missing ${{ matrix.sidecar }}"; ls -la src-tauri/binaries src-tauri/engine 2>/dev/null || true; exit 1; }
+          echo "sidecar for ${{ matrix.triple }}: ${{ matrix.sidecar }}"
+
+      - name: Collect the bundles and checksums
+        shell: bash
+        run: |
+          out="release-${{ matrix.name }}"
+          mkdir -p "$out"
+          bundle=src-tauri/target/release/bundle
+          case "${{ matrix.family }}" in
+            macos) cp "$bundle"/dmg/*.dmg "$out"/ ;;
+            windows) cp "$bundle"/msi/*.msi "$bundle"/nsis/*.exe "$out"/ ;;
+            linux) cp "$bundle"/appimage/*.AppImage "$bundle"/deb/*.deb "$out"/ ;;
+          esac
+          cd "$out"
+          if command -v sha256sum >/dev/null 2>&1; then sha256sum * > SHA256SUMS; else shasum -a 256 * > SHA256SUMS; fi
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formrig-${{ matrix.name }}
+          path: release-${{ matrix.name }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log-${{ matrix.name }}
+          path: build_app.log
+          if-no-files-found: ignore
+          retention-days: 7

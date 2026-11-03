@@ -25,6 +25,7 @@ pub struct Unmapped {
 #[derive(Debug, Clone)]
 pub struct Detection {
     pub convention: String,
+    pub status: Option<String>,
     pub label: String,
     pub confidence: f32,
     pub scores: Vec<(String, f32)>,
@@ -66,13 +67,28 @@ fn is_extra(conv: &tables::Conv, name: &str) -> bool {
     let rest = tables::strip_prefix(conv, name).unwrap_or(name);
     let key = tables::norm(rest);
     let lower = rest.to_ascii_lowercase();
-    key.ends_with("end") || lower.contains("_end") || lower.contains("leaf") || GENERIC_EXTRAS.iter().any(|g| key.contains(g)) || conv.extras.iter().any(|e| key.contains(&tables::norm(e)))
+    key.ends_with("end") || lower.contains("_end") || lower.contains("leaf") || GENERIC_EXTRAS.iter().any(|g| key.contains(g)) || conv.extras.iter().any(|e| hint_hits(e, &key, &lower))
+}
+
+fn hint_hits(hint: &str, key: &str, lower: &str) -> bool {
+    let first = hint.chars().next().is_some_and(|c| !c.is_ascii_alphanumeric());
+    let last = hint.chars().last().is_some_and(|c| !c.is_ascii_alphanumeric());
+    let hint = hint.to_ascii_lowercase();
+    if last {
+        lower.starts_with(&hint)
+    } else if first {
+        lower.contains(&hint)
+    } else {
+        key.contains(&tables::norm(&hint))
+    }
 }
 
 fn match_table(t: &Table, names: &[String]) -> Matched {
     let mut slots = Slots::new(names.len());
     let mut exact = 0;
     let mut chains: BTreeMap<String, Vec<(usize, usize, f32)>> = BTreeMap::new();
+    let shift = t.conv.fingers.as_ref().is_some_and(|f| !f.thumb_v0.is_empty())
+        && names.iter().any(|n| tables::strip_prefix(t.conv, n).is_some_and(|r| tables::norm(r).ends_with("thumbintermediate")));
     for (j, name) in names.iter().enumerate() {
         let Some(rest) = tables::strip_prefix(t.conv, name) else { continue };
         let key = tables::norm(rest);
@@ -90,7 +106,11 @@ fn match_table(t: &Table, names: &[String]) -> Matched {
         }
         match &e.target {
             Target::Slot(s) => {
-                slots.put(s, j, conf, "name");
+                if shift && !e.v0 && s.ends_with("ThumbProximal") {
+                    slots.put(&s.replace("ThumbProximal", "ThumbMetacarpal"), j, conf, "name");
+                } else {
+                    slots.put(s, j, conf, "name");
+                }
             }
             Target::Chain(c, i) => chains.entry(c.clone()).or_default().push((*i, j, conf)),
         }
@@ -184,7 +204,8 @@ fn finish(doc: &Document, conv: Option<&'static tables::Conv>, score: f32, score
         None => ("unknown".to_string(), "Unrecognised humanoid".to_string()),
     };
     let confidence = if conv.is_some() { score.min(1.0) } else if joints.is_empty() { 0.0 } else { (joints.iter().map(|j| j.confidence).sum::<f32>() / names.len().max(1) as f32).min(0.5) };
-    Detection { convention, label, confidence, scores, joints, unmapped, missing, joint_count: names.len() }
+    let status = conv.map(|c| c.status.clone());
+    Detection { convention, status, label, confidence, scores, joints, unmapped, missing, joint_count: names.len() }
 }
 
 pub fn detect(doc: &Document) -> Detection {

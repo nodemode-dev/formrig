@@ -16,7 +16,7 @@ fn convert_schema() -> Value {
         "type": "object",
         "properties": {
             "mode": {"type": "string", "enum": ["preserve", "rename"], "description": "preserve keeps every joint and its name and stores the map to canonical names. rename also renames the joints to the target convention."},
-            "target": {"type": "string", "enum": ["formrig", "mixamo", "ue5", "unity", "vrm", "humanik", "cc"], "description": "Naming for rename. Default formrig (VRM humanoid names)."}
+            "target": {"type": "string", "enum": ["formrig", "mixamo", "ue5", "unity", "vrm", "humanik", "cc", "cc5"], "description": "Naming for rename. Default formrig (VRM humanoid names)."}
         },
         "required": ["mode"],
         "additionalProperties": false

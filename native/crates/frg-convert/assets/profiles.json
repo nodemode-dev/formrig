@@ -25,8 +25,9 @@
     {
       "id": "ue5",
       "label": "Unreal Engine 5 Mannequin",
-      "status": "recalled",
-      "sources": ["Epic Games, Unreal Engine documentation, IK Rig and IK Retargeter (Pelvis as retarget root, thigh chain roots, chain names Spine, Arms, Neck, Head, Legs): dev.epicgames.com/documentation/en-us/unreal-engine/ik-rig-animation-retargeting-in-unreal-engine", "Bone names of SK_Mannequin (Manny and Quinn) as listed in the engine's mannequin skeleton: pelvis, spine_01..spine_05, neck_01, neck_02, head, clavicle_l, upperarm_l, lowerarm_l, hand_l, thigh_l, calf_l, foot_l, ball_l, thumb_01_l.., index_metacarpal_l, index_01_l.., upperarm_twist_01_l, ik_foot_root, ik_hand_root"],
+      "status": "verified_core",
+      "recalled": ["spine_04", "spine_05", "neck_02", "every finger name", "index_metacarpal_l and the other metacarpals", "twist names", "ik_hand_root"],
+      "sources": ["Confirmed in Epic documentation (read 2026-11-03): pelvis, spine_01..spine_03, neck_01, head, clavicle_l/r, upperarm_l/r, lowerarm_l/r, hand_l/r, thigh_l/r, calf_l/r, foot_l/r, ball_l/r (dev.epicgames.com creating-dynamic-animations and fix-foot-sliding pages); five spine bones and two neck bones in UE5 are supported by Reallusion (five spine bones) and the Auto-Rig Pro export page (6 spine and 2 neck bones for UE5), neither gives the names; ik_foot_root and ik_foot_l per the Auto-Rig Pro export page; the UE5 Mannequin has no jaw or eye bones","Epic Games, Unreal Engine documentation, IK Rig and IK Retargeter (Pelvis as retarget root, thigh chain roots, chain names Spine, Arms, Neck, Head, Legs): dev.epicgames.com/documentation/en-us/unreal-engine/ik-rig-animation-retargeting-in-unreal-engine", "Bone names of SK_Mannequin (Manny and Quinn) as listed in the engine's mannequin skeleton: pelvis, spine_01..spine_05, neck_01, neck_02, head, clavicle_l, upperarm_l, lowerarm_l, hand_l, thigh_l, calf_l, foot_l, ball_l, thumb_01_l.., index_metacarpal_l, index_01_l.., upperarm_twist_01_l, ik_foot_root, ik_hand_root"],
       "prefix": "",
       "prefix_out": "",
       "central": {"hips": "pelvis", "head": "head"},
@@ -45,8 +46,9 @@
     {
       "id": "cc",
       "label": "Character Creator / AccuRIG",
-      "status": "recalled",
-      "sources": ["Reallusion Character Creator and AccuRIG export skeleton (CC_Base_ names): manual.reallusion.com/AccuRig-2/2.0", "Names recalled from CC3+ and AccuRIG exports; not re-read this session"],
+      "status": "verified_core",
+      "recalled": ["NeckTwist01", "NeckTwist02", "JawRoot", "ToeBase", "Eye", "every finger name (Thumb1, Mid1, Pinky1 and so on)"],
+      "sources": ["Confirmed: CC_Base_Hip, Waist, Spine01, Spine02, Head, L/R Clavicle, Upperarm, Forearm, Hand, Thigh, Calf, Foot, from the Reallusion wiki hair creation guide: wiki.reallusion.com/Content_Dev:CC_Hair_Creation_Guide (read 2026-11-03, single source)", "Remaining names recalled from CC3+ and AccuRIG exports; Reallusion's CC4 and AccuRIG manual pages list no bone names"],
       "prefix": "CC_Base_",
       "prefix_out": "CC_Base_",
       "central": {"hips": "Hip", "head": "Head", "jaw": "JawRoot"},
@@ -63,10 +65,26 @@
       "extras": ["twist", "boneroot", "pelvis", "ribs", "breast", "tongue", "teeth", "facial", "nose", "brow", "cheek", "lip", "eyelid", "share", "bonerroot"]
     },
     {
+      "id": "cc5",
+      "label": "Character Creator 5 / Reallusion G5",
+      "status": "verified_core",
+      "recalled": ["finger sub-joint names (the whitepaper lists only Finger00, Finger10, Finger20, Finger30, Finger40); fingers stay unmapped until read from a real CC5 export"],
+      "sources": ["Reallusion G5 character whitepaper, Skinning: developer.reallusion.com/whitepaper/g5_character/Skinning.html (read 2026-11-03, single source): RL_Hips, RL_Pelvis, RL_Waist, RL_Spine01, RL_Spine02, RL_Neck, RL_NeckTwist01, RL_NeckTwist02, RL_Head, RL_L_Clavicle, RL_L_UpperArm, RL_L_ForeArm (also spelled Forearm), RL_L_Hand, RL_L_Thigh, RL_L_Calf, RL_L_Foot, RL_L_Toe, RL_L_Finger00..40, twist bones RL_L_UpperArmTwist01/02, ForearmTwist01/02, ThighTwist01/02, CalfTwist01/02, RL_L_Ribs, RL_L_Breast"],
+      "prefix": "RL_",
+      "prefix_out": "RL_",
+      "central": {"hips": "Hips", "head": "Head"},
+      "chains": {"spine": ["Waist", "Spine01", "Spine02"], "neck": ["Neck", "NeckTwist01", "NeckTwist02"]},
+      "side": {"left": "L", "right": "R"},
+      "limb_pattern": "{S}_{b}",
+      "limbs": {"Shoulder": "Clavicle", "UpperArm": "UpperArm", "LowerArm": "ForeArm", "Hand": "Hand", "UpperLeg": "Thigh", "LowerLeg": "Calf", "Foot": "Foot", "Toes": "Toe"},
+      "extras": ["pelvis", "twist", "ribs", "breast", "finger", "facial", "tongue", "teeth", "eye", "jaw"]
+    },
+    {
       "id": "rigify",
       "label": "Rigify deform",
       "status": "recalled",
-      "sources": ["Blender Manual, Rigging, Rigify, Basic Usage and Metarigs (DEF- deform bones): docs.blender.org/manual/en/latest/addons/rigging/rigify", "Names recalled from the human metarig deform output; not re-read this session"],
+      "recalled": ["every name except the DEF-, ORG- and MCH- prefixes and the spine.00n numbering style"],
+      "sources": ["Blender 4.0 manual, Rigify (read 2026-11-03): docs.blender.org/manual/en/4.0/addons/rigging/rigify/basics.html confirms the DEF-, ORG- and MCH- prefixes, a spine.00n numbering style and head last in the spine chain with two neck bones before it; the manual lists no generated bone names, and the metarig source is GPL and was not read", "Names recalled from the human metarig deform output; ORG- and MCH- joints are counted as known extras, not mapped"],
       "prefix": "DEF-",
       "prefix_out": "DEF-",
       "central": {"hips": "spine", "spine": "spine.001", "chest": "spine.002", "upperChest": "spine.003", "neck": "spine.004", "head": "spine.006", "jaw": "jaw"},
@@ -79,13 +97,14 @@
         "thumb": ["01", "02", "03"],
         "other": ["01", "02", "03"]
       },
-      "extras": ["001", "002", "003", "pelvis", "breast", "face", "tongue", "teeth", "spine005", "palm"]
+      "extras": ["001", "002", "003", "pelvis", "breast", "face", "tongue", "teeth", "spine005", "palm", "org-", "mch-"]
     },
     {
       "id": "arp",
       "label": "Auto-Rig Pro",
-      "status": "recalled",
-      "sources": ["Auto-Rig Pro documentation (lucky3d.fr/auto-rig-pro/doc): deform bones root.x, spine_01.x, thigh.l, leg.l, arm.l, forearm.l, hand.l, reference bones with _ref, controllers with c_", "Names recalled from ARP exports; not re-read this session"],
+      "status": "verified_core",
+      "recalled": ["spine_03.x", "spine_04.x", "shoulder.l", "arm.l", "forearm.l", "hand.l", "leg.l", "foot.l", "toes_01.l", "every finger name"],
+      "sources": ["Auto-Rig Pro documentation, export, auto-rig and rig features pages (lucky3d.fr/auto-rig-pro/doc, read 2026-11-03): confirmed root.x (the pelvis deform bone), spine_01.x, spine_02.x, neck.x, head.x, thigh.l and thigh.r, reference bones with _ref inserted before the side suffix, controllers with c_ (c_traj and c_pos master controllers), custom bones with cc_, side tokens .l .r and centre .x", "An ARP export may arrive renamed: the export option Rename for UE gives Unreal humanoid names and a Godot humanoid naming option exists, so such files detect as ue5 or vrm, not arp"],
       "prefix": "",
       "prefix_out": "",
       "variants": ["_ref"],
@@ -100,13 +119,13 @@
         "thumb": ["1", "2", "3"],
         "other": ["1", "2", "3"]
       },
-      "extras": ["c_", "_ref", "twist", "bend", "dupli", "stretch", "pole", "cc_", "trajectory", "master", "eyelid", "lips", "pos"]
+      "extras": ["c_", "_ref", "twist", "bend", "dupli", "stretch", "pole", "cc_", "c_traj", "c_pos", "trajectory", "master", "eyelid", "lips", "pos"]
     },
     {
       "id": "unity",
       "label": "Unity Humanoid",
-      "status": "recalled",
-      "sources": ["Unity Scripting API, HumanBodyBones: docs.unity3d.com/ScriptReference/HumanBodyBones.html (Hips, LeftUpperLeg, Spine, Chest, UpperChest, Neck, Head, LeftShoulder, LeftUpperArm, LeftLowerArm, LeftHand, LeftToes, LeftEye, Jaw, LeftThumbProximal, LeftThumbIntermediate, LeftThumbDistal and so on)", "Unity names the thumb Proximal, Intermediate, Distal where VRM 1.0 says Metacarpal, Proximal, Distal; the table maps by position"],
+      "status": "verified",
+      "sources": ["Unity 6000.6 Scripting API, HumanBodyBones, all 55 members read 2026-11-03: docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/humanbodybones (Hips, LeftUpperLeg, Spine, Chest, UpperChest, Neck, Head, LeftShoulder, LeftUpperArm, LeftLowerArm, LeftHand, LeftToes, LeftEye, Jaw, LeftThumbProximal, LeftThumbIntermediate, LeftThumbDistal and so on); Unity publishes no name table for imported rigs, so these are the only official names", "Unity names the thumb Proximal, Intermediate, Distal where VRM 1.0 says Metacarpal, Proximal, Distal; the table maps by position"],
       "prefix": "",
       "prefix_out": "",
       "central": {"hips": "Hips", "spine": "Spine", "chest": "Chest", "upperChest": "UpperChest", "neck": "Neck", "head": "Head", "jaw": "Jaw"},
@@ -125,7 +144,7 @@
       "id": "vrm",
       "label": "VRM humanoid",
       "status": "verified",
-      "sources": ["VRM 1.0 humanoid specification: github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md", "Joint names of a VRM file are arbitrary; the humanoid extension is authoritative when present"],
+      "sources": ["VRM 1.0 humanoid specification: github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md", "Joint names of a VRM file are arbitrary; the humanoid extension is authoritative when present", "VRM 0.x names the thumb ThumbProximal, ThumbIntermediate, ThumbDistal (github.com/vrm-c/vrm-specification/blob/master/specification/0.0/README.md); thumb_v0 adds the Intermediate name and, when a thumb Intermediate joint is present, maps the 0.x names by position (Proximal to Metacarpal, Intermediate to Proximal, Distal to Distal); the position correspondence is inferred from the two specifications, not stated by either"],
       "prefix": "",
       "prefix_out": "",
       "central": {"hips": "hips", "spine": "spine", "chest": "chest", "upperChest": "upperChest", "neck": "neck", "head": "head", "jaw": "jaw"},
@@ -136,6 +155,7 @@
         "pattern": "{S}{f}{n}",
         "names": {"Thumb": "Thumb", "Index": "Index", "Middle": "Middle", "Ring": "Ring", "Little": "Little"},
         "thumb": ["Metacarpal", "Proximal", "Distal"],
+        "thumb_v0": ["Proximal", "Intermediate", "Distal"],
         "other": ["Proximal", "Intermediate", "Distal"]
       },
       "extras": []
@@ -144,6 +164,7 @@
       "id": "vroid",
       "label": "VRoid Studio",
       "status": "recalled",
+      "recalled": ["every J_Bip_ name: no official source lists them; when the file is a VRM its humanoid extension is authoritative"],
       "sources": ["Joint names of VRoid Studio exports (J_Bip_C_Hips, J_Bip_L_UpperArm, J_Bip_L_Index1): recalled, not re-read this session"],
       "prefix": "J_Bip_",
       "prefix_out": "J_Bip_",
@@ -182,22 +203,23 @@
     {
       "id": "humanik",
       "label": "HumanIK",
-      "status": "recalled",
-      "sources": ["Autodesk HumanIK skeleton definition: required nodes Hips, Left/RightUpLeg, Left/RightLeg, Left/RightFoot, Spine, Left/RightArm, Left/RightForeArm, Left/RightHand, Head; optional Spine1..Spine9, Neck, Neck1..9, shoulders, LeftToeBase (research 07, Maya help GUID-DC29C982)", "Finger names LeftHandThumb1 and so on follow the HumanIK default character names; recalled"],
+      "status": "verified",
+      "recalled": ["Reference and HipsTranslation exact strings (named in Maya help, absent from the FBX SDK header)"],
+      "sources": ["Autodesk FBX SDK character node name header, every HumanIK node as a string, read 2026-11-03: help.autodesk.com/cloudhelp/2019/ENU/FBX-Developer-Help/cpp_ref/fbxcharacternodename_8h_source.html (Hips, Spine..Spine9, Neck..Neck9, Head, Left/RightUpLeg, Leg, Foot, ToeBase, Arm, ForeArm, Hand, Shoulder, ShoulderExtra, FingerBase, LeftHandThumb1..4 and the other digits, roll nodes, foot digits, InHand nodes, floor contact nodes, Props0..4)", "Maya help, required nodes and optional ranges: help.autodesk.com/cloudhelp/2017/ENU/Maya/files/GUID-5DEFC6E5-033C-45D5-9A0E-224E7A35131B.htm", "HumanIK has no Jaw or Eye node; the earlier Jaw and Eye entries were removed"],
       "prefix": "",
       "prefix_out": "",
-      "central": {"hips": "Hips", "head": "Head", "jaw": "Jaw"},
-      "chains": {"spine": ["Spine", "Spine1", "Spine2", "Spine3", "Spine4", "Spine5"], "neck": ["Neck", "Neck1", "Neck2"]},
+      "central": {"hips": "Hips", "head": "Head"},
+      "chains": {"spine": ["Spine", "Spine1", "Spine2", "Spine3", "Spine4", "Spine5", "Spine6", "Spine7", "Spine8", "Spine9"], "neck": ["Neck", "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Neck7", "Neck8", "Neck9"]},
       "side": {"left": "Left", "right": "Right"},
       "limb_pattern": "{S}{b}",
-      "limbs": {"Shoulder": "Shoulder", "UpperArm": "Arm", "LowerArm": "ForeArm", "Hand": "Hand", "UpperLeg": "UpLeg", "LowerLeg": "Leg", "Foot": "Foot", "Toes": "ToeBase", "Eye": "Eye"},
+      "limbs": {"Shoulder": "Shoulder", "UpperArm": "Arm", "LowerArm": "ForeArm", "Hand": "Hand", "UpperLeg": "UpLeg", "LowerLeg": "Leg", "Foot": "Foot", "Toes": "ToeBase"},
       "fingers": {
         "pattern": "{S}Hand{f}{n}",
         "names": {"Thumb": "Thumb", "Index": "Index", "Middle": "Middle", "Ring": "Ring", "Little": "Pinky"},
         "thumb": ["1", "2", "3"],
         "other": ["1", "2", "3"]
       },
-      "extras": ["reference", "hipstranslation", "inhand", "end"]
+      "extras": ["reference", "hipstranslation", "inhand", "end", "shoulderextra", "fingerbase", "roll", "thumb4", "index4", "middle4", "ring4", "pinky4", "extrafinger", "footthumb", "footindex", "footmiddle", "footring", "footpinky", "floorcontact", "props"]
     },
     {
       "id": "cmu",
