@@ -427,7 +427,8 @@ fn cone_clamp(d: DVec3, r: DVec3, cone: f64) -> DVec3 {
     r * cone.cos() + perp * cone.sin()
 }
 
-pub fn drag(p: &mut Pose, base: &Pose, nodes: &[usize], goal: Vec3, mrot: Quat, cone: &[f64], twist: &[f64]) -> Option<()> {
+#[allow(clippy::too_many_arguments)]
+pub fn drag(p: &mut Pose, base: &Pose, nodes: &[usize], goal: Vec3, mrot: Quat, cone: &[f64], twist: &[f64], ramp: (f64, f64, &str)) -> Option<()> {
     let n = nodes.len();
     if n < 3 || cone.len() + 1 < n || twist.len() + 1 < n {
         return None;
@@ -494,6 +495,17 @@ pub fn drag(p: &mut Pose, base: &Pose, nodes: &[usize], goal: Vec3, mrot: Quat, 
         let r = Quat::from_xyzw(d.x as f32, d.y as f32, d.z as f32, d.w as f32) * p.wq[nodes[i]];
         p.set_world_rot(nodes[i], r.normalize());
         p.fk();
+        let roll_at = |k: usize| -> f64 {
+            let u = seg[..k].iter().sum::<f64>() / total;
+            ramp.0 + (ramp.1 - ramp.0) * ease(ramp.2, u)
+        };
+        let incr = (roll_at(i) - if i == 0 { 0.0 } else { roll_at(i - 1) }).to_radians() as f32;
+        if incr.abs() > 1e-9 {
+            let axis = Vec3::new(want.x as f32, want.y as f32, want.z as f32);
+            let rolled = Quat::from_axis_angle(axis, incr) * p.wq[nodes[i]];
+            p.set_world_rot(nodes[i], rolled.normalize());
+            p.fk();
+        }
         if i >= 1 {
             let (par, nd) = (nodes[i - 1], nodes[i]);
             let axis = (base.wq[nd].inverse() * (base.pos(nodes[i + 1]) - base.pos(nd))).normalize_or_zero();

@@ -162,8 +162,8 @@ pub fn synthesize(doc: &mut Document) -> Result<Value, String> {
         "vertices": doc.meshes[mi].positions.len(),
         "triangles": doc.meshes[mi].indices.len() / 3,
         "joints": ["tongue_01", "tongue_02", "tongue_03", "tongue_04"],
-        "length_mm": span * 1000.0,
-        "width_mm": width * 1000.0,
-        "out_mm": out * 1000.0,
+        "length_mm": span * 1000.0 * doc.units.metres_per_unit,
+        "width_mm": width * 1000.0 * doc.units.metres_per_unit,
+        "out_mm": out * 1000.0 * doc.units.metres_per_unit,
     }))
 }

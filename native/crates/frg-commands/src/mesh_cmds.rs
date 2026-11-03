@@ -86,6 +86,12 @@ fn fix(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     };
     let mut next = outcome.map_err(|p| CommandError::new(p.code, p.message))?;
     next.dirty = true;
+    if which == "scale" {
+        let (was, now) = (s.doc.extent(), next.extent());
+        if was > 1e-9 && now > 1e-9 {
+            next.units = frg_core::Units::custom(s.doc.units.metres_per_unit * was / now, "user");
+        }
+    }
     s.replace(label, next);
     Ok(summary_of(s))
 }

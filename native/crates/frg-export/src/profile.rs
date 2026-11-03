@@ -137,7 +137,7 @@ impl Resolved {
         let embed_anim = options.get("embed_anim").and_then(Value::as_bool).unwrap_or(true);
         let force = options.get("force").and_then(Value::as_bool).unwrap_or(false);
         let t_pose = options.get("t_pose").and_then(Value::as_bool);
-        for (key, allowed) in [("pose", &["auto", "t", "a", "keep"][..]), ("bake_mode", &["repose", "reorient"][..]), ("axilla", &["auto", "smooth", "ddm", "helper", "off"][..])] {
+        for (key, allowed) in [("pose", &["auto", "t", "a", "keep"][..]), ("bake_mode", &["repose", "reorient"][..]), ("axilla", &["auto", "smooth", "fit", "ddm", "helper", "off"][..])] {
             match options.get(key) {
                 None | Some(Value::Null) => {}
                 Some(Value::String(s)) if allowed.contains(&s.as_str()) => {}

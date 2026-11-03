@@ -68,7 +68,10 @@ fn runs(m: &[bool]) -> Vec<(usize, usize)> {
     out
 }
 
-pub fn detect(points: &[Vec3], floor: f32, leg_len: f32, fps: f32) -> (Vec<bool>, LegContact) {
+const BACK_HEIGHT: f32 = 1.6;
+const BACK_SHARE: f32 = 0.85;
+
+pub fn detect(points: &[Vec3], floor: f32, leg_len: f32, fps: f32, fwd: Vec3, speed: f32) -> (Vec<bool>, LegContact) {
     let n = points.len();
     let mut info = LegContact::default();
     if n == 0 || leg_len <= 1e-9 || fps <= 0.0 {
@@ -95,6 +98,14 @@ pub fn detect(points: &[Vec3], floor: f32, leg_len: f32, fps: f32) -> (Vec<bool>
             on
         })
         .collect();
+    if speed.abs() > 1e-6 {
+        let vf: Vec<f32> = velocity(&p, fps).iter().map(|x| x.dot(fwd)).collect();
+        for f in 0..n {
+            if h[f] < BACK_HEIGHT * th && vf[f] < BACK_SHARE * speed {
+                m[f] = true;
+            }
+        }
+    }
     let min_len = ((0.04 * fps).ceil() as usize).max(2);
     let lift = th + 0.35 * (percentile(&h, 0.95) - percentile(&h, 0.05));
     let mut slow_on = false;
@@ -205,7 +216,7 @@ pub fn best_speed(feet: &[Vec<Vec3>], fwd: Vec3, floor: f32, leg_len: f32, fps: 
         let mut worst = 0.0f32;
         for f in feet {
             let shifted: Vec<Vec3> = f.iter().enumerate().map(|(i, p)| *p + fwd * (v * i as f32 / fps)).collect();
-            let (_, info) = detect(&shifted, floor, leg_len, fps);
+            let (_, info) = detect(&shifted, floor, leg_len, fps, fwd, v);
             total += (info.duty * f.len() as f32).round() as usize;
             worst = worst.max(info.duty);
         }

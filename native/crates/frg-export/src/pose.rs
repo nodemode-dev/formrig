@@ -12,6 +12,10 @@ const CHAIN: [&str; 3] = ["UpperArm", "LowerArm", "Hand"];
 const SMOOTH_ITERATIONS: usize = 4;
 const SMOOTH_STEP: f32 = 0.5;
 const DDM_ITERATIONS: usize = 10;
+const FIT_SWEEPS: usize = 3;
+const HOT_LOW: f32 = 0.65;
+const HOT_HIGH: f32 = 1.5;
+const HOT_RINGS: usize = 2;
 const LEG_CAP_DEG: f32 = 15.0;
 
 type Blend = (Mat4, Option<(Quat, Quat)>);
@@ -329,6 +333,56 @@ fn find_regions(doc: &Document, bind: &Mat4, world: &[Mat4]) -> Vec<Region> {
     out
 }
 
+fn hot_regions(mesh: &Mesh, posed: &[[f32; 3]], rep: &[usize], adj: &[Vec<usize>]) -> Vec<Vec<bool>> {
+    let n = mesh.positions.len();
+    let mut seed = vec![false; n];
+    for t in mesh.indices.as_chunks::<3>().0 {
+        for (a, b) in [(t[0] as usize, t[1] as usize), (t[1] as usize, t[2] as usize), (t[2] as usize, t[0] as usize)] {
+            let was = (Vec3::from(mesh.positions[a]) - Vec3::from(mesh.positions[b])).length();
+            if was > 1e-6 {
+                let ratio = (Vec3::from(posed[a]) - Vec3::from(posed[b])).length() / was;
+                if !(HOT_LOW..=HOT_HIGH).contains(&ratio) {
+                    seed[rep[a]] = true;
+                    seed[rep[b]] = true;
+                }
+            }
+        }
+    }
+    let mut mark = seed.clone();
+    for _ in 0..HOT_RINGS {
+        let prev = mark.clone();
+        for v in 0..n {
+            if prev[v] {
+                for &u in &adj[v] {
+                    mark[u] = true;
+                }
+            }
+        }
+    }
+    let mut done = vec![false; n];
+    let mut out = Vec::new();
+    for start in 0..n {
+        if !seed[start] || done[start] {
+            continue;
+        }
+        let mut comp = vec![false; n];
+        let mut stack = vec![start];
+        while let Some(v) = stack.pop() {
+            if done[v] || !mark[v] {
+                continue;
+            }
+            done[v] = true;
+            comp[v] = true;
+            stack.extend(adj[v].iter().copied());
+        }
+        for v in 0..n {
+            comp[v] = comp[rep[v]];
+        }
+        out.push(comp);
+    }
+    out
+}
+
 fn prune_strays(mesh: &mut Mesh, joints: &[Vec3]) -> usize {
     let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
     for p in &mesh.positions {
@@ -594,13 +648,17 @@ pub fn run(doc: &mut Document, opts: &Bake) -> Option<Outcome> {
         Vec::new()
     };
     if opts.axilla != Axilla::Auto || regions.is_empty() || opts.mode != Mode::Repose {
-        let fixed = if opts.axilla == Axilla::Auto { Axilla::Off } else { opts.axilla };
+        let fixed = if opts.axilla == Axilla::Auto {
+            if humanoid || opts.mode != Mode::Repose { Axilla::Off } else { Axilla::Fit }
+        } else {
+            opts.axilla
+        };
         return run_one(doc, &Bake { axilla: fixed, ..*opts }, &regions);
     }
     let mut best: Option<(f32, Document, Outcome)> = None;
     let mut tried: Vec<(String, f32)> = Vec::new();
     let mut plain: Vec<SideReport> = Vec::new();
-    for (choice, iterations) in [(Axilla::Off, 0), (Axilla::Smooth, 1), (Axilla::Smooth, 2), (Axilla::Smooth, 4), (Axilla::Smooth, 8), (Axilla::Ddm, 2), (Axilla::Ddm, 5), (Axilla::Ddm, 10), (Axilla::Helper, 0)] {
+    for (choice, iterations) in [(Axilla::Off, 0), (Axilla::Smooth, 1), (Axilla::Smooth, 2), (Axilla::Smooth, 4), (Axilla::Smooth, 8), (Axilla::Fit, 3), (Axilla::Fit, 8), (Axilla::Ddm, 2), (Axilla::Ddm, 5), (Axilla::Ddm, 10), (Axilla::Helper, 0)] {
         let mut trial = doc.clone();
         let Some(out) = run_one(&mut trial, &Bake { axilla: choice, iterations, ..*opts }, &regions) else { continue };
         let s = score(&out.sides);
@@ -713,7 +771,8 @@ fn run_one(doc: &mut Document, opts: &Bake, regions: &[Region]) -> Option<Outcom
     let pairs: Vec<(Quat, Quat)> = skin.iter().map(dual).collect();
     let ref_bind = (0..joint_nodes.len()).find(|k| is_moved[*k]).map_or(Mat4::IDENTITY, |k| bind[k]);
     let want_smooth = !reorient && opts.axilla == Axilla::Smooth && !regions.is_empty();
-    let smooth_n = if opts.iterations > 0 { opts.iterations } else { SMOOTH_ITERATIONS };
+    let want_fit = !reorient && opts.axilla == Axilla::Fit && !regions.is_empty();
+    let smooth_n = if opts.iterations > 0 { opts.iterations } else if want_fit { FIT_SWEEPS } else { SMOOTH_ITERATIONS };
     let ddm_pos: Option<Vec<Vec<[f32; 3]>>> = (!reorient && opts.axilla == Axilla::Ddm && !regions.is_empty()).then(|| {
         let mut probe = doc.clone();
         let back = ref_bind.inverse();
@@ -747,14 +806,28 @@ fn run_one(doc: &mut Document, opts: &Bake, regions: &[Region]) -> Option<Outcom
             let pos_a = posed(&original, &bl_a);
             let mut working = original.clone();
             let mut bl_b = bl_a.clone();
-            if want_smooth && !mesh_regions.is_empty() {
+            if (want_smooth || want_fit) && !mesh_regions.is_empty() {
                 let mut union = vec![false; original.positions.len()];
                 for r in &mesh_regions {
                     for (u, i) in union.iter_mut().zip(&r.inside) {
                         *u |= *i;
                     }
                 }
-                smoothed_vertices += smooth_weights(&mut working, &union, smooth_n);
+                if want_smooth {
+                    smoothed_vertices += smooth_weights(&mut working, &union, smooth_n);
+                } else {
+                    let (rep, adj) = weld(&original);
+                    for r in &mesh_regions {
+                        smoothed_vertices += crate::fit::fit_weights(&mut working, &r.inside, &crate::fit::Setup { skin: &skin, pairs: &pairs, dqs: opts.dqs, rep: &rep, adj: &adj, posed: &pos_a, sweeps: smooth_n });
+                    }
+                }
+                bl_b = blends(&working, &skin, &pairs, &is_moved, opts.dqs).0;
+            }
+            if quad.is_some() && opts.axilla == Axilla::Fit {
+                let (rep, adj) = weld(&original);
+                for hot in hot_regions(&original, &pos_a, &rep, &adj) {
+                    smoothed_vertices += crate::fit::fit_weights(&mut working, &hot, &crate::fit::Setup { skin: &skin, pairs: &pairs, dqs: opts.dqs, rep: &rep, adj: &adj, posed: &pos_a, sweeps: smooth_n });
+                }
                 bl_b = blends(&working, &skin, &pairs, &is_moved, opts.dqs).0;
             }
             let mut pos_b = posed(&working, &bl_b);
@@ -831,5 +904,5 @@ fn run_one(doc: &mut Document, opts: &Bake, regions: &[Region]) -> Option<Outcom
     let what = if humanoid { "arms off horizontal in degrees" } else { "legs off vertical in degrees" };
     let tail = if reorient { "the mesh was not changed, joints were turned and their inverse bind matrices recomputed" } else { "skin weights and shapes were kept except in the axilla and the open character is unchanged" };
     let note = format!("baked {word} into the exported copy, {what} from ({}) to ({}); {tail}", text(&before), text(&after));
-    Some(Outcome { note, before, after, moved: moved_v, max_edge_stretch: stretch, armpit_ratio: shrink, mode: opts.mode, axilla_mode: if regions.is_empty() || reorient { Axilla::Off } else { opts.axilla }, axilla_vertices: smoothed_vertices, axilla_iterations: match opts.axilla { Axilla::Smooth => smooth_n, Axilla::Ddm => if opts.iterations > 0 { opts.iterations } else { DDM_ITERATIONS }, _ => 0 }, sides, quad, bind_error, tried: Vec::new() })
+    Some(Outcome { note, before, after, moved: moved_v, max_edge_stretch: stretch, armpit_ratio: shrink, mode: opts.mode, axilla_mode: if reorient || (regions.is_empty() && (humanoid || opts.axilla != Axilla::Fit)) { Axilla::Off } else { opts.axilla }, axilla_vertices: smoothed_vertices, axilla_iterations: match opts.axilla { Axilla::Smooth | Axilla::Fit => smooth_n, Axilla::Ddm => if opts.iterations > 0 { opts.iterations } else { DDM_ITERATIONS }, _ => 0 }, sides, quad, bind_error, tried: Vec::new() })
 }

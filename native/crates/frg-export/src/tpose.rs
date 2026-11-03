@@ -38,6 +38,7 @@ pub enum Axilla {
     Smooth,
     Ddm,
     Helper,
+    Fit,
     Auto,
 }
 
@@ -45,6 +46,7 @@ impl Axilla {
     pub fn name(self) -> &'static str {
         match self {
             Axilla::Off => "off",
+            Axilla::Fit => "fit",
             Axilla::Smooth => "smooth",
             Axilla::Ddm => "ddm",
             Axilla::Helper => "helper",

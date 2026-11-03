@@ -86,6 +86,65 @@ pub struct Bounds {
     pub max: [f32; 3],
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Units {
+    pub name: String,
+    pub metres_per_unit: f32,
+    pub source: String,
+}
+
+impl Default for Units {
+    fn default() -> Self {
+        Units { name: "m".into(), metres_per_unit: 1.0, source: "default".into() }
+    }
+}
+
+impl Units {
+    pub const NAMES: [&'static str; 5] = ["m", "cm", "mm", "in", "ft"];
+
+    pub fn factor_of(name: &str) -> Option<f32> {
+        match name {
+            "m" => Some(1.0),
+            "cm" => Some(0.01),
+            "mm" => Some(0.001),
+            "in" => Some(0.0254),
+            "ft" => Some(0.3048),
+            _ => None,
+        }
+    }
+
+    pub fn named(name: &str, source: &str) -> Option<Units> {
+        Units::factor_of(name).map(|f| Units { name: name.to_string(), metres_per_unit: f, source: source.to_string() })
+    }
+
+    pub fn custom(metres_per_unit: f32, source: &str) -> Units {
+        let name = Units::NAMES.iter().find(|n| Units::factor_of(n).is_some_and(|f| (f - metres_per_unit).abs() <= 1e-6 * f)).map_or("custom", |n| *n);
+        Units { name: name.to_string(), metres_per_unit, source: source.to_string() }
+    }
+
+    pub fn detect(extent: f32) -> Units {
+        let name = if extent >= 400.0 {
+            "mm"
+        } else if extent >= 12.0 {
+            "cm"
+        } else {
+            "m"
+        };
+        Units::named(name, "detected").unwrap_or_default()
+    }
+
+    pub fn state(&self) -> serde_json::Value {
+        serde_json::json!({"name": self.name, "metres_per_unit": self.metres_per_unit, "source": self.source})
+    }
+
+    pub fn from_state(v: &serde_json::Value) -> Option<Units> {
+        let f = v.get("metres_per_unit").and_then(serde_json::Value::as_f64).filter(|f| f.is_finite() && *f > 0.0)? as f32;
+        let name = v.get("name").and_then(serde_json::Value::as_str).filter(|n| Units::factor_of(n).is_some() || *n == "custom").unwrap_or("custom");
+        let source = v.get("source").and_then(serde_json::Value::as_str).filter(|s| ["default", "declared", "detected", "user"].contains(s)).unwrap_or("user");
+        Some(Units { name: name.to_string(), metres_per_unit: f, source: source.to_string() })
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Document {
     pub name: String,
@@ -101,10 +160,34 @@ pub struct Document {
     pub rig: crate::Rig,
     pub clips: Vec<crate::Clip>,
     pub skin_locks: Vec<usize>,
+    pub units: Units,
     pub ext: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 impl Document {
+    pub fn extent(&self) -> f32 {
+        if let Some(sk) = self.skeleton.as_ref().filter(|s| s.joints.len() >= 2) {
+            let world = self.world_matrices();
+            let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
+            for j in &sk.joints {
+                if let Some(m) = world.get(j.node) {
+                    let p = m.w_axis.truncate();
+                    lo = lo.min(p);
+                    hi = hi.max(p);
+                }
+            }
+            let e = (hi - lo).max_element();
+            if e.is_finite() && e > 0.0 {
+                return e;
+            }
+        }
+        self.bounds().map_or(0.0, |b| (0..3).map(|i| b.max[i] - b.min[i]).fold(0.0, f32::max))
+    }
+
+    pub fn detect_units(&mut self) {
+        self.units = Units::detect(self.extent());
+    }
+
     pub fn is_empty(&self) -> bool {
         self.meshes.is_empty() && self.nodes.is_empty()
     }

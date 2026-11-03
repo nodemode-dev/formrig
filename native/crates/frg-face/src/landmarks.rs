@@ -178,7 +178,10 @@ fn stylized(doc: &Document, z: &crate::parts::Zone, pts: &[Vec3], prof: &Profile
             ((c.min.y + c.max.y) * 0.5, ((c.max.x - c.min.x) * 0.5).max(0.1 * ipd), c.min.y, c.max.y, "material", 0.85, lip_word)
         }
         None => {
-            let seam = eye_y - 0.58 * h;
+            let top = ys[ys.len() - 1];
+            let by_height = eye_y - 0.58 * h;
+            let by_canon = eye_y - 0.4 * (top - eye_y).max(0.0);
+            let seam = if top > eye_y { 0.5 * (by_height + by_canon) } else { by_height };
             let (mut a, mut b) = (f32::INFINITY, f32::NEG_INFINITY);
             for p in pts.iter().filter(|p| (p.y - seam).abs() <= 0.06 * h) {
                 a = a.min(p.x);
@@ -206,7 +209,7 @@ fn stylized(doc: &Document, z: &crate::parts::Zone, pts: &[Vec3], prof: &Profile
     if flagged {
         confidence *= 0.6;
     }
-    let chin_y = bottom + 0.02 * h;
+    let chin_y = (bottom + 0.02 * h).min(seam_y - 0.8 * (eye_y - seam_y));
     Styl { seam_y, half, up_y, lo_y, tip_y: nose_y, base_y: nose_y - 0.12 * h, chin_y, source, confidence, lips, nose_deviation: deviation, nose_flagged: flagged }
 }
 
@@ -363,7 +366,7 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
         Stylized::Auto => (!have_eyes && !(0.1 * ipd..=0.6 * ipd).contains(&relief)) || relief < 0.05 * ipd,
     };
     if !use_styl && !have_eyes && !(0.1 * ipd..=0.6 * ipd).contains(&(tip_z - base_z)) {
-        return Err(format!("this head has no face to find: no eyeball parts and the nose profile stands out {:.1} mm from its base (a face needs 10 to 60 percent of the eye distance, {:.1} to {:.1} mm)", (tip_z - base_z) * 1000.0, ipd * 100.0, ipd * 600.0));
+        return Err(format!("this head has no face to find: no eyeball parts and the nose profile stands out {:.1} mm from its base (a face needs 10 to 60 percent of the eye distance, {:.1} to {:.1} mm)", (tip_z - base_z) * 1000.0 * doc.units.metres_per_unit, ipd * 100.0 * doc.units.metres_per_unit, ipd * 600.0 * doc.units.metres_per_unit));
     }
     let (up_y, up_z, lo_y, lo_z, seam_y, seam_z) = if let Some((sy, sz, _)) = slit_at {
         let (u, l) = (sy + SLIT_LIP * ipd, sy - SLIT_LIP * ipd);
@@ -429,6 +432,7 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
             "confidence": st.confidence,
             "needs_manual": false,
             "stylized": true,
+            "placement": if st.source == "proportion" { "proportions" } else { "material" },
             "corners": [corner(1.0).to_array(), corner(-1.0).to_array()],
             "lower_mid": [x0, st.lo_y, lz],
             "width": st.half * 2.0,
@@ -510,7 +514,7 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
     put("head_top", top_p, c_prof);
     let have: Vec<String> = out.iter().map(|o| o.0.clone()).collect();
     let missing: Vec<&str> = LANDMARKS.iter().copied().filter(|n| !have.iter().any(|h| h == n)).collect();
-    let report = json!({"mouth": mouth, "eyes": if have_eyes { "eyeball parts" } else { "proportions" }, "ipd": ipd, "midline_x": x0, "missing": missing, "nose_relief_mm": (tip_z - base_z) * 1000.0, "lip_groove_mm": (up_z.min(lo_z) - seam_z) * 1000.0, "chin_sulcus_mm": (cf_z - sul_z) * 1000.0});
+    let report = json!({"mouth": mouth, "eyes": if have_eyes { "eyeball parts" } else { "proportions" }, "ipd": ipd, "midline_x": x0, "missing": missing, "nose_relief_mm": (tip_z - base_z) * 1000.0 * doc.units.metres_per_unit, "lip_groove_mm": (up_z.min(lo_z) - seam_z) * 1000.0 * doc.units.metres_per_unit, "chin_sulcus_mm": (cf_z - sul_z) * 1000.0 * doc.units.metres_per_unit});
     Ok((out, report))
 }
 

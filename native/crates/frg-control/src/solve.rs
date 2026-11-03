@@ -469,7 +469,7 @@ impl<'a> Run<'a> {
                     let cone = pick(&st.cone_list, st.cone, dc);
                     let twist = pick(&st.twist_list, st.twist_limit, dt);
                     let goal = self.cur.pos(nodes[nodes.len() - 1]) + tip_off;
-                    spline::drag(self.cur, self.base, &nodes, goal, mrot, &cone, &twist);
+                    spline::drag(self.cur, self.base, &nodes, goal, mrot, &cone, &twist, (f64::from(st.twist_start), f64::from(st.twist_end), st.twist_ease.as_str()));
                 }
                 continue;
             }

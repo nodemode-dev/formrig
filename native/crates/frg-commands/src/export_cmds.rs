@@ -24,7 +24,7 @@ fn options_schema() -> Value {
             "a_degrees": {"type": "number", "description": "Arm angle below horizontal for pose a (10 to 80, default 45)."},
             "skin_bake": {"type": "string", "enum": ["dqs", "linear"], "description": "How a baked pose moves the mesh: dqs (default) blends dual quaternions and avoids the armpit pinch, linear is the older linear blend."},
             "bake_mode": {"type": "string", "enum": ["repose", "reorient"], "description": "repose (default) moves the mesh into the pose. reorient leaves every vertex where it is, turns the joints to the pose and recomputes their inverse bind matrices so the bind matrices stay what they were; the mesh then keeps its current arm or leg pose."},
-            "axilla": {"type": "string", "enum": ["auto", "smooth", "ddm", "helper", "off"], "description": "repose only, armpit repair on the exported copy: off keeps the dual quaternion result, smooth smooths skin weights inside the armpit region (border kept, at most 4 influences), ddm blends the engine's Direct Delta Mush evaluation into the armpit region through a mask, helper adds a shoulder volume helper joint (bisector, half the swing) and bakes it. auto (default) tries all four and keeps the one with the best volume and edge figures. The posed vertices are never relaxed."},
+            "axilla": {"type": "string", "enum": ["auto", "smooth", "fit", "ddm", "helper", "off"], "description": "repose only, armpit repair on the exported copy: off keeps the dual quaternion result, smooth smooths skin weights inside the armpit region (border kept, at most 4 influences), fit chooses those weights so that the skinned result keeps the edge lengths and the volume of the region,ddm blends the engine's Direct Delta Mush evaluation into the armpit region through a mask, helper adds a shoulder volume helper joint (bisector, half the swing) and bakes it. auto (default) tries all four and keeps the one with the best volume and edge figures. The posed vertices are never relaxed."},
             "force": {"type": "boolean"}
         },
         "additionalProperties": false
@@ -180,20 +180,14 @@ fn run(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
             Some("smooth") => frg_export::tpose::Axilla::Smooth,
             Some("ddm") => frg_export::tpose::Axilla::Ddm,
             Some("helper") => frg_export::tpose::Axilla::Helper,
+            Some("fit") => frg_export::tpose::Axilla::Fit,
             Some("off") => frg_export::tpose::Axilla::Off,
-            Some(other) => return Err(CommandError::new("bad_args", format!("axilla must be auto, smooth, ddm, helper or off, not {other}"))),
+            Some(other) => return Err(CommandError::new("bad_args", format!("axilla must be auto, smooth, fit, ddm, helper or off, not {other}"))),
         };
         if let Some(b) = frg_export::tpose::bake_with(&mut prepared.doc, &frg_export::tpose::Bake { degrees, dqs, mode, axilla, iterations: a.pointer("/options/axilla_iterations").and_then(Value::as_u64).map_or(0, |v| v.clamp(1, 20) as usize) }) {
             let r1 = |v: f32| (v * 10.0).round() / 10.0;
             let r3 = |v: f32| (v * 1000.0).round() / 1000.0;
-            let height = prepared.doc.bounds().map_or(1.0, |bb| bb.max[1] - bb.min[1]);
-            let metres = if height >= 400.0 {
-                0.001
-            } else if height >= 12.0 {
-                0.01
-            } else {
-                1.0
-            };
+            let metres = prepared.doc.units.metres_per_unit;
             let rows = |v: &[(String, f32)]| v.iter().map(|(s, d)| json!({"side": s, "degrees": r1(*d)})).collect::<Vec<_>>();
             let edge = |e: &[f32; 4]| json!({"min": r3(e[0]), "p1": r3(e[1]), "p99": r3(e[2]), "max": r3(e[3])});
             let sides: Vec<Value> = b

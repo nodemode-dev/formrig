@@ -376,13 +376,7 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
     }
     let legs_n = plan.legs.len().max(1) as f32;
     let (l_t, l_s) = (l_t / legs_n, l_s / legs_n);
-    let tunit = if l_t > 500.0 {
-        0.001
-    } else if l_t > 5.0 {
-        0.01
-    } else {
-        1.0
-    };
+    let tunit = doc.units.metres_per_unit;
     let (ratio, scale_source) = match opts.scale {
         Some(v) if v > 0.0 => (v, "manual".to_string()),
         _ if !plan.legs.is_empty() && l_s > 1e-6 && l_t > 1e-6 => (l_t / l_s, "leg length".to_string()),
@@ -412,8 +406,8 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
             .legs
             .iter()
             .map(|l| {
-                if l.src_toe.is_some() {
-                    return src.iter().map(|s| s.pos[l.src_ankle]).collect();
+                if let Some(t) = l.src_toe {
+                    return src.iter().map(|s| s.pos[t]).collect();
                 }
                 let local = src[0].d[l.src_ankle].inverse() * ((src[0].pos[l.src_ankle] - src[0].pos[l.src_knee]) * 0.45);
                 src.iter().map(|s| s.pos[l.src_ankle] + s.d[l.src_ankle] * local).collect()
@@ -478,7 +472,9 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
     let name = motion.name.clone();
     let before_clip = clip_from(&plan, &before_passes, &name, &motion.source, fps, &twist_joints);
 
-    let unit = if l_s > 500.0 {
+    let unit = if l_s > 1e-6 && l_t > 1e-6 && (l_t / l_s - 1.0).abs() < 1e-3 {
+        tunit
+    } else if l_s > 500.0 {
         0.001
     } else if l_s > 5.0 {
         0.01
@@ -502,7 +498,7 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
         let (af, tf) = if biped { (ank_floor, toe_floor) } else { (own(&ankle), toe.as_deref().map_or(toe_floor, own)) };
         let ph = if animal {
             let paw: Vec<Vec3> = match (leg.src_toe, toe.as_ref()) {
-                (Some(_), _) => ankle.clone(),
+                (Some(_), Some(t)) => t.clone(),
                 _ => {
                     let reach = src[0].pos[leg.src_ankle] - src[0].pos[leg.src_knee];
                     let local = src[0].d[leg.src_ankle].inverse() * (reach * 0.45);
@@ -510,8 +506,7 @@ pub fn retarget_with(doc: &Document, source: &Motion, opts: &Options, target_can
                 }
             };
             let paw_floor = contact::clip_floor(&[&paw]);
-            let floor_c = if leg.src_toe.is_some() { clip_floor_src } else { paw_floor };
-            let (m, info) = contact::detect(&paw, floor_c, leg_len_src, fps);
+            let (m, info) = contact::detect(&paw, paw_floor, leg_len_src, fps, fwd, travel_src.unwrap_or(0.0));
             leg_contact.push(info);
             m.iter().map(|c| if *c { Phase::Ankle } else { Phase::Free }).collect()
         } else {

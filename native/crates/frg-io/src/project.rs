@@ -27,6 +27,7 @@ pub fn save(doc: &Document, app_version: &str) -> Result<Vec<u8>, String> {
     if !doc.skin_locks.is_empty() {
         manifest["skin_locks"] = json!(doc.skin_locks);
     }
+    manifest["units"] = doc.units.state();
     if !doc.ext.is_empty() {
         manifest["ext"] = json!(doc.ext);
     }
@@ -89,8 +90,12 @@ pub fn open(bytes: Vec<u8>) -> Result<Document, String> {
         let count = doc.skeleton.as_ref().map_or(0, |s| s.joints.len());
         doc.skin_locks = locks.iter().filter_map(Value::as_u64).map(|v| v as usize).filter(|v| *v < count).collect();
     }
+    match manifest.get("units").and_then(frg_core::Units::from_state) {
+        Some(u) => doc.units = u,
+        None => doc.detect_units(),
+    }
     if let Some(ext) = manifest.get("ext").and_then(Value::as_object) {
-        doc.ext = ext.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        doc.ext =ext.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     }
     Ok(doc)
 }

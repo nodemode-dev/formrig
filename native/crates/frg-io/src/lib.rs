@@ -82,6 +82,11 @@ pub fn import_file(path: &str) -> Result<Document, String> {
     };
     doc.validate()?;
     doc.name = stem;
+    if ext == "fbx" || ext == "vrm" {
+        doc.units = frg_core::Units::named("m", "declared").unwrap_or_default();
+    } else {
+        doc.detect_units();
+    }
     doc.source_format = Some(ext);
     Ok(doc)
 }
