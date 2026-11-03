@@ -13,7 +13,7 @@ struct Profile {
 }
 
 impl Profile {
-    fn new(slab: &[Vec3], h: f32) -> Option<Profile> {
+    fn new(slab: &[Vec3], wide: &[Vec3], h: f32) -> Option<Profile> {
         let y0 = slab.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
         let y1 = slab.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
         if !y0.is_finite() || y1 <= y0 || h <= 0.0 {
@@ -21,10 +21,21 @@ impl Profile {
         }
         let n = ((y1 - y0) / h) as usize + 1;
         let mut z = vec![f32::NAN; n];
+        let mut count = vec![0u32; n];
         for p in slab {
             let b = ((p.y - y0) / h) as usize;
+            count[b] += 1;
             if z[b].is_nan() || p.z > z[b] {
                 z[b] = p.z;
+            }
+        }
+        for p in wide {
+            let b = ((p.y - y0) / h).floor();
+            if b >= 0.0 && (b as usize) < n && count[b as usize] < 3 {
+                let b = b as usize;
+                if z[b].is_nan() || p.z > z[b] {
+                    z[b] = p.z;
+                }
             }
         }
         for i in 0..n {
@@ -68,6 +79,23 @@ impl Profile {
     fn at(&self, y: f32) -> f32 {
         let i = (((y - self.y0) / self.h) as isize).clamp(0, self.z.len() as isize - 1) as usize;
         self.z[i]
+    }
+}
+
+fn rim_of(pts: &[Vec3], x0: f32, half: f32, seam_y: f32, ipd: f32, maxz: f32) -> f32 {
+    let z = [1.0f32, -1.0].iter().filter_map(|s| front(pts, x0 + s * half, seam_y, 0.1 * ipd)).fold(f32::NEG_INFINITY, f32::max);
+    if z.is_finite() {
+        z
+    } else {
+        maxz
+    }
+}
+
+fn behind(z: f32, rim: f32, ipd: f32) -> f32 {
+    if z < rim - 0.3 * ipd {
+        rim
+    } else {
+        z
     }
 }
 
@@ -182,6 +210,50 @@ fn stylized(doc: &Document, z: &crate::parts::Zone, pts: &[Vec3], prof: &Profile
     Styl { seam_y, half, up_y, lo_y, tip_y: nose_y, base_y: nose_y - 0.12 * h, chin_y, source, confidence, lips, nose_deviation: deviation, nose_flagged: flagged }
 }
 
+const SLIT_LIP: f32 = 0.15;
+const SLIT_CHIN: f32 = 0.75;
+const SLIT_REACH: f32 = 1.4;
+
+fn slit(doc: &Document, region: &crate::state::HeadRegion, hy: f32, x0: f32, ipd: f32, tip_y: f32) -> Option<(f32, f32, f32)> {
+    let mut cand: Vec<(Vec3, Vec3)> = Vec::new();
+    for part in state(doc).parts.iter().filter(|p| p.role == "skin") {
+        let Some(k) = region.meshes.iter().position(|m| *m == part.mesh) else { continue };
+        let mesh = &doc.meshes[part.mesh];
+        let w = mesh_world(doc, part.mesh);
+        for (v, p) in w.iter().enumerate() {
+            let Some(n) = mesh.normals.get(v) else { continue };
+            if !(region.masks[k][v] || p.y >= hy) || (p.x - x0).abs() > 0.35 * ipd || p.y > tip_y - 0.15 * ipd || p.y < tip_y - 1.2 * ipd {
+                continue;
+            }
+            cand.push((*p, Vec3::from(*n)));
+        }
+    }
+    let mut hits: Vec<Vec3> = Vec::new();
+    for i in 0..cand.len() {
+        for j in i + 1..cand.len() {
+            if cand[i].0.distance(cand[j].0) < 0.01 * ipd && cand[i].1.dot(cand[j].1) < -0.3 {
+                hits.push((cand[i].0 + cand[j].0) * 0.5);
+            }
+        }
+    }
+    if hits.len() < 6 {
+        return None;
+    }
+    let mut ys: Vec<f32> = hits.iter().map(|p| p.y).collect();
+    ys.sort_by(f32::total_cmp);
+    let med = ys[ys.len() / 2];
+    let kept: Vec<Vec3> = hits.into_iter().filter(|p| (p.y - med).abs() <= 0.03 * ipd).collect();
+    let span = kept.iter().map(|p| p.x).fold(f32::NEG_INFINITY, f32::max) - kept.iter().map(|p| p.x).fold(f32::INFINITY, f32::min);
+    if kept.len() < 6 || span < 0.3 * ipd {
+        return None;
+    }
+    let mid: Vec<f32> = kept.iter().filter(|p| (p.x - x0).abs() <= 0.12 * ipd).map(|p| p.z).collect();
+    let pool: Vec<f32> = if mid.is_empty() { kept.iter().map(|p| p.z).collect() } else { mid };
+    let y = kept.iter().map(|p| p.y).sum::<f32>() / kept.len() as f32;
+    let reach = kept.iter().map(|p| (p.x - x0).abs()).fold(0.0f32, f32::max);
+    Some((y, pool.iter().sum::<f32>() / pool.len() as f32, reach))
+}
+
 pub fn geometric(doc: &Document) -> Result<(Found, Value), String> {
     geometric_with(doc, &Options::default())
 }
@@ -261,7 +333,7 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
         let w = slab_of(ipd * 2.0);
         slab = w;
     }
-    let prof = Profile::new(&slab, ipd / 40.0).ok_or("the face has no midline profile")?;
+    let prof = Profile::new(&slab, &[], ipd / 40.0).ok_or("the face has no midline profile")?;
     let hh = 1.55 * width;
     let (eye_y, rad) = match (eye_l, eye_r) {
         (Some((a, ra)), Some((b, rb))) => ((a.y + b.y) * 0.5, (ra + rb) * 0.5),
@@ -281,7 +353,9 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
         None if matches!(opts.stylized, Stylized::Force) => (eye_y - 0.5 * ipd, maxz),
         None => return Err("no nose tip found".into()),
     };
-    let (base_y, base_z) = prof.arg(tip_y - 0.32 * ipd, tip_y - 0.08 * ipd, false).unwrap_or((tip_y - 0.3 * ipd, tip_z));
+    let slit_at = slit(doc, &region, hy, x0, ipd, tip_y);
+    let base_lo = slit_at.map_or(tip_y - 0.32 * ipd, |s| (tip_y - 0.32 * ipd).max(s.0 + 0.1 * ipd).min(tip_y - 0.12 * ipd));
+    let (base_y, base_z) = prof.arg(base_lo, tip_y - 0.08 * ipd, false).unwrap_or((tip_y - 0.3 * ipd, tip_z));
     let relief = tip_z - base_z;
     let use_styl = match opts.stylized {
         Stylized::Force => true,
@@ -291,14 +365,27 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
     if !use_styl && !have_eyes && !(0.1 * ipd..=0.6 * ipd).contains(&(tip_z - base_z)) {
         return Err(format!("this head has no face to find: no eyeball parts and the nose profile stands out {:.1} mm from its base (a face needs 10 to 60 percent of the eye distance, {:.1} to {:.1} mm)", (tip_z - base_z) * 1000.0, ipd * 100.0, ipd * 600.0));
     }
-    let (up_y, up_z) = prof.arg(base_y - 0.32 * ipd, base_y - 0.04 * ipd, true).unwrap_or((base_y - 0.25 * ipd, base_z));
-    let (lo_y, lo_z) = prof.arg(up_y - 0.4 * ipd, up_y - 0.1 * ipd, true).unwrap_or((up_y - 0.3 * ipd, up_z));
-    let seam_pair = prof.arg(lo_y + 0.0, up_y, false);
-    let (seam_y, seam_z) = seam_pair.unwrap_or(((up_y + lo_y) * 0.5, (up_z + lo_z) * 0.5));
+    let (up_y, up_z, lo_y, lo_z, seam_y, seam_z) = if let Some((sy, sz, _)) = slit_at {
+        let (u, l) = (sy + SLIT_LIP * ipd, sy - SLIT_LIP * ipd);
+        (u, sz, l, sz, sy, sz)
+    } else {
+        let (up_y, up_z) = prof.arg(base_y - 0.32 * ipd, base_y - 0.04 * ipd, true).unwrap_or((base_y - 0.25 * ipd, base_z));
+        let (lo_y, lo_z) = prof.arg(up_y - 0.4 * ipd, up_y - 0.1 * ipd, true).unwrap_or((up_y - 0.3 * ipd, up_z));
+        let (seam_y, seam_z) = prof.arg(lo_y + 0.0, up_y, false).unwrap_or(((up_y + lo_y) * 0.5, (up_z + lo_z) * 0.5));
+        (up_y, up_z, lo_y, lo_z, seam_y, seam_z)
+    };
     let low_slab: Vec<Vec3> = bare.iter().copied().filter(|p| (p.x - x0).abs() <= 0.12 * ipd && p.y >= eye_y - 2.8 * ipd && p.y <= eye_y + 0.5 * ipd).collect();
-    let low = Profile::new(&low_slab, ipd / 40.0).unwrap_or_else(|| Profile::new(&slab, ipd / 40.0).expect("profile"));
-    let (sul_y, sul_z) = low.arg(lo_y - 0.5 * ipd, lo_y - 0.05 * ipd, false).unwrap_or((lo_y - 0.25 * ipd, lo_z));
-    let (cf_y, cf_z) = low.arg(sul_y - 0.8 * ipd, sul_y - 0.05 * ipd, true).unwrap_or((sul_y - 0.4 * ipd, sul_z));
+    let low_wide: Vec<Vec3> = bare.iter().copied().filter(|p| (p.x - x0).abs() <= 0.35 * ipd && p.y >= eye_y - 2.8 * ipd && p.y <= eye_y + 0.5 * ipd).collect();
+    let low = Profile::new(&low_slab, &low_wide, ipd / 40.0).unwrap_or_else(|| Profile::new(&slab, &[], ipd / 40.0).expect("profile"));
+    let neck_y = {
+        let start = (((lo_y - low.y0) / low.h) as isize).clamp(0, low.z.len() as isize - 1) as usize;
+        let floor = low.z[start] - 0.45 * ipd;
+        (0..=start).rev().find(|i| low.z[*i] < floor).map_or(f32::NEG_INFINITY, |i| low.y_of(i) + low.h)
+    };
+    let sul_lo = (lo_y - 0.5 * ipd).max(neck_y).min(lo_y - 0.1 * ipd);
+    let (sul_y, sul_z) = low.arg(sul_lo, lo_y - 0.05 * ipd, false).unwrap_or((lo_y - 0.25 * ipd, lo_z));
+    let cf_lo = (sul_y - 0.8 * ipd).max(neck_y).min(sul_y - 0.05 * ipd - low.h);
+    let (cf_y, cf_z) = low.arg(cf_lo, sul_y - 0.05 * ipd, true).unwrap_or((sul_y - 0.4 * ipd, sul_z));
     let mut at = low.range(cf_y - 1.5 * ipd, cf_y).end.saturating_sub(1);
     while at > 0 && low.y_of(at) > cf_y {
         at -= 1;
@@ -307,17 +394,27 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
     while at > 0 && low.z[at] >= floor_z && low.z[at - 1] >= low.z[at] - low.h {
         at -= 1;
     }
+    if neck_y.is_finite() {
+        at = at.max((((neck_y - low.y0) / low.h) as isize).clamp(0, low.z.len() as isize - 1) as usize);
+    }
+    if let Some((sy, sz, _)) = slit_at {
+        if let Some(i) = low.range(sy - ipd, sy - 0.1 * ipd).find(|i| low.z[*i] >= sz - SLIT_CHIN * ipd) {
+            at = i;
+        }
+    }
     let chin_y = low.y_of(at);
     let chin_p = Vec3::new(x0, chin_y, low.z[at]);
-    let mut mouth_half = 0.40 * ipd;
+    let mut mouth_half = slit_at.map_or(0.40 * ipd, |s| (0.40 * ipd).max(SLIT_REACH * s.2));
     let mut mouth_conf = 0.7f32;
-    let mut mouth = json!({"source": "profile", "lipsPresent": true, "confidence": 0.7, "needs_manual": false, "stylized": false});
+    let found_by = if slit_at.is_some() { "slit" } else { "profile" };
+    let mut mouth = json!({"source": found_by, "lipsPresent": true, "confidence": 0.7, "needs_manual": false, "stylized": false});
     let (tip_y, tip_z, base_y, base_z, up_y, up_z, lo_y, lo_z, seam_y, seam_z, chin_p) = if use_styl {
         let st = stylized(doc, &z, use_pts, &prof, x0, eye_y, ipd, if relief >= 0.05 * ipd { Some(tip_y) } else { None });
         if st.confidence < opts.min_confidence {
             return Err(format!("mouth_manual: the mouth of this head could not be placed with enough confidence ({:.2}, needs {:.2}); place mouth_l, mouth_r and lip_lower_mid by hand with face.landmark.set", st.confidence, opts.min_confidence));
         }
-        let zat = |y: f32, r: f32| front(use_pts, x0, y, r).unwrap_or(maxz);
+        let rim = rim_of(use_pts, x0, st.half, st.seam_y, ipd, maxz);
+        let zat = |y: f32, r: f32| behind(front(use_pts, x0, y, r).unwrap_or(maxz), rim, ipd);
         let (sz, uz, lz) = (zat(st.seam_y, 0.1 * ipd), zat(st.up_y, 0.1 * ipd), zat(st.lo_y, 0.1 * ipd));
         let (tz, bz) = (zat(st.tip_y, 0.1 * ipd), zat(st.base_y, 0.1 * ipd));
         mouth_half = st.half;
@@ -337,7 +434,7 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
             "width": st.half * 2.0,
             "nose_check": {"deviation_iod": st.nose_deviation, "flagged": st.nose_flagged},
         });
-        (st.tip_y, tz, st.base_y, bz, st.up_y, uz, st.lo_y, lz, st.seam_y, sz, Vec3::new(x0, st.chin_y, front(use_pts, x0, st.chin_y, 0.1 * ipd).unwrap_or(maxz)))
+        (st.tip_y, tz, st.base_y, bz, st.up_y, uz, st.lo_y, lz, st.seam_y, sz, Vec3::new(x0, st.chin_y, zat(st.chin_y, 0.1 * ipd)))
     } else {
         (tip_y, tip_z, base_y, base_z, up_y, up_z, lo_y, lo_z, seam_y, seam_z, chin_p)
     };
@@ -377,7 +474,7 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
         put(&format!("nostril_{side}"), Vec3::new(nx, ny, surf(nx, ny, 0.08 * ipd)), c_prop);
         let half = mouth_half;
         let c_mouth = if use_styl { mouth_conf } else { c_prop };
-        put(&format!("mouth_{side}"), Vec3::new(x0 + sgn * half, seam_y, surf(x0 + sgn * half, seam_y, 0.08 * ipd)), c_mouth);
+        put(&format!("mouth_{side}"), Vec3::new(x0 + sgn * half, seam_y, surf(x0 + sgn * half, seam_y, if slit_at.is_some() { 0.02 } else { 0.08 } * ipd)), c_mouth);
         let lx = x0 + sgn * 0.5 * half;
         let uy = seam_y + 0.35 * (up_y - seam_y);
         let ly = seam_y - 0.35 * (seam_y - lo_y);
@@ -402,7 +499,8 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
     put("mouth_center", Vec3::new(x0, seam_y, seam_z), mouth_conf);
     let uy = seam_y + 0.35 * (up_y - seam_y);
     let ly = seam_y - 0.35 * (seam_y - lo_y);
-    let lip_z = |y: f32| if use_styl { surf(x0, y, 0.06 * ipd) } else { prof.at(y) };
+    let rim_z = rim_of(use_pts, x0, mouth_half, seam_y, ipd, maxz);
+    let lip_z = |y: f32| if use_styl { behind(surf(x0, y, 0.06 * ipd), rim_z, ipd) } else { prof.at(y) };
     put("lip_upper_mid", Vec3::new(x0, uy, lip_z(uy)), mouth_conf);
     put("lip_lower_mid", Vec3::new(x0, ly, lip_z(ly)), mouth_conf);
     put("chin", chin_p, if use_styl { c_prop.min(mouth_conf) } else { c_prof });

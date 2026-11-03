@@ -329,8 +329,38 @@ pub fn parse(asf: &str, amc: &str, name: &str, source: &str, src_fps: f32, out_f
             }
         }
     }
+    fold_upper_neck(&mut motion);
     settle(&mut motion);
     Ok(motion)
+}
+
+fn fold_upper_neck(motion: &mut Motion) {
+    let find = |n: &str| motion.joints.iter().position(|j| j.name.eq_ignore_ascii_case(n));
+    let (Some(a), Some(b), Some(h)) = (find("lowerneck"), find("upperneck"), find("head")) else { return };
+    if motion.joints[b].parent != Some(a) || motion.joints[h].parent != Some(b) || motion.rotations[a].len() != motion.frames || motion.rotations[b].len() != motion.frames {
+        return;
+    }
+    let first = Quat::from_array(motion.rotations[b][0]);
+    let sum: glam::Vec4 = motion.rotations[b].iter().map(|q| if Quat::from_array(*q).dot(first) < 0.0 { -glam::Vec4::from(*q) } else { glam::Vec4::from(*q) }).sum();
+    let mean = Quat::from_vec4(sum).normalize();
+    let mut prev: Option<(Quat, Quat)> = None;
+    for f in 0..motion.frames {
+        let q1 = Quat::from_array(motion.rotations[a][f]);
+        let q2 = Quat::from_array(motion.rotations[b][f]);
+        let half = Quat::IDENTITY.slerp(mean.inverse() * q2, 0.5);
+        let (mut lower, mut upper) = ((q1 * half).normalize(), (half.inverse() * q2).normalize());
+        if let Some((pl, pu)) = prev {
+            if pl.dot(lower) < 0.0 {
+                lower = -lower;
+            }
+            if pu.dot(upper) < 0.0 {
+                upper = -upper;
+            }
+        }
+        prev = Some((lower, upper));
+        motion.rotations[a][f] = lower.to_array();
+        motion.rotations[b][f] = upper.to_array();
+    }
 }
 
 fn settle(motion: &mut Motion) {

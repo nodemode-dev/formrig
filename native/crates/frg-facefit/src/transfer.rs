@@ -97,6 +97,8 @@ pub struct Fitted {
     pub meshes: Vec<usize>,
     pub index: Vec<Vec<u32>>,
     pub from: Vec<(u32, u32)>,
+    pub core: Vec<bool>,
+    pub neck: usize,
     pub pos: Vec<Vec3>,
     pub tris: Vec<[u32; 3]>,
     pub adj: Vec<Vec<u32>>,
@@ -175,6 +177,44 @@ fn sm(e0: f32, e1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+const NECK_DEPTH: f32 = 1.0;
+const NECK_NEED: f32 = 0.5;
+const NECK_WIDTH: f32 = 1.0;
+fn neck_extension(doc: &Document, s: &FaceState, frame: &Frame, meshes: &[usize], masks: &[Vec<bool>]) -> Vec<Vec<bool>> {
+    let mut out = masks.to_vec();
+    let Some(chin) = s.landmarks.get("chin") else { return out };
+    let c = frame.local(Vec3::from(chin.p)).y;
+    let mut lowest = f32::INFINITY;
+    for (mi, mask) in meshes.iter().zip(masks) {
+        for (v, p) in doc.meshes[*mi].positions.iter().enumerate() {
+            if mask[v] {
+                let q = frame.local(Vec3::from(*p));
+                if q.x.abs() <= 0.5 {
+                    lowest = lowest.min(q.y);
+                }
+            }
+        }
+    }
+    if !lowest.is_finite() || c - lowest >= NECK_NEED {
+        return out;
+    }
+    for (slot, mi) in meshes.iter().enumerate() {
+        let mesh = &doc.meshes[*mi];
+        let comp = frg_face::components(mesh);
+        let skin: Vec<Option<usize>> = s.parts.iter().filter(|p| p.role == "skin" && p.mesh == *mi).map(|p| p.component).collect();
+        for (v, p) in mesh.positions.iter().enumerate() {
+            if out[slot][v] || !skin.iter().any(|k| k.is_none_or(|k| comp[v] as usize == k)) {
+                continue;
+            }
+            let q = frame.local(Vec3::from(*p));
+            if q.y >= c - NECK_DEPTH && q.y <= c + 0.3 && q.x.abs() <= NECK_WIDTH {
+                out[slot][v] = true;
+            }
+        }
+    }
+    out
+}
+
 pub fn fit(doc: &Document) -> Result<Arc<Fitted>, String> {
     let started = std::time::Instant::now();
     let s = state(doc);
@@ -182,11 +222,13 @@ pub fn fit(doc: &Document) -> Result<Arc<Fitted>, String> {
     let frame = Frame::from_landmarks(&s).ok_or("face landmarks are missing: run face.landmarks first")?;
     let key = fingerprint(doc, &hr.meshes, &hr.masks, &s);
 
+    let wide = neck_extension(doc, &s, &frame, &hr.meshes, &hr.masks);
     let mut index = Vec::new();
     let mut from = Vec::new();
+    let mut core = Vec::new();
     let mut pos = Vec::new();
     let mut tris = Vec::new();
-    for (slot, (mi, mask)) in hr.meshes.iter().zip(&hr.masks).enumerate() {
+    for (slot, (mi, mask)) in hr.meshes.iter().zip(&wide).enumerate() {
         let mesh = &doc.meshes[*mi];
         let mut map = vec![u32::MAX; mesh.positions.len()];
         for (v, p) in mesh.positions.iter().enumerate() {
@@ -194,6 +236,7 @@ pub fn fit(doc: &Document) -> Result<Arc<Fitted>, String> {
                 map[v] = pos.len() as u32;
                 pos.push(Vec3::from(*p));
                 from.push((slot as u32, v as u32));
+                core.push(hr.masks[slot][v]);
             }
         }
         for t in mesh.indices.as_chunks::<3>().0 {
@@ -304,6 +347,8 @@ pub fn fit(doc: &Document) -> Result<Arc<Fitted>, String> {
         meshes: hr.meshes.clone(),
         index,
         from,
+        neck: core.iter().filter(|c| !**c).count(),
+        core,
         covered: covered as f32 / pos.len().max(1) as f32,
         pos,
         tris,

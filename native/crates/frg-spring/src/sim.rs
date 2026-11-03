@@ -37,12 +37,19 @@ struct Pair {
 }
 
 struct GridPlan {
+    name: String,
     chains: Vec<usize>,
     links: Vec<(usize, usize)>,
     rest: Vec<Vec<f32>>,
     k: f32,
     iterations: usize,
+    worst: f32,
+    peak: f32,
+    passes: usize,
 }
+
+const SIDEWAYS_GOAL: f32 = 0.035;
+const MAX_PASSES: usize = 16;
 
 struct ChainPlan {
     name: String,
@@ -191,9 +198,23 @@ fn build(doc: &Document, epoch: u64, old: Option<Plan>) -> Result<Plan, String> 
         let levels = members.iter().map(|c| chains[*c].pairs.len()).max().unwrap_or(0);
         let rest: Vec<Vec<f32>> = links.iter().map(|(a, b)| (0..levels).map(|l| tail(*a, l).zip(tail(*b, l)).map_or(0.0, |(x, y)| x.distance(y))).collect()).collect();
         let n_s = g.iterations.max(1) as f32;
-        grids.push(GridPlan { chains: members, links, rest, k: 1.0 - (1.0 - g.stiffness as f32).powf(1.0 / n_s), iterations: g.iterations.max(1) as usize });
+        grids.push(GridPlan { name: g.name.clone(), chains: members, links, rest, k: 1.0 - (1.0 - g.stiffness as f32).powf(1.0 / n_s), iterations: g.iterations.max(1) as usize, worst: 0.0, peak: 0.0, passes: 0 });
     }
     Ok(Plan { epoch, skel, slot, chains, colliders, grids })
+}
+
+fn spread(links: &[(usize, usize)], rest: &[Vec<f32>], level: usize, preds: &[Option<Pred>], at: impl Fn(usize) -> Vec3) -> f32 {
+    let mut worst = 0.0f32;
+    for (li, (a, b)) in links.iter().enumerate() {
+        if preds[*a].is_none() || preds[*b].is_none() {
+            continue;
+        }
+        let want = rest[li][level];
+        if want > 1e-9 {
+            worst = worst.max((at(*a).distance(at(*b)) / want - 1.0).abs());
+        }
+    }
+    worst
 }
 
 fn refresh(skel: &Skel, slot: &[usize], locals: &[Mat4], w: &mut [Mat4], dirty: &mut [bool], from: usize) {
@@ -312,6 +333,10 @@ impl Sim {
         self.steps
     }
 
+    pub fn sideways(&self) -> Vec<(String, f32, f32, usize)> {
+        self.plan.as_ref().map(|p| p.grids.iter().map(|g| (g.name.clone(), g.worst * 100.0, g.peak * 100.0, g.passes)).collect()).unwrap_or_default()
+    }
+
     pub fn step(&mut self, doc: &Document, epoch: u64, pose: &[Mat4], dt: f32, reset: bool) -> Result<Vec<Driven>, String> {
         if reset {
             self.reset();
@@ -361,8 +386,9 @@ impl Sim {
                 commit(skel, slot, &mut locals, &mut w, &mut dirty, p, &pr, next, &cinv, &mut out);
             }
         }
-        for g in grids.iter() {
+        for g in grids.iter_mut() {
             let m = g.chains.len();
+            let (mut worst, mut deepest) = (0.0f32, 0usize);
             let mut frames: Vec<(Mat4, Mat4)> = Vec::with_capacity(m);
             for &ci in &g.chains {
                 let chain = &mut chains[ci];
@@ -375,7 +401,9 @@ impl Sim {
             for level in 0..levels {
                 let preds: Vec<Option<Pred>> = g.chains.iter().enumerate().map(|(k, ci)| chains[*ci].pairs.get(level).map(|p| predict(p, &frames[k].0, &w, skel, dt, vel))).collect();
                 let mut nexts: Vec<Vec3> = preds.iter().map(|p| p.as_ref().map_or(Vec3::ZERO, |p| p.next)).collect();
-                for _ in 0..g.iterations {
+                let mut pass = 0usize;
+                loop {
+                    pass += 1;
                     for (li, (a, b)) in g.links.iter().enumerate() {
                         let (Some(_), Some(_)) = (&preds[*a], &preds[*b]) else { continue };
                         let d = nexts[*a] - nexts[*b];
@@ -392,7 +420,11 @@ impl Sim {
                             nexts[k] = along(&chains[g.chains[k]].pairs[level], pr, nexts[k] - pr.pos);
                         }
                     }
+                    if pass >= g.iterations && (pass >= MAX_PASSES || spread(&g.links, &g.rest, level, &preds, |k| nexts[k]) <= SIDEWAYS_GOAL) {
+                        break;
+                    }
                 }
+                deepest = deepest.max(pass);
                 for k in 0..m {
                     let Some(pr) = &preds[k] else { continue };
                     let ChainPlan { pairs, colliders: listed, .. } = &mut chains[g.chains[k]];
@@ -400,7 +432,12 @@ impl Sim {
                     let next = settle(p, pr, nexts[k], listed, colliders, &w);
                     commit(skel, slot, &mut locals, &mut w, &mut dirty, p, pr, next, &frames[k].1, &mut out);
                 }
+                let tails: Vec<Option<Vec3>> = g.chains.iter().map(|ci| chains[*ci].pairs.get(level).map(|p| w[p.tail].w_axis.truncate())).collect();
+                worst = worst.max(spread(&g.links, &g.rest, level, &preds, |k| tails[k].unwrap_or(Vec3::ZERO)));
             }
+            g.worst = worst;
+            g.peak = g.peak.max(worst);
+            g.passes = deepest;
         }
         self.steps += 1;
         Ok(out)

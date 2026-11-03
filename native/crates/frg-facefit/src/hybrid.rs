@@ -332,6 +332,101 @@ pub fn fit_jaw(s: &Setup, fit: &Fitted, d: &[Vec3], opts: &JawOptions) -> JawRes
     out
 }
 
+pub const COUPLED_SHARE: f32 = 0.5;
+pub const ALWAYS_COUPLED: &str = "mouthClose";
+
+#[derive(Debug, Clone)]
+pub struct Coupled {
+    pub name: String,
+    pub share: f32,
+    pub alone_error: f32,
+    pub with_jaw_error: f32,
+    pub naive_error: f32,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Seal {
+    pub neutral: f32,
+    pub shapes: f32,
+    pub hybrid: f32,
+    pub naive: f32,
+}
+
+fn turn(s: &Setup, r: &JawResult) -> Mat3 {
+    let axis = if r.angle < 0.0 { -s.axis } else { s.axis };
+    rotation(axis, r.angle.abs().to_radians())
+}
+
+fn linear(w: f32, r: &Mat3) -> Mat3 {
+    Mat3::IDENTITY * (1.0 - w) + *r * w
+}
+
+fn unturn(w: f32, r: &Mat3, d: Vec3) -> Vec3 {
+    let a = linear(w, r);
+    if a.determinant().abs() < 0.2 {
+        d
+    } else {
+        a.inverse() * d
+    }
+}
+
+pub fn rotate_coupled(s: &Setup, fit: &Fitted, r: &JawResult, jaw: &[Vec3], set: &mut ShapeSet) -> (Vec<Coupled>, Option<Seal>) {
+    let rot = turn(s, r);
+    let n = fit.pos.len();
+    let mut found: Vec<usize> = Vec::new();
+    let mut shares: Vec<f32> = Vec::new();
+    for (k, (name, d)) in set.names.iter().zip(&set.deltas).enumerate() {
+        if name == CHANNEL || name == RESIDUAL || d.len() != n {
+            continue;
+        }
+        let total: f32 = d.iter().map(|x| x.length_squared()).sum();
+        let on: f32 = (0..n).filter(|i| s.weight[*i] >= 0.5).map(|i| d[i].length_squared()).sum();
+        let share = if total > 1e-12 { on / total } else { 0.0 };
+        if share >= COUPLED_SHARE || name == ALWAYS_COUPLED {
+            found.push(k);
+            shares.push(share);
+        }
+    }
+    let seal_input = set.names.iter().position(|x| x == ALWAYS_COUPLED).map(|k| set.deltas[k].clone());
+    let mut report = Vec::new();
+    for (j, k) in found.iter().enumerate() {
+        let before = set.deltas[*k].clone();
+        let turned: Vec<Vec3> = (0..n).map(|i| unturn(s.weight[i], &rot, before[i])).collect();
+        let (mut alone, mut with_jaw, mut naive) = (0.0f32, 0.0f32, 0.0f32);
+        for i in 0..n {
+            let a = linear(s.weight[i], &rot);
+            let base = skinned(s.weight[i], &rot, r.pivot, fit.pos[i]) + a * r.residual[i];
+            let target = fit.pos[i] + jaw[i] + before[i];
+            with_jaw = with_jaw.max((base + a * turned[i] - target).length());
+            naive = naive.max((base + a * before[i] - target).length());
+            alone = alone.max(turned[i].distance(before[i]));
+        }
+        report.push(Coupled { name: set.names[*k].clone(), share: shares[j], alone_error: alone, with_jaw_error: with_jaw, naive_error: naive });
+        set.deltas[*k] = turned;
+    }
+    let seal = seal_input.and_then(|close| seal_gap(s, fit, r, &rot, jaw, &close));
+    (report, seal)
+}
+
+fn nearest(fit: &Fitted, p: Vec3) -> usize {
+    (0..fit.pos.len()).min_by(|a, b| fit.pos[*a].distance_squared(p).total_cmp(&fit.pos[*b].distance_squared(p))).unwrap_or(0)
+}
+
+fn seal_gap(s: &Setup, fit: &Fitted, r: &JawResult, rot: &Mat3, jaw: &[Vec3], close: &[Vec3]) -> Option<Seal> {
+    let u = nearest(fit, landmark(&fit.state, "lip_upper_mid")?);
+    let l = nearest(fit, landmark(&fit.state, "lip_lower_mid")?);
+    let up = fit.frame.up;
+    let gap = |pu: Vec3, pl: Vec3| (pu - pl).dot(up);
+    let posed = |i: usize, extra: Vec3| skinned(s.weight[i], rot, r.pivot, fit.pos[i]) + linear(s.weight[i], rot) * (r.residual[i] + extra);
+    let turned = |i: usize| unturn(s.weight[i], rot, close[i]);
+    Some(Seal {
+        neutral: gap(fit.pos[u], fit.pos[l]),
+        shapes: gap(fit.pos[u] + jaw[u] + close[u], fit.pos[l] + jaw[l] + close[l]),
+        hybrid: gap(posed(u, turned(u)), posed(l, turned(l))),
+        naive: gap(posed(u, close[u]), posed(l, close[l])),
+    })
+}
+
 pub fn convert(set: &mut ShapeSet, result: &JawResult) -> bool {
     let Some(at) = set.names.iter().position(|n| n == CHANNEL) else { return false };
     if !result.accepted || result.residual.len() != set.deltas[at].len() {
@@ -342,14 +437,19 @@ pub fn convert(set: &mut ShapeSet, result: &JawResult) -> bool {
     true
 }
 
-pub fn manifest(s: &Setup, r: &JawResult, tongue: &str, names: &[String]) -> Value {
+pub fn manifest(s: &Setup, r: &JawResult, tongue: &str, names: &[String], rotated: &[String]) -> Value {
     let mut channels = serde_json::Map::new();
     for n in names {
         if n == CHANNEL {
             continue;
         }
         let driver = if n.starts_with("eyeLook") { "bone+shape" } else { "shape" };
-        channels.insert(n.clone(), json!({"driver": driver}));
+        let mut entry = json!({"driver": driver});
+        if rotated.contains(n) {
+            entry["jaw_rotated"] = json!(true);
+            entry["angle_degrees"] = json!(r.angle.abs());
+        }
+        channels.insert(n.clone(), entry);
     }
     channels.insert(
         CHANNEL.into(),

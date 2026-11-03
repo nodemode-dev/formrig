@@ -171,7 +171,12 @@ pub fn generate(fit: &Fitted, all: bool, maps: &Mappings) -> ShapeSet {
     let mut deltas: Vec<Vec<Vec3>> = Vec::with_capacity(names.len());
     for name in &names {
         let mut d = transfer(fit, name).unwrap_or_else(|| vec![Vec3::ZERO; n]);
-        let mask = masks_for(base_name(name), &fit.frame, &fit.pos);
+        let mut mask = masks_for(base_name(name), &fit.frame, &fit.pos);
+        for (m, c) in mask.iter_mut().zip(&fit.core) {
+            if !*c {
+                *m = 0.0;
+            }
+        }
         for (x, m) in d.iter_mut().zip(&mask) {
             *x *= *m;
         }

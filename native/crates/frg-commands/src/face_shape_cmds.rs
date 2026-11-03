@@ -29,6 +29,7 @@ fn fit_report(f: &transfer::Fitted) -> Value {
         "triangles": f.tris.len(),
         "template_vertices": f.limit,
         "landmarks_used": f.landmarks_used,
+        "neck_vertices": f.neck,
         "rms": f.rms,
         "rms_iod": f.rms / f.frame.iod,
         "max": f.max,
@@ -60,11 +61,12 @@ fn generate_schema() -> Value {
                     "min_r2": {"type": "number", "description": "Share of the jawOpen motion the jaw must explain to be used. Default 0.6."},
                     "arc_error_limit": {"type": "number", "description": "Largest half way error against a straight blend, as a share of the mouth width. Default 0.04."},
                     "refine_pivot": {"type": "boolean", "description": "Move the jaw pivot within 10 percent of the head depth when that explains 0.05 more. Default true."},
+                    "rotate_coupled": {"type": "boolean", "description": "Hybrid only: store the lower face shapes (mouthClose, jawForward and every shape with half its motion on jaw weighted vertices) turned back by the jaw, so they land where the shape profile puts them while the jaw is open. Default true."},
                     "synthetic_degrees": {"type": "number", "description": "Check aid: adds a rigid jaw opening of this many degrees to the generated jawOpen target before the fit, to see whether the fit recovers it."}
                 },
                 "additionalProperties": false
             },
-            "tongue": {"type": "string", "enum": ["auto", "omit", "pad"], "description": "tongueOut on a head without a tongue mesh. auto (default) leaves it out when there is no tongue part, omit always leaves it out, pad writes an empty target for tools that list all 52 names."},
+            "tongue": {"type": "string", "enum": ["auto", "omit", "pad", "synth"], "description": "tongueOut on a head without a tongue mesh. auto (default) leaves it out when there is no tongue part, omit always leaves it out, pad writes an empty target for tools that list all 52 names, synth adds a small tongue mesh weighted to the four tongue joints with its own tongueOut target (needs face.build at standard tier or full)."},
             "look": {"type": "string", "enum": ["none", "morph"], "description": "morph writes lookUp, lookDown, lookLeft and lookRight morphs that rotate the eyeballs, for VRM look-at of type expression. Needs eyeball parts. Default none."},
             "look_degrees": {"type": "number", "description": "Eyeball rotation of a look morph at weight 1. Default 20."}
         },
@@ -86,7 +88,8 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         None | Some("auto") => "auto",
         Some("omit") => "omit",
         Some("pad") => "pad",
-        Some(_) => return Err(bad("tongue must be auto, omit or pad")),
+        Some("synth") => "synth",
+        Some(_) => return Err(bad("tongue must be auto, omit, pad or synth")),
     };
     let want_look = match a.get("look").and_then(Value::as_str) {
         None | Some("none") => false,
@@ -101,6 +104,7 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     };
     let look_degrees = ranged(a.get("look_degrees"), 1.0, 60.0, "look_degrees")?.unwrap_or(f64::from(look::DEFAULT_DEGREES)) as f32;
     let mut opts = hybrid::JawOptions::default();
+    let mut rotate_coupled = true;
     let synthetic = ranged(a.get("jaw").and_then(|j| j.get("synthetic_degrees")), 0.5, 90.0, "synthetic_degrees")?.map(|x| x as f32);
     if let Some(j) = a.get("jaw").filter(|j| j.is_object()) {
         if let Some(x) = ranged(j.get("max_degrees"), 1.0, 90.0, "max_degrees")? {
@@ -115,6 +119,11 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         if let Some(x) = j.get("refine_pivot").and_then(Value::as_bool) {
             opts.refine_pivot = x;
         }
+        match j.get("rotate_coupled") {
+            None | Some(Value::Null) => {}
+            Some(Value::Bool(x)) => rotate_coupled = *x,
+            Some(_) => return Err(bad("rotate_coupled must be true or false")),
+        }
     }
     let f = transfer::ensure(&s.doc).map_err(failed)?;
     let maps = maps_of(s);
@@ -122,14 +131,26 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mut warnings = f.warnings.clone();
     let mut next = s.doc.clone();
 
+    let mut tongue_mesh = Value::Null;
+    let mut tongue_mode = tongue_mode;
+    if tongue_mode == "synth" {
+        match frg_face::synthesize_tongue(&mut next) {
+            Ok(r) => tongue_mesh = r,
+            Err(e) => {
+                warnings.push(format!("tongue was not synthesised: {e}"));
+                tongue_mode = "omit";
+            }
+        }
+    }
     let has_tongue = frg_face::state(&next).parts.iter().any(|p| p.role == "tongue");
     let tongue_flag = match tongue_mode {
         "pad" => "padded",
         "omit" => "absent",
+        "synth" => "synth",
         _ if has_tongue => "present",
         _ => "absent",
     };
-    if tongue_flag == "absent" {
+    if tongue_flag == "absent" || tongue_flag == "synth" {
         if let Some(i) = set.names.iter().position(|n| n == "tongueOut") {
             set.names.remove(i);
             set.deltas.remove(i);
@@ -168,6 +189,8 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let had_full = f.meshes.iter().any(|mi| next.meshes[*mi].morphs.iter().any(|m| m.name == hybrid::CHANNEL));
     let mut profile_used = if had_hybrid && !replace { "hybrid" } else { "shapes" };
     let mut jaw_report = Value::Null;
+    let mut rotated: Vec<hybrid::Coupled> = Vec::new();
+    let mut seal: Option<hybrid::Seal> = None;
     let mut jaw_pair: Option<(hybrid::Setup, hybrid::JawResult)> = None;
     if had_hybrid && !replace {
         if let Some(i) = set.names.iter().position(|n| n == hybrid::CHANNEL) {
@@ -199,6 +222,9 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
                         let r = hybrid::fit_jaw(&setup, &f, &d, &opts);
                         if hybrid::convert(&mut set, &r) {
                             profile_used = "hybrid";
+                            if rotate_coupled {
+                                (rotated, seal) = hybrid::rotate_coupled(&setup, &f, &r, &d, &mut set);
+                            }
                         } else if let Some(why) = &r.reason {
                             warnings.push(format!("jawOpen stays a full shape: {why}"));
                         }
@@ -248,7 +274,7 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         channel_names.push(hybrid::RESIDUAL.to_string());
     }
     let mut record = match (&jaw_pair, profile_used) {
-        (Some((setup, r)), "hybrid") => hybrid::manifest(setup, r, tongue_flag, &channel_names),
+        (Some((setup, r)), "hybrid") => hybrid::manifest(setup, r, tongue_flag, &channel_names, &rotated.iter().map(|c| c.name.clone()).collect::<Vec<_>>()),
         _ => match hybrid::load(&next).filter(|_| profile_used == "hybrid") {
             Some(mut old) => {
                 old["tongue"] = json!(tongue_flag);
@@ -273,6 +299,20 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         let all_meshes: Vec<usize> = (0..next.meshes.len()).collect();
         expressions::bind_look(&mut fresh, &next, &all_meshes);
     }
+    if let Some(mi) = tongue_mesh.get("mesh").and_then(Value::as_u64).filter(|_| tongue_flag == "synth") {
+        fresh.retain(|e| e.name != "tongueOut");
+        fresh.push(expressions::Expression {
+            name: "tongueOut".into(),
+            kind: "custom".into(),
+            preset: None,
+            morphs: vec![expressions::MorphBind { mesh: mi as usize, name: "tongueOut".into(), weight: 1.0 }],
+            joints: None,
+            binary: false,
+            override_blink: "none".into(),
+            override_look_at: "none".into(),
+            override_mouth: "none".into(),
+        });
+    }
     let merged = expressions::merge(expressions::load(&next), fresh);
     let count = merged.len();
     expressions::store(&mut next, &merged);
@@ -295,6 +335,8 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
             "arc_error_percent": r.arc_percent,
             "max_error_mm_at_1": r.max_error * 1000.0,
             "seconds": r.seconds,
+            "rotated": rotated.iter().map(|c| json!({"name": c.name, "share": c.share, "alone_error_mm": c.alone_error * 1000.0, "with_jaw_error_mm": c.with_jaw_error * 1000.0, "naive_error_mm": c.naive_error * 1000.0})).collect::<Vec<_>>(),
+            "coupled_check": seal.map(|s| json!({"neutral_gap_mm": s.neutral * 1000.0, "seal_gap_mm_shapes": s.shapes * 1000.0, "seal_gap_mm_hybrid": s.hybrid * 1000.0, "seal_gap_mm_naive": s.naive * 1000.0})),
         });
     }
     let mut out = summary_of(s);
@@ -310,6 +352,7 @@ fn generate(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         "jaw": jaw_report,
         "drivers": record["channels"].as_object().map(|c| c.iter().map(|(k, v)| (k.clone(), v["driver"].clone())).collect::<serde_json::Map<String, Value>>()),
         "tongue": tongue_flag,
+        "tongue_mesh": tongue_mesh,
         "look": look_report,
         "seconds": started.elapsed().as_secs_f32(),
     });

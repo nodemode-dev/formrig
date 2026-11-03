@@ -13,7 +13,7 @@ use crate::sim::Sim;
 use crate::skelops;
 
 const FACE_WORDS: [&str; 9] = ["eye", "jaw", "tongue", "teeth", "tooth", "lid", "brow", "lip", "cheek"];
-const WARNING: &str = "sideways links are not kept in VRM: each column runs as its own chain, tuned to the grid by spring.grid.fit";
+const WARNING: &str = "sideways links are not kept in VRM: each column runs as its own chain, and the grid tuning sets the columns to match the cloth";
 
 pub fn add_grid(doc: &mut Document, name: &str, chains: &[String], closed: bool, stiffness: f64, iterations: u32) -> Result<Value, String> {
     let mut cfg = model::load(doc);
@@ -23,7 +23,9 @@ pub fn add_grid(doc: &mut Document, name: &str, chains: &[String], closed: bool,
     cfg.grids.push(Grid { name: name.to_string(), chains: chains.to_vec(), closed, stiffness, iterations });
     model::validate(doc, &cfg)?;
     model::store(doc, &cfg);
-    Ok(json!({"grid": name, "chains": chains, "loop": closed && chains.len() >= 3, "links": link_count(chains.len(), closed)}))
+    let g = cfg.grids.last().cloned().ok_or("the grid was not stored")?;
+    let (per_level, levels, links) = grid_links(&cfg, &g);
+    Ok(json!({"grid": name, "chains": chains, "loop": closed && chains.len() >= 3, "links": links, "links_per_level": per_level, "levels": levels}))
 }
 
 fn link_count(m: usize, closed: bool) -> usize {
@@ -34,6 +36,21 @@ fn link_count(m: usize, closed: bool) -> usize {
     } else {
         m - 1
     }
+}
+
+pub fn grid_links(cfg: &model::Config, g: &Grid) -> (usize, usize, usize) {
+    let depth: Vec<usize> = g.chains.iter().filter_map(|n| cfg.springs.iter().find(|s| &s.name == n)).map(|s| s.joints.len().saturating_sub(1)).collect();
+    let m = depth.len();
+    let levels = depth.iter().copied().max().unwrap_or(0);
+    let closed = g.closed && m >= 3;
+    let ring = link_count(m, g.closed);
+    let total: usize = (0..levels)
+        .map(|l| {
+            let both = |a: usize, b: usize| depth[a] > l && depth[b] > l;
+            (0..m.saturating_sub(1)).filter(|i| both(*i, i + 1)).count() + usize::from(closed && both(m - 1, 0))
+        })
+        .sum();
+    (ring, levels, total)
 }
 
 pub fn remove_grid(doc: &mut Document, name: &str, keep_chains: bool) -> Result<Value, String> {
@@ -238,7 +255,8 @@ pub fn from_part(doc: &mut Document, opts: &GridOpts) -> Result<Value, String> {
     model::validate(doc, &cfg)?;
     model::store(doc, &cfg);
     doc.ext.insert(BUILD_KEY.into(), Value::Object(record));
-    Ok(json!({"grid": base, "chains": chain_names, "columns": cols, "rows": rows, "joints": cols * (rows + 1), "attach": names[attach], "vertices": part.vertices.len(), "max_influences": widest, "loop": opts.closed, "links": link_count(cols, opts.closed) * rows, "height": h}))
+    let (per_level, levels, links) = cfg.grids.last().map_or((0, 0, 0), |g| grid_links(&cfg, g));
+    Ok(json!({"grid": base, "chains": chain_names, "columns": cols, "rows": rows, "joints": cols * (rows + 1), "attach": names[attach], "vertices": part.vertices.len(), "max_influences": widest, "loop": opts.closed, "links": links, "links_per_level": per_level, "levels": levels, "height": h}))
 }
 
 fn motion(skel: &Skel, rest: &[Mat4], attach: usize, t: f32) -> Mat4 {

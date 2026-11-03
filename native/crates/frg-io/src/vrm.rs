@@ -659,7 +659,7 @@ fn spring_joint(node: usize, p: &Value) -> Value {
 }
 
 fn springs(doc: &Document, notes: &mut Vec<String>) -> (Option<Value>, Value) {
-    let none = json!({"colliders": 0, "colliderGroups": 0, "springs": 0, "joints": 0, "dropped": 0});
+    let none = json!({"colliders": 0, "colliderGroups": 0, "springs": 0, "joints": 0, "dropped": 0, "gridWarnings": []});
     let (Some(s), Some(sk)) = (doc.ext.get("spring"), doc.skeleton.as_ref()) else { return (None, none) };
     let mut node_of: HashMap<&str, usize> = HashMap::new();
     for j in &sk.joints {
@@ -770,7 +770,27 @@ fn springs(doc: &Document, notes: &mut Vec<String>) -> (Option<Value>, Value) {
             dropped.push(format!("spring {} lost its center: it must be the first joint or above it, and outside other springs", springs[k]["name"].as_str().unwrap_or("?")));
         }
     }
-    let report = json!({"colliders": colliders.len(), "colliderGroups": groups.len(), "springs": springs.len(), "joints": joint_total, "dropped": dropped.len(), "notes": dropped.iter().take(MAX_NOTES).collect::<Vec<_>>()});
+    let mut grid_warnings: Vec<String> = Vec::new();
+    for g in list("grids") {
+        let name = text(g, "name").unwrap_or_else(|| "grid".to_string());
+        let depth: Vec<usize> = g
+            .get("chains")
+            .and_then(Value::as_array)
+            .unwrap_or(&empty)
+            .iter()
+            .filter_map(Value::as_str)
+            .filter_map(|c| springs.iter().find(|s| s["name"].as_str() == Some(c)))
+            .map(|s| s["joints"].as_array().map_or(0, |j| j.len().saturating_sub(1)))
+            .collect();
+        let m = depth.len();
+        if m < 2 {
+            continue;
+        }
+        let ring = if g.get("loop").and_then(Value::as_bool).unwrap_or(false) && m >= 3 { m } else { m - 1 };
+        let links = ring * depth.iter().copied().max().unwrap_or(0);
+        grid_warnings.push(format!("{name}: {links} sideways links are not kept in VRM, each column runs as its own chain, and the grid tuning sets the columns to match the cloth"));
+    }
+    let report = json!({"colliders": colliders.len(), "colliderGroups": groups.len(), "springs": springs.len(), "joints": joint_total, "dropped": dropped.len(), "notes": dropped.iter().take(MAX_NOTES).collect::<Vec<_>>(), "gridWarnings": grid_warnings});
     notes.extend(dropped.iter().take(MAX_NOTES).cloned());
     if springs.is_empty() {
         return (None, report);
@@ -883,9 +903,17 @@ fn shape_only(doc: &Document) -> Option<Document> {
         })
         .collect();
     let rot = glam::Mat3::from_axis_angle(axis * sign, angle.to_radians());
+    let coupled: Vec<String> = doc
+        .ext
+        .get("face_hybrid")
+        .and_then(|h| h.get("channels"))
+        .and_then(Value::as_object)
+        .map(|c| c.iter().filter(|(_, v)| v.get("jaw_rotated").and_then(Value::as_bool) == Some(true)).map(|(k, _)| k.clone()).collect())
+        .unwrap_or_default();
     let mut out = doc.clone();
     for mesh in out.meshes.iter_mut() {
         let Some(at) = mesh.morphs.iter().position(|m| m.name == "corr_jawOpen") else { continue };
+        let turned: Vec<usize> = mesh.morphs.iter().enumerate().filter(|(_, m)| coupled.contains(&m.name)).map(|(i, _)| i).collect();
         let skin = mesh.skin.clone();
         let n = mesh.positions.len();
         for v in 0..n {
@@ -903,6 +931,10 @@ fn shape_only(doc: &Document) -> Option<Document> {
             let lin = glam::Mat3::IDENTITY * (1.0 - a) + rot * a;
             let full = a * ((rot * (p - pivot) + pivot) - p) + lin * d;
             mesh.morphs[at].positions[v] = full.to_array();
+            for k in &turned {
+                let own = Vec3::from(mesh.morphs[*k].positions[v]);
+                mesh.morphs[*k].positions[v] = (lin * own).to_array();
+            }
         }
         mesh.morphs[at].name = "jawOpen".to_string();
         mesh.morphs[at].normals.clear();
@@ -927,6 +959,9 @@ fn shape_only(doc: &Document) -> Option<Document> {
     if let Some(h) = out.ext.get_mut("face_hybrid") {
         h["profile"] = json!("shapes");
         h["channels"]["jawOpen"] = json!({"driver": "shape"});
+        for name in &coupled {
+            h["channels"][name] = json!({"driver": "shape"});
+        }
     }
     Some(out)
 }

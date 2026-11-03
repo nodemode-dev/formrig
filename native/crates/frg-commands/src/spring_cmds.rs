@@ -288,7 +288,8 @@ fn step(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         .iter()
         .map(|d| json!({"index": d.joint, "name": names.get(d.joint).copied().unwrap_or(""), "local": d.local.to_cols_array().iter().map(|x| six(*x)).collect::<Vec<_>>(), "angle": six(d.angle), "stretch": six(d.stretch)}))
         .collect();
-    Ok(json!({"joints": joints, "dt": dt, "steps": spring.steps()}))
+    let grids: Vec<Value> = spring.sideways().iter().map(|(name, now, peak, passes)| json!({"grid": name, "sideways_max_percent": six(*now), "sideways_peak_percent": six(*peak), "passes": passes})).collect();
+    Ok(json!({"joints": joints, "dt": dt, "steps": spring.steps(), "grids": grids}))
 }
 
 fn physbones(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
