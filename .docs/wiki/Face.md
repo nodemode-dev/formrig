@@ -17,6 +17,16 @@ The head is split into connected pieces and each gets a role: face skin, left or
 
 The MediaPipe add-on is optional: about 400 MB, Apache-2.0, installed into `<data>/addons/mediapipe` after you accept its licence, with Local only off. It needs a face with enough detail to detect.
 
+### Automatic mouth from the lip slit
+
+Some heads, Michelle for one, model a real mouth slit: pairs of skin vertices at one position with opposing normals under the nose. When the skin has one (at least 6 pairs near the same height, spanning about 0.3 of the eye distance), the geometric run takes the mouth from it and the Mouth line reads From the mesh. The seam height and depth are the mean of the pairs; the lips sit 0.15 eye distances either side; the corner half width is the larger of 0.40 eye distances and 1.4 times the slit reach, because the slit ends before the visible corner; the nose base is searched above the slit, so it no longer lands in the philtrum groove; and the chin is the lowest profile point whose depth stays near the slit's. On Michelle the automatic landmarks land within 1.5 mm of a hand reference (corner 0.9 mm, lower lip 1.5 mm), where the profile search had put the mouth 31.7 mm low. A head with no slit takes the older path unchanged, and one whose closed mouth has no split vertex pair still needs hand placement.
+
+The chin search now also stops at the neck. On a head with a short chin over a thin neck the chin used to sit on the chest (Michelle 1.2886 m, now 1.3447 m).
+
+### Manual mouth placement
+
+When the mouth is not found, the pane shows The mouth was not found and three buttons: Mouth left, Mouth right and Lower lip. Press one and click the model to place it, or click the model with a button pending; each placement is stored as a landmark you set (Mirror is not applied) and the landmarks run again keeping your points, with the confidence limit at zero. Placed points show Placed and the Mouth line reads Set by hand. A hand placement gave a stylized Soldier mouth 2.0 cm higher than the automatic one (0.40 eye distances) and 33 percent narrower, so check Soldier's mouth by hand; CesiumMan has no face in its geometry or texture, and the automatic mouth is 2.6 cm (12 percent of the head height) from a hand placed one, usable as a start.
+
 Drag a landmark in the viewport; with Mirror on, its counterpart follows. Landmarks you move are never overwritten by a later automatic run. Eye centres and jaw pivots are interior points and move on a camera-facing plane. Stylised heads with a small mouth often need the lip landmarks nudged.
 
 ### Mouth line and Stylized
@@ -45,6 +55,7 @@ Look type chooses what the target drives: Eye joints (default when both eye join
 
 ## Limits
 
-- The hybrid profile (jaw bone plus a residual shape) is built, see [Shapes](Shapes); the other shapes are not turned by the jaw in it.
+- The hybrid profile (jaw bone plus a residual shape) is built, see [Shapes](Shapes); the lower face shapes turn with the jaw there.
+- A stylized mouth whose midline crosses a void (a hood opening) takes its depth from the mouth corners, or the head front when there are none; Soldier's mouth depth went from -17.82 to 0.98.
 - A stylised mouth below the confidence limit needs placing by hand.
 - The MediaPipe install downloads about 400 MB and was not run on every platform.

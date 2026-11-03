@@ -22,10 +22,14 @@ Open Retarget in the clip strip. Choose a source (or several files for a batch, 
 | Feet | plant (default) or free |
 | Pose | the reference pose of both rigs for the arc between rest directions: as is, T, or 45 degree A |
 | Scale | automatic (target over source thigh plus shin length), or a number |
-| Foot contact | Basic (default) or Steady: a foot plants below a speed limit and lets go only above one and a half times it, so a steady foot never flickers between planted and free |
+| Foot contact | Basic (default), Steady (a foot plants below a speed limit and lets go only above one and a half times it, so a steady foot never flickers between planted and free) or Animal (the four-legged detector on every leg, see below) |
+| Ground speed | Default (nothing sent), Auto or Value in metres per second: forward travel added to a clip made in place, see Four-legged rigs |
+| Hands | Off (default) or Reach, with a Hand blend from 0 to 1 (default 1) |
 | Twist joints | Auto (default) or Off: unmapped joints between the main joints of a limb get their share of the limb's twist |
 | Four-legged | Auto (default) or Off: a skeleton with no biped legs plants its front and hind legs |
 | Stride | Off (default) or On with Length, Spread, Side, Blend and Move hips |
+| Orient warp | Off (default) or On with Yaw (-90 to 90 degrees), Blend (default 1) and Spine (default 0.5) |
+| Pelvis limit | Off (default) or On with Vertical (0.11 leg lengths), Speed (0.17 leg lengths per second), Stretch (0.03) and Release (6 frames) |
 
 Plain clip import (Import clip in the strip, `anim.import`) uses the same retargeter with foot planting; its `plant` argument is on by default, and `plant: false` keeps the plain joint transfer. It also falls back to the joint transfer when the skeleton cannot be chained (a fox, say). The reply names the `method` used and carries the foot slide `stats`. On the library walk onto Lola the worst stance slide went from 42.6 mm to 0.0 mm.
 
@@ -36,7 +40,7 @@ Plain clip import (Import clip in the strip, `anim.import`) uses the same retarg
 3. Hips: horizontal travel is scaled by the leg length ratio; hips height is your rest ankle height plus the scaled source height above the clip's 2nd percentile ankle height. There is no unit assumption (BVH in centimetres works).
 4. Feet: for each leg, stance phases are found (low ankle, slow horizontal speed), the foot is locked at the mean horizontal position of the stance, and a two-bone IK solves the leg with the pole taken from the FK knee. If the leg cannot reach, the pelvis drops. Toe phases lock the toe for heel-off.
 
-The status line after a run shows the mean foot slide in millimetres for the source, before planting and after, the number of plants, the twist joints that were fed and their error in degrees, the legs planted and the stride factor. After is zero on detected stances by construction; it proves the lock, while the visible gain is in floor contact.
+The status line after a run shows the mean foot slide in millimetres for the source, before planting and after (one line per leg on a four-legged rig), the number of plants, the ground speed added, the hand goal error, the pelvis drop with its stretch share and released frames, the orient warp applied and limited frames, the twist joints that were fed and their error in degrees, the legs planted and the stride factor. After is zero on detected stances by construction; it proves the lock, while the visible gain is in floor contact.
 
 ## Twist joints
 
@@ -44,7 +48,33 @@ Many rigs carry extra joints along the upper arm, forearm, thigh and shin (a `fo
 
 ## Four-legged rigs
 
-With Four-legged on Auto, a skeleton that has no biped legs (a fox, a horse) plants its front and hind legs, using the legs the limb reader found. A hind leg of four joints uses the three bone solver of [Advanced limbs](Advanced-Limbs), so the hock bends with the stifle. Each paw has its own floor, so one high paw does not lift the others. The status line gives the slide per leg. A plain import of a fox now goes through the chain retargeter instead of the joint transfer. Most mocap clips are made in place (the treadmill clips of the library, say); for those, `ground_speed` (agents only) adds the forward travel before the stances are found.
+With Four-legged on Auto, a skeleton that has no biped legs (a fox, a horse) plants its front and hind legs, using the legs the limb reader found. A hind leg of four joints uses the three bone solver of [Advanced limbs](Advanced-Limbs), so the hock bends with the stifle. Each paw has its own floor, so one high paw does not lift the others. The status line gives the slide per leg (left front, left hind, right front, right hind; a leg with no stance reads zero). A plain import of a fox goes through the chain retargeter instead of the joint transfer. When the names of the two rigs do not agree, the front legs, hind legs, spine, neck, head and tail are matched by structure: left and right from the forward direction, front and hind from where the leg roots sit.
+
+### Quadruped contacts and ground speed
+
+The legs of a four-legged skeleton always use the animal detector (Foot contact Animal forces it for every leg). It sets a floor for the clip and one for each foot, scales its speed and height limits by the leg length, keeps a stance until the foot passes one and a half times the limit, and drops stances shorter than the larger of 2 frames and 0.04 seconds. A skeleton with no toe joint under the wrist (a fox) uses a virtual paw point 0.45 of the forearm length beyond the wrist. The result card lists, per leg, the stance count, duty, shortest and median stance and how many were flagged short.
+
+Most mocap clips are made in place (the treadmill clips of the library, say). For a four-legged target, Ground speed Auto adds forward travel when the source hips move less than 10 percent of a leg length: the speed is searched for the most stance coverage. Value sets metres per second yourself. Default sends nothing, so a biped keeps its old behaviour; agents pass `ground_speed` as a number or `auto`. The Fox Walk gets 7 stances with no slide on planted frames and the Run 5 short ones; duty stays under the usual 0.55, probably because the wrist and paw roll in the clip.
+
+## Hands
+
+Hands Reach solves each arm with two bone IK so the hand lands where the source hand was, taken relative to the source upper arm and scaled by the arm length ratio. Hand blend 1 uses the IK pose, 0 keeps the transferred pose. The status line shows the worst frame error from the plain transfer to the IK result in millimetres.
+
+## Orient warp
+
+Orient warp turns the pelvis and legs about the vertical through the pelvis by Yaw degrees while planted feet stay fixed, so a walk can head along a new line. The yaw is cut per frame so every planted leg stays within its reach. Spine sets how much of the turn the upper body gives back: 0 turns the whole body, 1 keeps the chest facing the source heading, and the share fades in along the spine. Blend mixes the warp in. The status line reports the yaw applied and any frames it was limited.
+
+## Pelvis limit
+
+Without it the pelvis follows the foot plants as it always did. Pelvis limit clamps the pelvis offset to Vertical leg lengths and its speed to Speed leg lengths per second, with critical damping. What the pelvis cannot take is spread over the legs as a uniform stretch up to Stretch (3 percent). Beyond that the foot is let go and blended back to the source over Release frames. The status line gives the drop, the stretch share and the released frames.
+
+## Quadruped BVH as a source
+
+A BVH written by FormRig from a four-legged skeleton and clip imports again as a retarget source and retargets onto a different quadruped (a Fox clip onto the Horse). The BVH writer now keeps the world aligned rest, so zero channels equal the rest pose and the legs can be found by structure.
+
+## CMU neck
+
+The CMU upper neck joint is no longer lost. Its turn is shared with the lower neck, and the neck chain aims at the head, so the neck to head direction error on three CMU trials fell from 7.2, 12.2 and 14.6 degrees to 3.1, 2.6 and 3.2.
 
 ## Stride
 
@@ -60,8 +90,9 @@ A line drawing of the source skeleton can be drawn over the character for compar
 
 ## Limits
 
-- Hand IK goals, an orientation warp for the stride and a twist share for four-legged limbs are not built.
+- A twist share for four-legged limbs is not built.
+- Fox stances are still sparse and its duty stays under the target; a Horse gait is exact (slide 0.0 mm, 6 stances).
 - Facing correction is by yaw only; Z up sources are not supported.
-- CMU upper neck has no counterpart, and the CMU toe joint can sit 5 to 8 cm above the floor.
+- The CMU toe joint can sit 5 to 8 cm above the floor.
 - Source and target must both be Y up.
 - The retarget panel's chain select labels truncate in narrow rows.

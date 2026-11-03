@@ -32,6 +32,11 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | Range of motion fails at hips or shoulders | usually topology. Add helpers in [Deform](Deform) |
 | Rebind lost your painted weights | Bind replaces the skin. Keep the current weights as a candidate first, then blend them back, see [AI models](AI-Models) |
 | A locked joint will not change | unlock it; every weights tool leaves locked joints alone |
+| Paste says "copy some weights first" | the copy buffer belongs to the open document and is emptied when you open, import or start a document. Copy again |
+| The transfer source list says No meshes read | the file could not be read; the reason shows under the list. Choose a GLB, FBX or similar with a mesh |
+| A transfer result warns about low confidence pieces | some pieces of the target had fewer than three matched vertices. Raise the reach or Normal angle, or turn on Fit to target size |
+| Corrective generate refuses a joint | the message ends with the number of usable and singular vertices. A joint where dual quaternion equals linear blend refuses because there is nothing to correct |
+| Some images are missing after save and reopen | update to 0.11.0, which keeps the specular colour image and images no material uses. FBX lists the specular slot as left out |
 
 ## Face
 
@@ -41,7 +46,12 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | MediaPipe AI landmarks say the add-on is missing | install it from the Face tab after accepting its licence, with Local only off |
 | Lips or lids are off on a stylised head | drag the lip and lid landmarks, then rebuild |
 | Lip sync does nothing | the face has no `jawOpen` and viseme shapes yet. Generate shapes first. A Hybrid face has no full `jawOpen`; generate with the Shapes profile for lip sync |
-| The mouth was not found | a stylised head with no clear mouth. Turn on Edit points and place both mouth corners and the lower lip, see [Face](Face) |
+| The mouth was not found | a stylised head with no clear mouth, or a head whose closed mouth has no slit. Press Mouth left, Mouth right and Lower lip in turn and click the model, see [Face](Face) |
+| The mouth landmarks sit low or the chin is on the chest | update to 0.11.0, which finds the mouth from a real lip slit and stops the chin search at the neck. Drag the landmarks if the head has neither |
+| Hybrid jawOpen moves only the lip on a head with a thin neck | the fit now reaches skin below the chin (the Neck row on the card). If Neck reads 0, the skin already extends below the chin |
+| Synthesise a tongue says it was not synthesised | the tongue joints are missing. Build the face at the Standard or Rich tier first |
+| The lips do not meet with mouthClose and jawOpen both at 1 in Hybrid | leave Turn with the jaw on. The card shows Seal and Plain gaps in millimetres |
+| A cloth grid says its sideways links are not kept in VRM | expected: each column runs as its own chain in a VRM. Fit the columns or accept the difference |
 | A Hybrid jaw stayed a full shape | the card gives the reason: the jaw explained too little of the motion (under 60 percent), or the lip arc was too far off, or there is no jaw. Raise the Jaw angle limit or use Shapes |
 | `tongueOut` is missing | the head has no tongue part, so it is left out. Set Tongue to Empty shape if a tool needs all 52 names |
 | A cloth grid column is marked in the Check list | that column strays more than 10 percent of its chain length when the sideways links are removed, as a VRM would. The VRM will move differently from the grid; accept it or use fewer, stiffer columns |
@@ -56,10 +66,16 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | A GLTFExporter in three says "Morph target name not found" after loading an FBX | export FBX with numbered blend shape names (the `morph_names` option) |
 | formcraft cannot convert a FormRig FBX | turn off the embedded animation option for that export |
 | USD says the add-on is needed | install OpenUSD from the Export tab, with Local only off |
-| The armpit pinches after a T pose or A pose export | the status shows Armpit volume below 0.6. Set Posing skin to Volume keeping, or lower the Arm angle |
+| The armpit pinches after a T pose or A pose export | leave Armpit repair on Automatic, which tries smoothing, delta mush and a helper joint and keeps the best. If a limit is still missed (volume outside 0.90 to 1.10 or an edge under 0.6 of rest), lower the Arm angle, or set Pose applies to Keep the mesh, which poses nothing |
+| A rig stretches into long edges after a pose bake | update to 0.11.0. Earlier versions mixed bind frames on rigs whose joints sit under a scaled parent (Soldier) |
+| A fox or horse export has odd hoof or hind leg edges | the exported copy uses the quadruped reference pose. A few edges at the hind upper leg can stretch to 2.4 times (Horse); Keep the mesh avoids it |
 | An FBX shows no textures in the target | the images are in the `NAME.textures` folder beside the file (keep it with the FBX), or set Textures to In the file. Occlusion and metallic-roughness maps cannot be written to FBX |
 | Helpers add says something was left out | adding that helper would have lowered the range of motion, so it was skipped. Turn off protect_rom in `helpers.add` to force it |
-| A retargeted foot is still sliding | set Foot contact to Steady; for an in place clip pass `ground_speed` (agents) so stances are found |
+| A retargeted foot is still sliding | set Foot contact to Steady; for an in place clip set Ground speed to Auto (or a number) so stances are found |
+| A four-legged retarget finds few stances | the Fox clips give 3 to 7 stances with short duty. Set Foot contact to Animal and Ground speed to Auto; a clip with wrist or paw roll may stay sparse |
+| Hands drift or the pelvis dips on a retarget | turn on Hands Reach, or Pelvis limit with a larger Vertical; the status line reports the goal error, drop and released frames |
+| A Fox BVH written by FormRig will not retarget onto a horse | both must be four-legged skeletons; leave Four-legged on Auto. Left and right are read from the forward direction, so a skeleton facing sideways reads wrongly |
+| A CMU walk leans the head | the upper neck joint is shared with the lower neck since 0.11.0. A raw lean of a few degrees remains in some trials |
 
 ## Network, models and keys
 
