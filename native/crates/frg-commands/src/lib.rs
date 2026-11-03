@@ -21,6 +21,8 @@ mod pose_cmds;
 mod quality_cmds;
 mod retarget_cmds;
 mod rig_cmds;
+mod roundtrip;
+mod roundtrip_cmds;
 mod skin_cmds;
 mod spring_cmds;
 mod system_cmds;
@@ -160,6 +162,7 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(export_cmds::commands());
     all.extend(ai_cmds::commands());
     all.extend(blend_cmds::commands());
+    all.extend(roundtrip_cmds::commands());
     all
 });
 

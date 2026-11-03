@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from app.core import config
 from app.core.window_guard import from_window, require_window, require_window_read
-from app.services import engine
+from app.services import engine, gof_return
 
 router = APIRouter()
 
@@ -65,6 +65,15 @@ def _load_rig(args: dict) -> dict:
     return reply.get("result") or {}
 
 
+def _apply_return(args: dict) -> dict:
+    raw = args.get("path")
+    if not isinstance(raw, str) or not raw:
+        raise HTTPException(status_code=400, detail="apply_return needs the path of a .frgreturn file")
+    item = gof_return.register(raw)
+    done = gof_return.apply(raw) if args.get("apply") is True else gof_return.inspect(raw)
+    return {"return": item, **done}
+
+
 @router.post("/agent")
 async def agent(request: Request) -> dict:
     if not (from_window(request.headers) or link_on()):
@@ -77,6 +86,8 @@ async def agent(request: Request) -> dict:
         raise HTTPException(status_code=400, detail="the body must be a JSON object")
     command = body.get("command")
     args = body.get("args") if isinstance(body.get("args"), dict) else {k: v for k, v in body.items() if k != "command"}
+    if command == "apply_return":
+        return {"command": command, "result": await run_in_threadpool(_apply_return, args)}
     if command != "load_rig":
-        raise HTTPException(status_code=400, detail="the command must be load_rig")
+        raise HTTPException(status_code=400, detail="the command must be load_rig or apply_return")
     return {"command": command, "result": await run_in_threadpool(_load_rig, args)}

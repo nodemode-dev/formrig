@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.core import config
 from app.core.window_guard import require_window, require_window_read
-from app.services import engine
+from app.services import engine, gof_return
 
 router = APIRouter()
 
@@ -129,7 +129,37 @@ def _probe(target: str) -> dict:
 @router.get("", dependencies=[Depends(require_window_read)])
 def status() -> dict:
     targets = [{"id": t, "format": f, "profile": p, **(_probe(t) if t in SERVICES else {})} for t, (f, p) in TARGETS.items()]
-    return {"receive": inbox(), "send": outbox(), "targets": targets}
+    return {"receive": inbox(), "send": outbox(), "targets": targets, "returns": gof_return.listing()}
+
+
+class Manifest(BaseModel):
+    manifest: str = Field(min_length=1, max_length=4096)
+    shapes: bool = False
+    method: str = Field(default="rows", pattern="^(rows|transfer)$")
+
+
+class Opened(BaseModel):
+    path: str = Field(min_length=1, max_length=4096)
+
+
+@router.post("/return/inspect", dependencies=[Depends(require_window)])
+async def return_inspect(body: Manifest) -> dict:
+    return await run_in_threadpool(gof_return.inspect, body.manifest)
+
+
+@router.post("/return/apply", dependencies=[Depends(require_window)])
+async def return_apply(body: Manifest) -> dict:
+    return await run_in_threadpool(gof_return.apply, body.manifest, body.shapes, body.method)
+
+
+@router.post("/return/dismiss", dependencies=[Depends(require_window)])
+async def return_dismiss(body: Manifest) -> dict:
+    return await run_in_threadpool(gof_return.dismiss, body.manifest)
+
+
+@router.post("/return/open", dependencies=[Depends(require_window)])
+async def return_open(body: Opened) -> dict:
+    return await run_in_threadpool(gof_return.register, body.path)
 
 
 class Take(BaseModel):
@@ -225,7 +255,7 @@ def _send(body: Send) -> dict:
         "vertices": sum(int(m.get("vertices", 0)) for m in meshes),
         "triangles": sum(int(m.get("triangles", 0)) for m in meshes),
         "sent": int(time.time()),
-        "returns": False,
+        "returns": body.target in ("unity", "unreal"),
         "units": unit,
         "up": "z" if axis == "z_up" else "y",
         "scale": 100.0 if unit == "cm" else 1.0,
@@ -233,6 +263,10 @@ def _send(body: Send) -> dict:
         "joints": joints,
         "profile": profile_id,
     }
+    stamp = engine.dispatch("roundtrip.stamp", {}, notify=False)
+    if stamp.get("ok"):
+        entry["doc"] = stamp["result"].get("doc")
+        entry["record"] = gof_return.write_record(entry, stamp["result"])
     with _lock:
         manifest_path = folder / MANIFEST
         objects = _json(manifest_path).get("objects", [])

@@ -12,6 +12,7 @@ from app.routers.engine import CHUNK, UPLOAD_LIMIT, safe_name
 router = APIRouter()
 
 MOTION = {".fbx", ".bvh", ".asf", ".amc", ".glb", ".gltf"}
+WEIGHTS = {".json", ".xml"}
 
 
 def imports_dir() -> Path:
@@ -39,15 +40,15 @@ async def _keep(file: UploadFile, target: Path, limit: int) -> int:
 
 
 @router.post("/store", dependencies=[Depends(require_window)])
-async def store(request: Request, file: UploadFile, kind: Literal["motion", "audio"] = "motion") -> dict:
+async def store(request: Request, file: UploadFile, kind: Literal["motion", "audio", "weights"] = "motion") -> dict:
     name = safe_name(file.filename)
-    allowed = MOTION if kind == "motion" else audio.EXTENSIONS
+    allowed = {"motion": MOTION, "audio": audio.EXTENSIONS, "weights": WEIGHTS}[kind]
     if not name or Path(name).suffix.lower() not in allowed:
         raise HTTPException(status_code=415, detail="unsupported file type; use " + ", ".join(sorted(e[1:] for e in allowed)))
     limit = UPLOAD_LIMIT if kind == "motion" else audio.UPLOAD_LIMIT
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > limit + CHUNK:
         raise HTTPException(status_code=413, detail="file is larger than " + ("2 GB" if kind == "motion" else "512 MB"))
-    target = imports_dir() / name if kind == "motion" else audio._free(audio.audio_dir(), name)
+    target = audio._free(audio.audio_dir(), name) if kind == "audio" else imports_dir() / name
     written = await _keep(file, target, limit)
     return {"name": target.name, "path": str(target), "bytes": written, "kind": kind}

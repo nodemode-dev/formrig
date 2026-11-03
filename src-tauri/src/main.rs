@@ -15,6 +15,7 @@ mod traffic_lights;
 mod window_state;
 
 const PROJECT_EXT: &str = "frig";
+const RETURN_EXT: &str = "frgreturn";
 const FALLBACK_SIZE: (f64, f64) = (1323.0, 860.0);
 const MIN_SIZE: (f64, f64) = (980.0, 640.0);
 const SCREEN_FRACTION: f64 = 0.9;
@@ -25,6 +26,8 @@ struct Backend(Mutex<Option<CommandChild>>);
 struct Opens {
     ready: bool,
     paths: Vec<String>,
+    returns: Vec<String>,
+    link: Option<(u16, String)>,
 }
 
 struct OpenQueue(Mutex<Opens>);
@@ -104,7 +107,74 @@ fn show_main_window(handle: &tauri::AppHandle) {
     }
 }
 
+fn is_return(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(RETURN_EXT))
+}
+
+fn post_return(port: u16, token: &str, path: &str) -> bool {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    let name = serde_json::to_string(path).unwrap_or_else(|_| "\"\"".into());
+    let body = format!("{{\"path\":{name}}}");
+    let request = format!(
+        "POST /api/gof/return/open HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nx-frg-window: {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let Ok(mut stream) = std::net::TcpStream::connect_timeout(&address, Duration::from_secs(2)) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+    if stream.write_all(request.as_bytes()).is_err() {
+        return false;
+    }
+    let mut buffer = Vec::new();
+    let _ = stream.take(64).read_to_end(&mut buffer);
+    String::from_utf8_lossy(&buffer).contains(" 200 ")
+}
+
+fn hand_over(handle: &tauri::AppHandle, paths: Vec<String>) {
+    let link = match handle.state::<OpenQueue>().0.lock() {
+        Ok(mut opens) => {
+            if opens.link.is_none() {
+                opens.returns.extend(paths.iter().cloned());
+            }
+            opens.link.clone()
+        }
+        Err(_) => None,
+    };
+    if let Some((port, token)) = link {
+        std::thread::spawn(move || {
+            for path in paths {
+                post_return(port, &token, &path);
+            }
+        });
+    }
+}
+
+fn link_engine(handle: &tauri::AppHandle, port: u16, token: &str) {
+    let queued = match handle.state::<OpenQueue>().0.lock() {
+        Ok(mut opens) => {
+            opens.link = Some((port, token.to_string()));
+            std::mem::take(&mut opens.returns)
+        }
+        Err(_) => Vec::new(),
+    };
+    if !queued.is_empty() {
+        hand_over(handle, queued);
+    }
+}
+
 fn open_paths(handle: &tauri::AppHandle, paths: Vec<String>) {
+    let (returns, paths): (Vec<String>, Vec<String>) = paths.into_iter().partition(|path| is_return(path));
+    if !returns.is_empty() {
+        hand_over(handle, returns);
+        show_main_window(handle);
+    }
     if paths.is_empty() {
         return;
     }
@@ -130,7 +200,7 @@ fn is_project(path: &std::path::Path) -> bool {
         && path
             .extension()
             .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| ext.eq_ignore_ascii_case(PROJECT_EXT))
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(PROJECT_EXT) || ext.eq_ignore_ascii_case(RETURN_EXT))
 }
 
 fn paths_from_args(args: &[String], cwd: Option<&str>) -> Vec<String> {
@@ -326,6 +396,7 @@ fn main() {
                 }
                 match port {
                     Some(port) => {
+                        link_engine(&handle, port, &token);
                         let url = format!("http://127.0.0.1:{port}");
                         let place = window_state::load(&handle);
                         let (width, height) = if place.width > 0.0 {

@@ -11,6 +11,7 @@ from app.core.isolation import CrossOriginIsolation
 from app.core.local_guard import LocalGuard
 from app.routers import addons, agent, audio, cloud, engine, events, export, face, files, gof, library, models, system
 from app.services import events as bus
+from app.services import gof_return
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -22,7 +23,9 @@ mimetypes.add_type("application/wasm", ".wasm")
 async def lifespan(_: FastAPI):
     quiet_log.install()
     bus.bind(asyncio.get_running_loop())
+    gof_return.start()
     yield
+    gof_return.stop()
 
 
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
