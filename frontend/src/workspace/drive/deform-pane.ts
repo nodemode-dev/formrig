@@ -1,5 +1,5 @@
 import { el, patchList, q, setClass, setDisabled, setHidden, setText, setTitle, setValue } from '../../ui/dom';
-import { onLanguage, t } from '../../ui/i18n';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import { applyLabels, opt, row } from '../skin/labels';
 import type { CorrectiveRec, DriveController, DriverRec, HelperSettings, Measure, Parameter } from './controller';
 import { TWIST_LIMITS } from './controller';
@@ -325,7 +325,7 @@ export class DeformPane {
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       setDisabled(b, busy);
     }
-    setText(this.helperN, d.helperJoints.length ? `${d.helperJoints.length} ${t('helper joints')}` : '');
+    setText(this.helperN, d.helperJoints.length ? tn(d.helperJoints.length, '{n} helper joint', '{n} helper joints') : '');
     setDisabled(this.addBtn, busy || !ready);
     setDisabled(this.rmBtn, busy || !ready || d.helperJoints.length === 0);
     setText(this.cmpLabel, d.compare.label ? t(d.compare.label) : '');

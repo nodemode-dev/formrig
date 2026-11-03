@@ -5,7 +5,7 @@ import type { ClipStrip } from '../pose/clipstrip';
 import { load as loadLibrary, type LibraryClip } from '../pose/library';
 import type { DocSummary } from '../types';
 import { pickFiles, storeFile } from './store';
-import { DEFAULTS, optionArgs, readBatch, readChains, readClips, readOptions, readOutcome, STRIDE_DEFAULT, type ChainRow, type ClipRow, type RetargetOptions, type SourceKind, type Stride } from './types';
+import { DEFAULTS, LEG_LABEL, optionArgs, ORIENT_DEFAULT, PELVIS_DEFAULT, readBatch, readChains, readClips, readOptions, readOutcome, STRIDE_DEFAULT, type ChainRow, type ClipRow, type Orient, type Pelvis, type RetargetOptions, type SourceKind, type Stride } from './types';
 
 const STORE = 'formrig.retarget.options';
 const FILTERS = [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc', 'glb', 'gltf'] }];
@@ -73,6 +73,14 @@ export class RetargetController {
     this.options = { ...this.options, stride: next };
     try { localStorage.setItem(STORE, JSON.stringify(this.options)); } catch { return; }
     this.emit();
+  }
+
+  setOrient(patch: Partial<Orient> | null): void {
+    this.setOption('orient', patch === null ? null : { ...(this.options.orient ?? ORIENT_DEFAULT), ...patch });
+  }
+
+  setPelvis(patch: Partial<Pelvis> | null): void {
+    this.setOption('pelvis', patch === null ? null : { ...(this.options.pelvis ?? PELVIS_DEFAULT), ...patch });
   }
 
   get sourceReady(): boolean {
@@ -275,13 +283,22 @@ export class RetargetController {
       this.ghostScale = out.scale;
       const text = `${t('Retargeted')}${added ? `: ${added}` : ''}`;
       const s = out.slide;
-      const parts = [text];
-      if (s) parts.push(`${t('Foot slide')} ${s.source.toFixed(1)} ${t('source')}, ${s.before.toFixed(1)} ${t('before')}, ${s.after.toFixed(1)} ${t('after')} mm`);
+      const lines = [text];
+      const slide = (x: { source: number; before: number; after: number }): string => `${x.source.toFixed(1)} ${t('source')}, ${x.before.toFixed(1)} ${t('before')}, ${x.after.toFixed(1)} ${t('after')} mm`;
+      if (s) lines.push(`${t('Foot slide')} ${slide(s)}`);
+      for (const l of out.legSlides) lines.push(`${t('Foot slide')} ${t(LEG_LABEL[l.leg] ?? l.leg)} ${slide(l.slide)}`);
+      const parts: string[] = [];
       if (out.plants !== null) parts.push(`${t('Plants')} ${out.plants}`);
+      if (out.stances !== null && out.plants === null) parts.push(`${t('Stances')} ${out.stances}`);
+      if (out.groundSpeed !== null) parts.push(`${t('Ground speed')} ${out.groundSpeed.toFixed(2)} ${t('m/s')}`);
       if (out.twistJoints) parts.push(`${t('Twist joints')} ${out.twistJoints}${out.twistError !== null ? `, ${out.twistError.toFixed(2)} ${t('deg error')}` : ''}`);
       if (out.legs > 0) parts.push(`${t('Legs planted')} ${out.legs}`);
       if (out.stride !== null) parts.push(`${t('Stride')} x${out.stride.toFixed(2)}`);
-      this.status = parts.join(' · ');
+      if (parts.length) lines.push(parts.join(' · '));
+      if (out.arms.length) lines.push(`${t('Hand goal error')} ${out.arms.map((a) => `${t(LEG_LABEL[a.side] ?? a.side)} ${a.fk.toFixed(1)} ${t('to')} ${a.ik.toFixed(1)}`).join(', ')} mm`);
+      if (out.pelvis) lines.push(`${t('Pelvis drop')} ${out.pelvis.dropMm.toFixed(0)} mm · ${t('Stretch')} ${out.pelvis.stretchPercent.toFixed(1)} % ${tn(out.pelvis.stretchFrames, 'in {n} frame', 'in {n} frames')}${out.pelvis.released ? ` · ${tn(out.pelvis.released, '{n} frame released', '{n} frames released')}` : ''}`);
+      if (out.orient) lines.push(`${t('Orient warp')} ${out.orient.applied.toFixed(1)} ${t('of')} ${out.orient.yaw.toFixed(1)} ${t('deg')}${out.orient.clamped ? ` · ${tn(out.orient.clamped, '{n} frame limited', '{n} frames limited')}` : ''}`);
+      this.status = lines.join('\n');
       this.deps.toast(text);
     });
   }

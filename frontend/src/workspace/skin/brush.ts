@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { anyDialogOpen } from '../../ui/dialogs';
 import { q, setHidden, setStyleVar, setText } from '../../ui/dom';
-import { t } from '../../ui/i18n';
+import { t, tn } from '../../ui/i18n';
 import type { SkinController } from './controller';
 import type { Stroke } from './surface';
 import type { BrushMode, Hit, PaintHost } from './types';
@@ -82,8 +82,9 @@ export class BrushTool {
     e.stopImmediatePropagation();
     e.preventDefault();
     if (this.ctl.ops.picking) {
-      const hit = this.ctl.surface.raycast(this.ray(e.clientX - this.host.canvas.getBoundingClientRect().left, e.clientY - this.host.canvas.getBoundingClientRect().top));
-      if (hit) this.ctl.ops.pick(hit.point.toArray());
+      const rect = this.host.canvas.getBoundingClientRect();
+      const at = this.ctl.screenPoint(e.clientX - rect.left, e.clientY - rect.top);
+      if (at) this.ctl.ops.pick(at);
       return;
     }
     const selecting = this.ctl.ops.selecting;
@@ -199,7 +200,7 @@ export class BrushTool {
       void this.ctl.weightsAt(hit.mesh, hit.vertex).then((list) => {
         if (mine !== this.infoTicket || this.stroke) return;
         const sum = list.reduce((a, i) => a + i.weight, 0);
-        this.showHud(`${name} · ${w === null ? '-' : w.toFixed(3)} · ${list.length} ${t('influences')} · ${t('sum')} ${sum.toFixed(3)}`);
+        this.showHud(`${name} · ${w === null ? '-' : w.toFixed(3)} · ${tn(list.length, '{n} influence', '{n} influences')} ·${t('sum')} ${sum.toFixed(3)}`);
       }).catch(() => undefined);
     }, 160);
   }

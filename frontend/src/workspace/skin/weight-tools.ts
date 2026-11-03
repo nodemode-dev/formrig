@@ -1,8 +1,9 @@
 import { el, patchList, q, setClass, setDisabled, setHidden, setText, setTitle, setValue } from '../../ui/dom';
-import { onLanguage, t } from '../../ui/i18n';
+import { icon } from '../../ui/icons';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import type { SkinController } from './controller';
 import { applyLabels, opt, row } from './labels';
-import { FILE_SOURCE, type SelectMode } from './weight-ops';
+import { ALL_MESHES, FILE_SOURCE, type SelectMode } from './weight-ops';
 
 const SLOTS = 6;
 const PASTE_LABEL: Record<string, string> = { single_to_all: 'One row to all', by_index: 'By vertex number', by_position: 'By position' };
@@ -30,6 +31,7 @@ export class WeightTools {
   private readonly clearBtn: HTMLButtonElement;
   private readonly copied: HTMLElement;
   private readonly gradNote: HTMLElement;
+  private readonly fileNote: HTMLElement;
   private readonly status: HTMLElement;
   private readonly card: HTMLElement;
   private readonly slots: HTMLElement[] = [];
@@ -67,7 +69,7 @@ export class WeightTools {
       '<div class="frg-ws-block frg-ws-wt">' +
       sel('Source mesh', 'xsource', '') +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Source file"></span><span class="frg-ws-v" data-file></span><button type="button" class="frg-ws-mini" data-wact="file"><span data-t="Choose"></span></button></div>' +
-      num('Mesh in file', 'fileMesh', 0, 64, 1) + tog('Fit to target size', 'fit') +
+      sel('Mesh in file', 'fileMesh', '') + '<div class="frg-ws-note frg-ws-wt-filenote"></div>' + tog('Fit to target size', 'fit') +
       sel('Target mesh', 'xtarget', '') +
       sel('Match by', 'association', options(ASSOC_LABEL)) + sel('Joints', 'matching', options(MATCH_LABEL)) +
       num('Reach (m, 0 is auto)', 'distance', 0, 100, 0.01) + num('Normal angle (deg)', 'angle', 1, 180, 1) + num('Smooth passes', 'smooth', 0, 20, 1) +
@@ -104,6 +106,7 @@ export class WeightTools {
     this.clearBtn = this.acts.get('clear') as HTMLButtonElement;
     this.copied = q(root, '.frg-ws-wt-copied');
     this.gradNote = q(root, '.frg-ws-wt-grad');
+    this.fileNote = q(root, '.frg-ws-wt-filenote');
     this.status = q(root, '.frg-ws-wt-status');
     this.card = q(root, '.frg-ws-wt-card');
     root.querySelectorAll<HTMLElement>('.frg-ws-wt-line').forEach((n) => this.slots.push(n));
@@ -136,6 +139,7 @@ export class WeightTools {
     const v = Number(raw);
     if (id === 'mesh') { o.setMesh(v); return; }
     if (id === 'target') { if (raw !== '') o.addTarget(v); n.value = ''; return; }
+    if (id === 'fileMesh') { o.xfer.fileMesh = v; return; }
     if (id === 'xsource') { o.xfer.source = v; this.ctl.emit(); return; }
     if (id === 'xtarget') { o.xfer.target = v; this.ctl.emit(); return; }
     if (id === 'association' || id === 'matching') { o.xfer[id] = raw; return; }
@@ -144,7 +148,7 @@ export class WeightTools {
     const lo = Number(n.getAttribute('min'));
     const hi = Number(n.getAttribute('max'));
     const c = Math.min(hi, Math.max(lo, v));
-    if (id === 'distance' || id === 'angle' || id === 'smooth' || id === 'fileMesh') o.xfer[id] = id === 'smooth' || id === 'fileMesh' ? Math.round(c) : c;
+    if (id === 'distance' || id === 'angle' || id === 'smooth') o.xfer[id] = id === 'smooth' ? Math.round(c) : c;
     else if (id === 'rings' || id === 'iterations' || id === 'steps') o.params[id] = Math.round(c);
     else if (id === 'amount' || id === 'gradValue' || id === 'gradStrength' || id === 'offset' || id === 'gain') o.params[id] = c;
     this.paint();
@@ -214,7 +218,8 @@ export class WeightTools {
     if (mk !== this.meshKey) {
       this.meshKey = mk;
       const items = meshes.map((m, i): [string, string] => [String(i), m.name || `${t('Mesh')} ${i + 1}`]);
-      for (const id of ['mesh', 'xtarget']) this.fill(this.nodes.get(id) as HTMLSelectElement, items, `${mk}#${id}`);
+      this.fill(this.nodes.get('mesh') as HTMLSelectElement, [[String(ALL_MESHES), t('All meshes')], ...items], `${mk}#mesh#${t('All meshes')}`);
+      this.fill(this.nodes.get('xtarget') as HTMLSelectElement, items, `${mk}#xtarget`);
       this.fill(this.nodes.get('xsource') as HTMLSelectElement, [...items, [String(FILE_SOURCE), t('Another file')]], `${mk}#xsource`);
     }
     const jk = c.joints.map((j) => j.name).join('|');
@@ -228,8 +233,8 @@ export class WeightTools {
     setValue(this.nodes.get('xsource') as HTMLSelectElement, String(o.xfer.source));
     setValue(this.nodes.get('xtarget') as HTMLSelectElement, String(o.xfer.target));
     for (const [id, b] of this.modes) { const on = id === o.selectMode; setClass(b, 'is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); setDisabled(b, idle); }
-    const n = o.selection?.verts.size ?? 0;
-    setText(this.count, n ? `${n.toLocaleString()}` : t('All'));
+    const n = o.selectedCount;
+    setText(this.count, n ? `${n.toLocaleString()}${o.selectedMeshes > 1 ? ` · ${tn(o.selectedMeshes, '{n} mesh', '{n} meshes')}` : ''}` : t('All'));
     setDisabled(this.clearBtn, idle || !n);
     setValue(this.nodes.get('association') as HTMLSelectElement, o.xfer.association);
     setValue(this.nodes.get('matching') as HTMLSelectElement, o.xfer.matching);
@@ -239,7 +244,13 @@ export class WeightTools {
     this.setNum('distance', o.xfer.distance);
     this.setNum('angle', o.xfer.angle);
     this.setNum('smooth', o.xfer.smooth);
-    this.setNum('fileMesh', o.xfer.fileMesh);
+    const fm = o.xfer.fileMeshes;
+    const fk = fm.map((m) => `${m.index}:${m.name}:${m.vertices}`).join('|');
+    const fs = o.xfer.fileState;
+    const holder = fs === 'reading' ? t('Reading the file') : fs === 'failed' ? t('No meshes read') : t('Choose a file first');
+    this.fill(this.nodes.get('fileMesh') as HTMLSelectElement, fm.length ? fm.map((m): [string, string] => [String(m.index), `${m.name || `${t('Mesh')} ${m.index + 1}`} · ${tn(m.vertices, '{n} vertex', '{n} vertices')}${m.skinned ? '' : ` · ${t('not skinned')}`}`]) : [['', holder]], `${fk}#${fm.length}#${holder}`);
+    setValue(this.nodes.get('fileMesh') as HTMLSelectElement, fm.length ? String(o.xfer.fileMesh) : '');
+    setText(this.fileNote, o.xfer.fileState === 'failed' ? o.xfer.fileError || t('This engine cannot list the meshes of a file') : '');
     this.setTog('fit', o.xfer.fit, idle || !fromFile);
     this.setNum('rings', o.params.rings);
     this.setNum('iterations', o.params.iterations);
@@ -256,25 +267,26 @@ export class WeightTools {
     setText(q(this.chips.parentElement as HTMLElement, '[data-source]'), c.joint === null ? '-' : c.jointName(c.joint));
     patchList(this.chips, o.targets, {
       key: (j) => String(j),
-      create: () => el('<button type="button" class="frg-ws-mini"></button>'),
-      update: (node, j) => { setText(node, c.jointName(j)); setTitle(node, t('Remove')); },
+      create: () => el(`<button type="button" class="frg-ws-mini frg-ws-chip"><span class="frg-ws-chip-n"></span><span class="frg-ws-chip-x" aria-hidden="true">${icon('close', 10)}</span></button>`),
+      update: (node, j) => { setText(q(node, '.frg-ws-chip-n'), c.jointName(j)); setTitle(node, t('Remove')); },
     });
     const joint = c.joint !== null;
-    const meshesOk = fromFile ? o.xfer.file !== '' : meshes.length > 1 && o.xfer.source !== o.xfer.target;
+    const meshesOk = fromFile ? o.xfer.file !== '' && o.xfer.fileState === 'ready' && o.xfer.fileMeshes.length > 0 : meshes.length > 1 && o.xfer.source !== o.xfer.target;
     setDisabled(this.acts.get('file') as HTMLButtonElement, idle || !fromFile);
     setDisabled(this.acts.get('hammer') as HTMLButtonElement, idle || !n);
     setDisabled(this.acts.get('move') as HTMLButtonElement, idle || !joint || !o.targets.length);
-    setDisabled(this.acts.get('copy') as HTMLButtonElement, idle || !n);
+    setDisabled(this.acts.get('copy') as HTMLButtonElement, idle || o.selectedMeshes !== 1);
+    setTitle(this.acts.get('copy') as HTMLButtonElement, o.selectedMeshes > 1 ? t('Copy works on one mesh at a time') : '');
     setDisabled(this.acts.get('paste') as HTMLButtonElement, idle || !o.copied);
     setDisabled(this.acts.get('transfer') as HTMLButtonElement, idle || !meshesOk);
     setDisabled(this.acts.get('gradient') as HTMLButtonElement, idle || !joint);
     for (const id of ['invert', 'levels']) setDisabled(this.acts.get(id) as HTMLButtonElement, idle || !joint);
     setDisabled(this.acts.get('quantize') as HTMLButtonElement, idle || (!joint && !o.params.allJoints));
     setClass(this.acts.get('gradient') as HTMLButtonElement, 'is-on', o.picking);
-    setText(this.copied, o.copied ? `${o.copied.toLocaleString()} ${t('rows copied')}` : '');
+    setText(this.copied, o.copied ? tn(o.copied, '{n} row copied', '{n} rows copied') : '');
     setText(this.gradNote, o.gradient === 'a' ? t('Click the start point on the model') : o.gradient === 'b' ? t('Click the end point on the model') : '');
     const r = o.last;
-    setText(this.status, r ? `${r.changed.toLocaleString()} ${t('vertices changed')}${r.skipped ? ` · ${r.skipped.toLocaleString()} ${t('skipped, joint locked')}` : ''}` : '');
+    setText(this.status, r ? `${tn(r.changed, '{n} vertex changed', '{n} vertices changed')}${r.skipped ? ` · ${tn(r.skipped, '{n} skipped, joint locked', '{n} skipped, joint locked')}` : ''}` : '');
     const x = o.transfer;
     setText(q(this.card, '[data-matched]'), x ? `${(x.matched * 100).toFixed(1)} %` : '-');
     setText(q(this.card, '[data-lowest]'), x ? x.minBefore.toFixed(3) : '-');

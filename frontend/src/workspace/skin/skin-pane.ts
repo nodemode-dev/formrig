@@ -1,5 +1,5 @@
 import { el, patchList, q, setClass, setDisabled, setHidden, setText, setTitle, setValue } from '../../ui/dom';
-import { onLanguage, t } from '../../ui/i18n';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import type { SkinController } from './controller';
 import { applyLabels, opt, row } from './labels';
 import { PaintPanel } from './paint-panel';
@@ -158,7 +158,7 @@ export class SkinPane {
   private paintReport(): void {
     const r = this.ctl.report;
     setText(this.scoreNum, r ? String(Math.round(r.score)) : '-');
-    setText(this.scoreMeta, r ? `${r.poses} ${t('poses')} · ${r.seconds.toFixed(1)} s` : '');
+    setText(this.scoreMeta, r ? `${tn(r.poses, '{n} pose', '{n} poses')} ·${r.seconds.toFixed(1)} s` : '');
     this.score.dataset.band = !r ? 'none' : r.score >= 80 ? 'pass' : r.score >= 55 ? 'warn' : 'fail';
     patchList(this.cards, r?.sections ?? [], {
       key: (s) => s.id,

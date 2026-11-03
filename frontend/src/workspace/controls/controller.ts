@@ -17,7 +17,8 @@ export interface ViewApi {
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const EMPTY: ControlState = { exists: false, controls: [], layers: [], limbs: [], eyes: null, pistons: [] };
 
-export interface FitResult { k: number; rms: number }
+export interface FitResult { k: number; rms: number; rmsAll: number | null; saturated: number | null; outliers: number | null; samples: number | null }
+export interface BuildOptions { eyes: boolean; spline_chains: boolean; digitigrade: 'auto' | 'on' | 'off' }
 
 function numeric(attrs: Record<string, number | string | boolean>): Record<string, number | string> {
   const out: Record<string, number | string> = {};
@@ -33,6 +34,8 @@ export class ControlsController {
   working = 0;
   restWorlds = new Map<string, number[]>();
   override: GizmoMode | null = null;
+  buildOptions: BuildOptions = { eyes: true, spline_chains: true, digitigrade: 'auto' };
+  fitRefusal = '';
   overlay: ControlOverlay | null = null;
   private host: PoseHost | null = null;
   private view: ViewApi | null = null;
@@ -323,12 +326,17 @@ export class ControlsController {
     if (!this.bound || this.working) return;
     if (this.exists && !(await confirmAction(t('Rebuild controls'), t('Rebuilding the control rig discards the stored pose.'), t('Rebuild'), true))) return;
     await this.run('Building controls', async () => {
-      await this.deps.engine.call('control.build', {});
+      await this.deps.engine.call('control.build', { options: { ...this.buildOptions } });
       return true;
     });
     await this.refreshState();
     if (this.exists && this.rig.mode !== 'pose') this.rig.setMode('pose');
     this.solve({});
+  }
+
+  setBuildOptions(patch: Partial<BuildOptions>): void {
+    this.buildOptions = { ...this.buildOptions, ...patch };
+    this.emit();
   }
 
   async remove(): Promise<void> {
@@ -401,11 +409,23 @@ export class ControlsController {
 
   async fitCoupling(limb: string, clip: number): Promise<FitResult | null> {
     if (!this.exists || !limb) return null;
-    const r = await this.advanced('Fit coupling', 'control.fit_coupling', { limb, clip });
+    this.fitRefusal = '';
+    const end = this.deps.status.working('Fit coupling');
+    this.working++;
+    this.emit();
+    let r: unknown = null;
+    try { r = await this.deps.engine.call<unknown>('control.fit_coupling', { limb, clip }); } catch (err) { this.fitRefusal = message(err); } finally {
+      this.working--;
+      end();
+    }
+    await this.refreshState();
+    this.solve({});
+    this.emit();
     const rec = r && typeof r === 'object' ? (r as Record<string, unknown>) : {};
     const k = Number(rec.k);
     const rms = Number(rec.rms_hock_error_deg ?? rec.rms_deg ?? rec.rms);
-    return Number.isFinite(k) ? { k, rms: Number.isFinite(rms) ? rms : 0 } : null;
+    const opt = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    return Number.isFinite(k) ? { k, rms: Number.isFinite(rms) ? rms : 0, rmsAll: opt(rec.rms_all_frames_deg), saturated: opt(rec.saturated_frames), outliers: opt(rec.outlier_frames), samples: opt(rec.samples) } : null;
   }
 
   async setLayer(layer: string, visible: boolean): Promise<void> {

@@ -27,6 +27,7 @@ export interface ControlInfo {
   t: number[];
   r: number[];
   pinned: boolean;
+  index: number;
 }
 
 export interface LayerInfo { name: string; visible: boolean }
@@ -56,7 +57,19 @@ export interface LimbSettings {
   twist_start: number;
   twist_end: number;
   twist_ease: EaseKind;
+  drag: 'off' | 'fabrik';
+  cone: number | null;
+  twist_limit: number | null;
+  up_mode: UpMode;
+  up_vector: [number, number, number];
+  up_object: string;
+  up_object_end: string;
+  up_axis: string;
 }
+
+export type UpMode = 'none' | 'scene_up' | 'vector' | 'object' | 'object_rotation';
+export const UP_MODES: UpMode[] = ['none', 'scene_up', 'vector', 'object', 'object_rotation'];
+export const UP_AXES = ['x', 'y', 'z', '-x', '-y', '-z'];
 
 export interface LimbRecord {
   id: string;
@@ -100,6 +113,7 @@ export interface ControlState {
 export const DEFAULT_LIMB: LimbSettings = {
   solver: 'two_bone', coupling_k: 1, bias: [1, 1], hock_min: 5, hock_max: 160, soft_reach: 0.97, stretch: false,
   fit: 'fixed', stretch_amount: 0, curve: 'catmull_rom', even_divisions: false, twist_start: 0, twist_end: 0, twist_ease: 'linear',
+  drag: 'off', cone: null, twist_limit: null, up_mode: 'none', up_vector: [0, 1, 0], up_object: '', up_object_end: '', up_axis: 'y',
 };
 
 export const DEFAULT_EYES: EyeRecord = { present: false, enabled: true, convergence: 1, head_follow: 0, distance: 1, ranges: { inner: 20, outer: 30, up: 20, down: 25 } };
@@ -220,6 +234,7 @@ export function readControls(raw: unknown): ControlInfo[] {
       t: vec(r.t, 3, 0),
       r: vec(r.r, 4, 3),
       pinned: r.pinned === true,
+      index: typeof r.index === 'number' && Number.isFinite(r.index) ? r.index : Number(/(\d+)$/.exec(name)?.[1] ?? 0),
     });
   }
   return out;
@@ -255,6 +270,8 @@ function readSettings(solver: unknown, raw: unknown): LimbSettings {
   const s = asRecord(raw);
   const d = DEFAULT_LIMB;
   const bias = Array.isArray(s.bias) ? s.bias : [];
+  const upv = Array.isArray(s.up_vector) ? s.up_vector : [];
+  const limitOf = (one: unknown, list: unknown): number | null => (typeof one === 'number' ? one : Array.isArray(list) && typeof list[0] === 'number' ? list[0] : null);
   return {
     solver: pick(solver ?? s.solver, SOLVERS, d.solver),
     coupling_k: num(s.coupling_k, d.coupling_k),
@@ -270,6 +287,14 @@ function readSettings(solver: unknown, raw: unknown): LimbSettings {
     twist_start: num(s.twist_start, d.twist_start),
     twist_end: num(s.twist_end, d.twist_end),
     twist_ease: pick(s.twist_ease, EASES, d.twist_ease),
+    drag: s.drag === 'fabrik' ? 'fabrik' : 'off',
+    cone: limitOf(s.cone, s.cone_list),
+    twist_limit: limitOf(s.twist_limit, s.twist_list),
+    up_mode: pick(s.up_mode, UP_MODES, d.up_mode),
+    up_vector: [num(upv[0], 0), num(upv[1], 1), num(upv[2], 0)],
+    up_object: asString(s.up_object),
+    up_object_end: asString(s.up_object_end),
+    up_axis: pick(s.up_axis, UP_AXES, d.up_axis),
   };
 }
 

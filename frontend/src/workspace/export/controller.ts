@@ -27,7 +27,7 @@ export class ExportData {
   async vrm(): Promise<{ findings: Finding[]; meta: Record<string, unknown> | undefined }> {
     const s = await this.deps.engine.call<{ errors?: unknown[]; warnings?: unknown[]; meta?: Record<string, unknown> }>('vrm.state');
     const text = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v));
-    const findings: Finding[] = [...(s.errors ?? []).map((x) => ({ severity: 'error' as const, text: text(x), fix: '', auto: false })), ...(s.warnings ?? []).map((x) => ({ severity: 'warning' as const, text: text(x), fix: '', auto: false }))];
+    const findings: Finding[] = [...(s.errors ?? []).map((x) => ({ severity: 'error' as const, text: text(x), fix: '', auto: false, detail: '' })), ...(s.warnings ?? []).map((x) => ({ severity: 'warning' as const, text: text(x), fix: '', auto: false, detail: '' }))];
     return { findings, meta: s.meta };
   }
 }

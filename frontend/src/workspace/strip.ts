@@ -41,6 +41,7 @@ export class RigStrip {
   private readonly build: HTMLButtonElement;
   private readonly parts: HTMLElement;
   private curKind = 'humanoid';
+  private docKey = '';
 
   constructor(private readonly host: HTMLElement, private readonly rig: RigController, private readonly hooks: StripHooks) {
     const root = host;
@@ -161,7 +162,13 @@ export class RigStrip {
 
   paint(): void {
     const rig = this.rig;
-    if (rig.state?.template && !this.host.contains(document.activeElement)) this.write(rig.state.template);
+    const doc = rig.summary ? `${rig.summary.name}|${rig.summary.path ?? ''}|${rig.summary.meshes.map((m) => `${m.name}:${m.vertices}`).join(',')}` : '';
+    const fresh = doc !== this.docKey;
+    this.docKey = doc;
+    if (!this.host.contains(document.activeElement)) {
+      if (rig.state?.template) this.write(rig.state.template);
+      else if (fresh) this.write(DEFAULT_TEMPLATE);
+    }
     const at = STAGE_INDEX[rig.stage];
     for (const [id, b] of this.steps) {
       const idx = STEP_STAGE[id as (typeof STEPS)[number]];

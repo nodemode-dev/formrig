@@ -53,6 +53,7 @@ export class MotionPane {
   private readonly fitList: HTMLElement;
   private readonly fitNote: HTMLElement;
   private readonly fitWarn: HTMLElement;
+  private readonly gridWarn: HTMLElement;
   private readonly jigCount: HTMLElement;
   private readonly jJoint: HTMLSelectElement;
   private readonly jPreset: HTMLSelectElement;
@@ -101,6 +102,7 @@ export class MotionPane {
       '<div class="frg-ws-dwrap frg-ws-mot-fixed"><div class="frg-ws-list frg-ws-dlist" data-list="grid"></div><div class="frg-ws-note frg-ws-dnote" data-note-grid></div></div>' +
       '<div class="frg-ws-dwrap frg-ws-mot-fixed"><div class="frg-ws-list frg-ws-dlist" data-list="fit"></div><div class="frg-ws-note frg-ws-dnote" data-note-fit></div></div>' +
       '<div class="frg-ws-mot-hint" data-fit-warn></div>' +
+      '<div class="frg-ws-mot-hint is-warn frg-ws-mot-gridwarn" data-grid-warn></div>' +
 
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Jiggle bones"></span><span class="frg-ws-item-meta" data-jig-count></span></div>' +
       '<div class="frg-ws-block">' +
@@ -146,6 +148,7 @@ export class MotionPane {
     this.fitList = q(this.rootEl, '[data-list="fit"]');
     this.fitNote = q(this.rootEl, '[data-note-fit]');
     this.fitWarn = q(this.rootEl, '[data-fit-warn]');
+    this.gridWarn = q(this.rootEl, '[data-grid-warn]');
     this.jigCount = q(this.rootEl, '[data-jig-count]');
     this.jJoint = q(this.rootEl, '[data-sel="jjoint"]');
     this.jPreset = q(this.rootEl, '[data-sel="jpreset"]');
@@ -261,9 +264,10 @@ export class MotionPane {
     setDisabled(this.addGrid, !ready || busy || !gridOk || !hasPart);
     patchList(this.gridList, grids, {
       key: (g) => g.name,
-      create: () => el('<div class="frg-ws-item"><span class="frg-ws-item-main"></span><button type="button" class="frg-ws-mini" data-act="grid-fit"></button><button type="button" class="frg-ws-mini" data-act="grid-apply"></button><button type="button" class="frg-ws-mini" data-act="grid-rm"></button></div>'),
+      create: () => el('<div class="frg-ws-item"><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta" data-links></span><button type="button" class="frg-ws-mini" data-act="grid-fit"></button><button type="button" class="frg-ws-mini" data-act="grid-apply"></button><button type="button" class="frg-ws-mini" data-act="grid-rm"></button></div>'),
       update: (node, g) => {
         setText(q(node, '.frg-ws-item-main'), g.name);
+        setText(q(node, '[data-links]'), tn(g.links, '{n} link', '{n} links'));
         setTitle(node, `${tn(g.chains.length, '{n} chain', '{n} chains')} · ${tn(g.links, '{n} link', '{n} links')}`);
         setText(q(node, '[data-act="grid-fit"]'), t('Check'));
         setText(q(node, '[data-act="grid-apply"]'), t('Apply'));
@@ -286,6 +290,7 @@ export class MotionPane {
     setHidden(this.fitNote, (fit?.columns.length ?? 0) > 0);
     setText(this.fitNote, t('Check a grid to see how far each chain strays'));
     setText(this.fitWarn, fit?.warning ? t('Sideways links are not kept in VRM files. Each column becomes its own chain.') : '');
+    setText(this.gridWarn, ready ? m.gridWarnings.join('\n') : '');
 
     const jiggle = ready ? m.state.jiggle : [];
     const jigOk = m.has('spring.jiggle.add');

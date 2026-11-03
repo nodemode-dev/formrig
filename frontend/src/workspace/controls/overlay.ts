@@ -20,6 +20,7 @@ export interface OverlayEvents {
 }
 
 interface Item { info: ControlInfo; line: THREE.LineSegments; key: string; verts: Float32Array; world: THREE.Matrix4 | null }
+interface Hull { line: THREE.Line; ids: string[]; key: string; layer: string }
 
 const SIDE_TOKEN: Record<Side, string> = { left: '--accent-color', right: '--danger-soft', center: '--ok' };
 const KIND_TOKEN: Record<string, string> = { eye_target: '--warn', spline_ctl: '--accent-color', piston: '--text-secondary' };
@@ -28,6 +29,7 @@ const PICK_PX = 9;
 export class ControlOverlay {
   readonly group = new THREE.Group();
   private readonly items = new Map<string, Item>();
+  private readonly hulls = new Map<string, Hull>();
   private readonly gizmo: TransformControls;
   private readonly proxy = new THREE.Object3D();
   private readonly probe: HTMLElement;
@@ -108,6 +110,56 @@ export class ControlOverlay {
       const mat = it.line.material as THREE.LineBasicMaterial;
       mat.color.copy(it.info.name === this.selected ? this.pick : it.info.name === this.hover ? base.clone().lerp(this.pick, 0.55) : base);
     }
+    const hull = tone('--ok');
+    for (const h of this.hulls.values()) (h.line.material as THREE.LineBasicMaterial).color.copy(hull);
+  }
+
+  private syncHulls(infos: ControlInfo[]): void {
+    const groups = new Map<string, ControlInfo[]>();
+    for (const i of infos) {
+      if (i.kind !== 'spline_ctl' || !i.limb) continue;
+      const g = groups.get(i.limb) ?? [];
+      g.push(i);
+      groups.set(i.limb, g);
+    }
+    for (const [limb, g] of groups) {
+      g.sort((a, b) => a.index - b.index);
+      const ids = g.map((i) => i.name);
+      const key = ids.join('|');
+      let h = this.hulls.get(limb);
+      if (h && h.key === key) { h.layer = g[0]?.layer ?? 'body'; continue; }
+      if (h) this.dropHull(h);
+      const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(ids.length * 3), 3));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ depthTest: false, transparent: true, opacity: 0.55 }));
+      line.renderOrder = 11;
+      line.frustumCulled = false;
+      line.visible = false;
+      line.name = `hull:${limb}`;
+      this.group.add(line);
+      h = { line, ids, key, layer: g[0]?.layer ?? 'body' };
+      this.hulls.set(limb, h);
+    }
+    for (const [limb, h] of this.hulls) if (!groups.has(limb)) { this.dropHull(h); this.hulls.delete(limb); }
+  }
+
+  private dropHull(h: Hull): void {
+    this.group.remove(h.line);
+    h.line.geometry.dispose();
+    (h.line.material as THREE.Material).dispose();
+  }
+
+  private placeHulls(): void {
+    for (const h of this.hulls.values()) {
+      const a = h.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+      let ready = true;
+      h.ids.forEach((id, k) => {
+        const w = this.items.get(id)?.world;
+        if (!w) { ready = false; return; }
+        a.setXYZ(k, w.elements[12] ?? 0, w.elements[13] ?? 0, w.elements[14] ?? 0);
+      });
+      a.needsUpdate = true;
+      h.line.visible = ready && this.enabled && this.layerOn.get(h.layer) !== false;
+    }
   }
 
   setUnit(unit: number): void {
@@ -140,6 +192,7 @@ export class ControlOverlay {
       this.place(it);
     }
     for (const [name, it] of this.items) if (!seen.has(name)) { this.drop(it); this.items.delete(name); }
+    this.syncHulls(infos);
     if (this.selected && !this.items.has(this.selected)) this.select(null);
     this.colorsDirty = true;
     this.applyVisibility();
@@ -161,6 +214,7 @@ export class ControlOverlay {
   private applyVisibility(): void {
     for (const it of this.items.values()) it.line.visible = this.enabled && it.world !== null && this.layerOn.get(it.info.layer) !== false;
     this.group.visible = this.enabled;
+    this.placeHulls();
   }
 
   isVisible(name: string): boolean {

@@ -1,11 +1,13 @@
 import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle, setValue } from '../../ui/dom';
 import { onLanguage, t, tn } from '../../ui/i18n';
 import { applyLabels } from '../skin/labels';
-import type { FaceController } from './controller';
+import { MOUTH_POINTS, type FaceController } from './controller';
 import { labelOf } from './overlay';
 import { LOOK_TYPES, ROLES, ROLE_LABEL, STYLIZED, TIERS, TIER_LABEL, TIER_NOTE, type FacePart, type LookType, type Stylized, type Tier } from './types';
 
-const MOUTH_SOURCE: Record<string, string> = { topology: 'From the mesh', material: 'From materials', proportion: 'From proportions', user: 'Set by hand', profile: 'From the profile' };
+const MOUTH_SOURCE: Record<string, string> = { topology: 'From the mesh', slit: 'From the mesh', material: 'From materials', proportion: 'From proportions', user: 'Set by hand', profile: 'From the profile' };
+
+const MOUTH_LABEL: Record<string, string> = { mouth_l: 'Mouth left', mouth_r: 'Mouth right', lip_lower_mid: 'Lower lip' };
 
 const partKey =(p: FacePart): string => `${p.mesh}:${p.component ?? 'x'}`;
 
@@ -32,6 +34,7 @@ export class FacePane {
   private readonly status: HTMLElement;
   private readonly mouth: HTMLElement;
   private readonly manual: HTMLElement;
+  private readonly mp = new Map<string, HTMLButtonElement>();
   private readonly sty = new Map<Stylized, HTMLButtonElement>();
   private readonly looks = new Map<LookType, HTMLButtonElement>();
   private partMap = new Map<string, FacePart>();
@@ -50,6 +53,7 @@ export class FacePane {
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Selected"></span><span class="frg-ws-v" data-active>-</span></div>' +
       '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Mouth"></span><span class="frg-ws-v" data-mouth>-</span></div>' +
       `<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Stylized"></span><span class="frg-ws-seg frg-face-sty">${STYLIZED.map(([v, l]) => `<button type="button" class="frg-ws-segbtn" data-sty="${v}" data-t="${l}"></button>`).join('')}</span></div>` +
+      `<div class="frg-face-mouthpts">${MOUTH_POINTS.map((n) => `<button type="button" class="frg-ws-mini" data-mp="${n}"><span data-t="${MOUTH_LABEL[n]}"></span></button>`).join('')}</div>` +
       '<div class="frg-ws-note frg-face-manual"></div>' +
       '</div>' +
       '<div class="frg-ws-pair"><button type="button" class="frg-ws-act" data-act="geo"><span data-t="Geometric"></span></button>' +
@@ -95,6 +99,10 @@ export class FacePane {
     this.prog = q(host, '.frg-ws-prog');
     this.status = q(host, '.frg-face-status');
 
+    host.querySelectorAll<HTMLButtonElement>('[data-mp]').forEach((b) => {
+      this.mp.set(b.dataset.mp ?? '', b);
+      b.addEventListener('click', () => ctrl.armMouth(b.dataset.mp ?? null));
+    });
     this.findBtn.addEventListener('click', () => { void ctrl.findParts(); });
     this.geoBtn.addEventListener('click', () => { void ctrl.geometric(); });
     this.aiBtn.addEventListener('click', () => { void ctrl.ai(); });
@@ -157,8 +165,17 @@ export class FacePane {
     setText(this.active, c.active ? labelOf(c.active) : '-');
     const mo = info.mouth;
     setText(this.mouth, !mo ? '-' : !mo.lipsPresent ? t('No lips') : `${t(MOUTH_SOURCE[mo.source] ?? 'Placed')} · ${Math.round(mo.confidence * 100)} %`);
-    setText(this.manual, c.mouthManual ? t('The mouth was not found. Turn on Edit points and place both mouth corners and the lower lip by hand.') : '');
-    setClass(this.manual, 'is-warn', c.mouthManual);
+    const slot = c.placing;
+    setText(this.manual, slot ? `${t('Click the model to place')}: ${t(MOUTH_LABEL[slot] ?? slot)}` : c.mouthManual ? t('The mouth was not found. Place both mouth corners and the lower lip on the model.') : '');
+    setClass(this.manual, 'is-warn', c.mouthManual && !slot);
+    for (const [id, b] of this.mp) {
+      const on = id === slot;
+      setClass(b, 'is-on', on);
+      setClass(b, 'is-done', c.mouthPlaced(id));
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      setTitle(b, c.mouthPlaced(id) ? t('Placed') : '');
+      setDisabled(b, busy || !mesh || !c.hasSkin);
+    }
     for (const [id, b] of this.sty) {
       setClass(b, 'is-on', id === c.stylized);
       b.setAttribute('aria-pressed', id === c.stylized ? 'true' : 'false');

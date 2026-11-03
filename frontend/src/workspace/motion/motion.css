@@ -4,7 +4,7 @@
 .frg-ws-mot-trio > * { padding: 0 var(--space-1); font-size: var(--fs-11); flex: 1 1 0; min-width: 0; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
 .frg-ws-mot .frg-ws-dsel,
 .frg-ws-mot .frg-ws-text { width: calc(var(--space-8) * 5); }
-.frg-ws-mot-chains { max-height: calc(var(--ctl-md) * 11); }
+.frg-ws-dlist.frg-ws-mot-chains { flex: none; height: calc(var(--ctl-md) * 11); max-height: none; overflow-y: auto; }
 .frg-ws-mot-chains .frg-ws-item { gap: var(--space-1); padding-top: var(--space-1); padding-bottom: var(--space-1); }
 .frg-ws-mot-chains .frg-ws-rng { min-height: var(--ctl-sm); }
 .frg-ws-mot-chains .frg-ws-k { flex: none; width: calc(var(--space-8) * 2.25); }
@@ -12,6 +12,7 @@
 .frg-ws-mot-fixed { height: calc(var(--ctl-md) * 3); min-height: 0; }
 .frg-ws-mot-fixed .frg-ws-dlist { height: 100%; max-height: none; }
 .frg-ws-mot-hint { flex: none; min-height: calc(var(--fs-11) * 1.4 * 2); color: var(--text-muted); font-size: var(--fs-11); line-height: 1.4; }
+.frg-ws-mot-gridwarn { height: calc(var(--fs-11) * 1.4 * 4); overflow-y: auto; white-space: pre-line; }
 .frg-ws-mot-hint.is-warn { color: var(--warn); }
 .frg-ws-mot .frg-ws-item.is-warn { color: var(--warn); }
 .frg-ws-mot-status { flex: none; min-height: calc(var(--ctl-sm) * 1); color: var(--text-secondary); font-size: var(--fs-11); }
@@ -22,7 +23,11 @@
 .frg-ws-exp-fmt { flex: none; display: flex; border: 1px solid var(--line-2); border-radius: var(--radius); overflow: hidden; }
 .frg-ws-exp-fmt .frg-ws-segbtn { height: var(--ctl-md); }
 .frg-ws-exp-fmt .frg-ws-segbtn:disabled { opacity: 0.45; cursor: default; }
+.frg-ws-exp-posenote { flex: none; min-height: calc(var(--fs-11) * 1.4 * 2); padding: var(--space-1) var(--space-2) 0; color: var(--text-muted); font-size: var(--fs-11); line-height: 1.4; }
 .frg-ws-exp-note { flex: none; min-height: calc(var(--ctl-sm) * 2); color: var(--text-muted); font-size: var(--fs-11); }
+.frg-ws-exp-axilla { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); align-items: center; min-height: calc(var(--ctl-sm) * 4); font-size: var(--fs-11); }
+.frg-ws-exp-axilla .frg-ws-k { white-space: nowrap; }
+.frg-ws-exp-axilla .frg-ws-v { font-variant-numeric: tabular-nums; }
 .frg-ws-exp-meta { flex: none; display: flex; flex-direction: column; gap: var(--space-1); }
 .frg-ws-exp-meta[data-off="1"] { opacity: 0.45; }
 .frg-ws-exp-meta .frg-ws-kv { white-space: nowrap; }

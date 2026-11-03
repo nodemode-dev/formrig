@@ -2,7 +2,7 @@ import type { ShellDeps } from '../../shell/deps';
 import { t, tn } from '../../ui/i18n';
 import type { RigController } from '../rig';
 import type { DocSummary, JointInfo } from '../types';
-import { EMPTY_STATE, readBudget, readFit, readParts, readState, type Budget, type GridFit, type ParamId, type PartInfo, type SpringState } from './types';
+import { EMPTY_STATE, readBudget, readFit, readGridWarnings, readParts, readState, type Budget, type GridFit, type ParamId, type PartInfo, type SpringState } from './types';
 
 const PREVIEW_KEY = 'formrig.motion.preview';
 const SHOW_KEY = 'formrig.motion.colliders';
@@ -25,6 +25,7 @@ export class MotionController {
   state: SpringState = EMPTY_STATE;
   commands = new Set<string>();
   fit: GridFit | null = null;
+  gridWarnings: string[] = [];
   budget: Budget | null = null;
   parts: PartInfo[] = [];
   available = false;
@@ -80,12 +81,14 @@ export class MotionController {
       return;
     }
     try {
-      const [raw, parts] = await Promise.all([
+      const [raw, parts, vrm] = await Promise.all([
         this.deps.engine.call<unknown>('spring.state'),
         this.deps.engine.call<unknown>('skin.parts').catch(() => null),
+        this.deps.engine.call<unknown>('vrm.state').catch(() => null),
       ]);
       if (mine !== this.ticket) return;
       this.state = readState(raw);
+      this.gridWarnings = readGridWarnings(vrm);
       this.parts = readParts(parts);
     } catch {
       if (mine !== this.ticket) return;

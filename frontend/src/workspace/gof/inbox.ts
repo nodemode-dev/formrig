@@ -1,6 +1,6 @@
 import { el, patchList, q, setDisabled, setHidden, setText, setTitle } from '../../ui/dom';
 import { icon } from '../../ui/icons';
-import { onLanguage, t } from '../../ui/i18n';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import type { GofController } from './controller';
 import type { Received } from './types';
 
@@ -47,7 +47,7 @@ export class Inbox {
 
   private fill(n: HTMLElement, r: Received): void {
     setText(q(n, '.cv-gof-name'), r.name);
-    const parts = [r.format.toUpperCase(), r.triangles > 0 ? `${count(r.triangles)} ${t('triangles')}` : '', when(r.sent)].filter(Boolean);
+    const parts = [r.format.toUpperCase(), r.triangles > 0 ? tn(r.triangles, '{n} triangle', '{n} triangles') : '', when(r.sent)].filter(Boolean);
     setText(q(n, '.cv-gof-meta'), parts.join(' · '));
     const take = q<HTMLButtonElement>(n, '.cv-gof-take');
     setText(take, r.imported ? t('Import again') : t('Import'));
@@ -60,7 +60,7 @@ export class Inbox {
     const rows = (state?.received ?? []).filter((r) => r.present).sort((a, b) => b.sent - a.sent);
     patchList(this.list, rows, { key: (r) => r.file, create: () => this.row(), update: (n, r) => this.fill(n, r) });
     const waiting = this.gof.pending().length;
-    setText(this.head, waiting > 0 ? `${waiting} ${t('waiting')}` : '');
+    setText(this.head, waiting > 0 ? tn(waiting, '{n} waiting', '{n} waiting') : '');
     setText(this.folder, state?.folder ?? '');
     setTitle(this.folder, state?.folder ?? '');
     setText(this.empty, state === null ? t('Looking for the GoF folder') : state.exists ? t('Models sent to FormRig with GoF appear here.') : t('The GoF folder does not exist yet. It appears when a sister app sends a model.'));

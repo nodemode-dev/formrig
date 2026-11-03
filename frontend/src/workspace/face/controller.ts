@@ -12,6 +12,8 @@ const STYLIZED_KEY = 'formrig.face.stylized';
 const ADDON_ID = 'mediapipe';
 const FALLBACK_ADDON: AddonInfo = { id: ADDON_ID, name: 'MediaPipe Face Landmarker', license: 'Apache-2.0', licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0', sizeMb: null, installed: false, available: true, message: '' };
 
+export const MOUTH_POINTS = ['mouth_l', 'mouth_r', 'lip_lower_mid'] as const;
+
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -35,6 +37,8 @@ export class FaceController {
   lookAtOn = false;
   lookType: LookType = 'bone';
   stylized: Stylized = 'auto';
+  mouthPrompt = false;
+  placing: string | null = null;
   keys = new Map<string, Set<string>>();
   active: string | null = null;
   frameHook: (() => void) | null = null;
@@ -88,7 +92,40 @@ export class FaceController {
     if (this.info.target) await this.setLookAt(this.info.target);
   }
 
-  get mouthManual(): boolean { return this.info.mouth?.needsManual === true; }
+  get mouthManual(): boolean { return this.mouthPrompt || this.info.mouth?.needsManual === true; }
+
+  mouthPlaced(name: string): boolean { return this.info.landmarks.get(name)?.source === 'user'; }
+
+  armMouth(name: string | null): void {
+    this.placing = name === this.placing ? null : name;
+    if (this.placing && !this.editing) this.setEditing(true);
+    this.emit();
+  }
+
+  nextMouth(): string | null { return MOUTH_POINTS.find((n) => !this.mouthPlaced(n)) ?? null; }
+
+  async placeMouth(name: string, p: Vec3): Promise<void> {
+    const done = await this.run('Place mouth', async () => {
+      await this.deps.engine.call('face.landmark.set', { name, p, mirror: false });
+      await this.fetchState();
+      return true;
+    });
+    if (!done) return;
+    this.placing = this.nextMouth();
+    if (this.placing) { this.emit(); return; }
+    await this.run('Find landmarks', async () => {
+      const args: Record<string, unknown> = { method: 'geometric' };
+      if (this.supports('face.landmarks', 'min_confidence')) args.min_confidence = 0;
+      if (this.stylized !== 'auto' && this.supports('face.landmarks', 'stylized')) args.stylized = this.stylized;
+      const r = await this.deps.engine.call<unknown>('face.landmarks', args);
+      const next = readFace(r);
+      if (next.landmarks.size) this.apply({ ...next, parts: next.parts.length ? next.parts : this.info.parts });
+      await this.fetchState();
+      this.mouthPrompt = false;
+      this.note = `${tn(this.info.landmarks.size, '{n} landmark', '{n} landmarks')} · ${t('Mouth set by hand')}`;
+      return true;
+    });
+  }
 
   setMirror(on: boolean): void {
     this.mirror = on;
@@ -126,6 +163,8 @@ export class FaceController {
   private reset(): void {
     this.info = { ...EMPTY_FACE, parts: [], landmarks: new Map(), joints: [] };
     this.lookAtOn = false;
+    this.mouthPrompt = false;
+    this.placing = null;
   }
 
   private latest: Promise<void> = Promise.resolve();
@@ -219,7 +258,16 @@ export class FaceController {
       if (!this.info.parts.length) await this.deps.engine.call('face.parts');
       const args: Record<string, unknown> = { method: 'geometric' };
       if (this.stylized !== 'auto' && this.supports('face.landmarks', 'stylized')) args.stylized = this.stylized;
-      const r = await this.deps.engine.call<unknown>('face.landmarks', args);
+      let r: unknown;
+      try { r = await this.deps.engine.call<unknown>('face.landmarks', args); } catch (err) {
+        if (!/mouth_manual/.test(`${(err as { code?: string }).code ?? ''} ${message(err)}`)) throw err;
+        this.mouthPrompt = true;
+        this.placing = this.nextMouth();
+        this.note = t('The mouth was not found. Place both mouth corners and the lower lip on the model.');
+        return true;
+      }
+      this.mouthPrompt = false;
+      this.placing = null;
       const next = readFace(r);
       if (next.landmarks.size) this.apply({ ...next, parts: next.parts.length ? next.parts : this.info.parts });
       else if (next.mouth) this.info = { ...this.info, mouth: next.mouth };
@@ -318,7 +366,17 @@ export class FaceController {
 
   async build(): Promise<void> {
     await this.run('Build face', async () => {
-      await this.deps.engine.call('face.build', { tier: this.tier });
+      const args: Record<string, unknown> = { tier: this.tier };
+      if (this.stylized !== 'auto' && this.supports('face.build', 'stylized')) args.stylized = this.stylized;
+      if (this.mouthPlaced('mouth_l') && this.supports('face.build', 'min_confidence')) args.min_confidence = 0;
+      try { await this.deps.engine.call('face.build', args); } catch (err) {
+        if (!/mouth_manual/.test(`${(err as { code?: string }).code ?? ''} ${message(err)}`)) throw err;
+        this.mouthPrompt = true;
+        this.placing = this.nextMouth();
+        this.note = t('The mouth was not found. Place both mouth corners and the lower lip on the model.');
+        this.emit();
+        return false;
+      }
       await this.fetchState();
       this.note = tn(this.info.joints.length, '{n} face joint', '{n} face joints');
       return true;

@@ -66,9 +66,14 @@ export class SkinController {
   private probe: HTMLElement | null = null;
   private readonly listeners = new Set<() => void>();
 
+  commands: Set<string> | null = null;
+
   constructor(private readonly deps: ShellDeps, readonly rig: RigController) {
     rig.onChange(() => this.onRig());
+    void deps.engine.catalogue().then((c) => { this.commands = new Set(c.commands.map((x) => x.id)); this.emit(); }, () => undefined);
   }
+
+  has(id: string): boolean { return this.commands !== null && this.commands.has(id); }
 
   onChange(cb: () => void): void { this.listeners.add(cb); }
 
@@ -96,6 +101,23 @@ export class SkinController {
     host.view.appendChild(this.probe);
     this.surface.onDirty = () => host.request();
     this.tool = new BrushTool(host, this);
+  }
+
+  screenPoint(x: number, y: number): number[] | null {
+    const v = this.host?.view;
+    if (!v) return null;
+    const w = Math.max(1, v.clientWidth);
+    const h = Math.max(1, v.clientHeight);
+    return [((x / w) * 2 - 1) * (w / h), -(y / h) * 2 + 1];
+  }
+
+  screenView(): number[] | null {
+    const cam = this.host?.camera;
+    const view = this.host?.view;
+    if (!cam || !view) return null;
+    cam.updateMatrixWorld();
+    const aspect = Math.max(1, view.clientWidth) / Math.max(1, view.clientHeight);
+    return new THREE.Matrix4().makeScale(aspect, 1, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse).toArray();
   }
 
   tokenColor(name: string): THREE.Color {
@@ -188,6 +210,18 @@ export class SkinController {
 
   call<T>(label: string, name: string, args: object): Promise<T | undefined> {
     return this.run(label, () => this.deps.engine.call<T>(name, args));
+  }
+
+  ask<T>(name: string, args: object): Promise<T> {
+    return this.deps.engine.call<T>(name, args);
+  }
+
+  callMany<T>(label: string, name: string, list: object[]): Promise<T[] | undefined> {
+    return this.run(label, async () => {
+      const out: T[] = [];
+      for (const args of list) out.push(await this.deps.engine.call<T>(name, args));
+      return out;
+    });
   }
 
   async bind(): Promise<void> {

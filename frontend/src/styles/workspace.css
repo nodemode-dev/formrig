@@ -719,10 +719,19 @@
 .frg-ws-ctl-adv .frg-ws-k, .frg-ws-wt .frg-ws-k { white-space: nowrap; }
 .frg-ws-adv-plist { flex: none; height: calc(var(--ctl-sm) * 3); }
 .frg-ws-adv-fitnote, .frg-ws-adv-eyenote { flex: none; min-height: calc(var(--fs-12) * 1.4 + var(--space-4)); padding: var(--space-1) var(--space-2); }
+.frg-ws-adv-fitnote { height: calc(var(--fs-12) * 1.4 * 4 + var(--space-4)); overflow-y: auto; white-space: pre-line; }
+.frg-ws-xyz { display: flex; gap: var(--space-1); }
+.frg-ws-ctl-adv .frg-ws-xyz .frg-ws-num { width: calc(var(--space-8) * 1.75); padding: 0 var(--space-1); }
+.frg-ws-ctl-adv .frg-ws-block.is-idle.frg-ws-adv-chain { opacity: 0.55; }
+.frg-ws-ctl-opts { flex: none; }
 .frg-ws-wt-modes { width: 100%; }
-.frg-ws-wt-chips { flex: none; display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--space-1); min-height: calc(var(--ctl-sm) * 2 + var(--space-1)); overflow: hidden; }
+.frg-ws-wt-chips { flex: none; display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--space-1); height: calc(var(--ctl-sm) * 2 + var(--space-1)); overflow-x: hidden; overflow-y: auto; }
 .frg-ws-wt-chips .frg-ws-mini { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.frg-ws-wt-copied, .frg-ws-wt-grad, .frg-ws-wt-status { flex: none; min-height: calc(var(--fs-12) * 1.4 + var(--space-4)); padding: var(--space-1) var(--space-2); }
+.frg-ws-chip { display: inline-flex; align-items: center; gap: var(--space-1); }
+.frg-ws-chip-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.frg-ws-chip-x { flex: none; display: inline-flex; opacity: 0.7; }
+.frg-ws-chip:hover .frg-ws-chip-x { opacity: 1; }
+.frg-ws-wt-copied, .frg-ws-wt-grad, .frg-ws-wt-status, .frg-ws-wt-filenote { flex: none; min-height: calc(var(--fs-12) * 1.4 + var(--space-4)); padding: var(--space-1) var(--space-2); }
 .frg-ws-wt-card { flex: none; display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--line-1); }
 .frg-ws-wt-card .frg-ws-v { font-variant-numeric: tabular-nums; }
 .frg-ws-wt-map { flex: none; height: calc(var(--ctl-sm) * 0.8 * 6); overflow: hidden; }
@@ -733,3 +742,6 @@
 .frg-face-sty .frg-ws-segbtn:disabled, .frg-face-looks .frg-ws-segbtn:disabled { opacity: 0.45; cursor: default; }
 .frg-face-manual { flex: none; min-height: calc(var(--fs-11) * 1.4 * 3); padding: 0 var(--space-2); text-align: left; font-size: var(--fs-11); line-height: 1.4; }
 .frg-face-manual.is-warn { color: var(--warn); }
+.frg-face-mouthpts { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.frg-face-mouthpts .frg-ws-mini { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frg-ws-mini.is-done { border-color: var(--ok); }

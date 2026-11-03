@@ -6,7 +6,7 @@
   gap: var(--space-2);
   box-sizing: border-box;
   width: calc(var(--space-8) * 13);
-  height: min(calc(var(--space-8) * 25), calc(100vh - var(--space-2)));
+  height: min(calc(var(--space-8) * 32), calc(100vh - var(--space-2)));
   padding: var(--space-3);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-lg);
@@ -30,12 +30,16 @@
 .frg-rt-name { flex: none; box-sizing: border-box; width: 100%; height: var(--ctl-md); }
 .frg-rt-opts .frg-ws-kv { gap: var(--space-2); }
 .frg-rt-opts .frg-ws-seg { flex: 0 1 calc(var(--space-8) * 7); min-width: 0; }
-.frg-rt-scale { display: flex; align-items: center; gap: var(--space-2); flex: 0 1 calc(var(--space-8) * 9); min-width: 0; }
+.frg-rt-scale { display: flex; align-items: center; gap: var(--space-2); flex: 0 1 calc(var(--space-8) * 7.5); min-width: 0; }
+.frg-rt-opts .frg-ws-k { white-space: nowrap; }
 .frg-rt-scale .frg-ws-seg { flex: 1 1 auto; }
 .frg-rt-num { flex: none; height: var(--ctl-sm); width: calc(var(--space-8) * 2); }
 .frg-rt-stride { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; gap: var(--space-1); min-height: calc(var(--ctl-sm) * 2 + var(--space-1)); }
 .frg-rt-sf { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .frg-rt-sf .frg-ws-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-10); }
+.frg-rt-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: var(--space-1); min-height: calc(var(--ctl-sm) * 2 + var(--space-1)); }
+.frg-rt-fields .frg-ws-num { width: 100%; box-sizing: border-box; height: var(--ctl-sm); padding: 0 var(--space-1); }
+.frg-rt .frg-rt-opts { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .frg-rt-stride .frg-ws-num { width: 100%; box-sizing: border-box; height: var(--ctl-sm); padding: 0 var(--space-1); }
 .frg-rt-stride .frg-ws-toggle { height: var(--ctl-sm); padding: 0 var(--space-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frg-rt-meta { display: flex; align-items: center; gap: var(--space-2); }
@@ -48,7 +52,7 @@
 .frg-rt-row .frg-ws-toggle:not(.is-on) .icon { opacity: 0; }
 .frg-rt-reset { width: var(--ctl-sm); padding: 0; }
 .frg-rt-j { flex: none; box-sizing: border-box; width: calc(var(--space-8) * 3); height: var(--ctl-sm); padding: 0 var(--space-1); font-size: var(--fs-11); }
-.frg-rt-status { flex: none; height: calc(var(--fs-11) * 4 * 1.4); overflow-y: auto; color: var(--text-secondary); font-size: var(--fs-11); line-height: 1.4; }
+.frg-rt-status { flex: none; height: calc(var(--fs-11) * 7 * 1.4); overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-secondary); font-size: var(--fs-11); line-height: 1.4; }
 .frg-rt-status.is-error { color: var(--danger-text); }
 .frg-rt-acts { flex: none; display: flex; align-items: center; gap: var(--space-2); }
 .frg-rt-acts .frg-ws-act.is-primary { flex: 1 1 auto; }

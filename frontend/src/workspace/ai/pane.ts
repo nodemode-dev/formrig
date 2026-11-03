@@ -1,6 +1,6 @@
 import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle, setValue } from '../../ui/dom';
 import { icon } from '../../ui/icons';
-import { onLanguage, t } from '../../ui/i18n';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import { applyLabels } from '../skin/labels';
 import type { AiController } from './controller';
 import type { ModelInfo } from './types';
@@ -293,7 +293,9 @@ export class AiPane {
       create: () => el(`<div class="frg-ws-item frg-ai-cand"><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span><button type="button" class="frg-ws-mini" data-do="apply"></button><button type="button" class="frg-ws-mini" data-do="compare"></button><button type="button" class="frg-ws-mini" data-do="remove" aria-label="Remove">${icon('close', 12)}</button></div>`),
       update: (node, x) => {
         setText(q(node, '.frg-ws-item-main'), `${x.source}${x.label ? ` · ${x.label}` : ''}`);
-        setText(q(node, '.frg-ws-item-meta'), `${x.joints} ${t('joints')}${x.weights ? ` · ${t('skin')}` : ''}`);
+        const names = c.summary?.meshes ?? [];
+        setText(q(node, '.frg-ws-item-meta'), `${tn(x.joints, '{n} joint', '{n} joints')}${x.skin.length > 1 ? ` · ${tn(x.skin.length, 'skin on {n} mesh', 'skin on {n} meshes')}` : x.weights ? ` · ${t('skin')}` : ''}`);
+        setTitle(node, x.skin.length > 1 ? x.skin.map((s) => `${names[s.mesh]?.name || `${t('Mesh')} ${s.mesh + 1}`}: ${tn(s.rows, '{n} weight row', '{n} weight rows')}`).join('\n') : '');
         const a = q<HTMLButtonElement>(node, '[data-do="apply"]');
         setText(a, t('Apply'));
         setDisabled(a, busy);

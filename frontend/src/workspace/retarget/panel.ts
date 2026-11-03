@@ -5,10 +5,13 @@ import { onLanguage, t } from '../../ui/i18n';
 import { applyLabels } from '../skin/labels';
 import type { RetargetController } from './controller';
 import { rtIcon } from './icons';
-import { CONTACTS, FEET, KINDS, KIND_LABEL, POSES, ROOTS, STRIDE_FIELDS, STRIDE_ON, SWITCHES, type ChainRow } from './types';
+import { CONTACTS, FEET, GROUNDS, HANDS, KINDS, KIND_LABEL, ORIENT_DEFAULT, ORIENT_FIELDS, PELVIS_DEFAULT, PELVIS_FIELDS, POSES, ROOTS, STRIDE_FIELDS, STRIDE_ON, SWITCHES, type ChainRow, type FieldSpec } from './types';
 
 const seg = (attr: string, items: Array<[string, string]>): string =>
   `<div class="frg-ws-seg frg-rt-seg" data-seg="${attr}">${items.map(([v, l]) => `<button type="button" class="frg-ws-segbtn" data-v="${v}" data-t="${l}"></button>`).join('')}</div>`;
+
+const fields = (group: string, list: FieldSpec[]): string =>
+  `<div class="frg-rt-fields">${list.map((f) => `<label class="frg-rt-sf"><span class="frg-ws-k" data-t="${f.label}"></span><input type="number" class="cv-input frg-ws-num" data-grp="${group}" data-fid="${f.id}" min="${f.min}" max="${f.max}" step="${f.step}" aria-label="${f.label}"></label>`).join('')}</div>`;
 
 const line = (label: string, inner: string): string => `<div class="frg-ws-kv"><span class="frg-ws-k" data-t="${label}"></span>${inner}</div>`;
 
@@ -17,6 +20,9 @@ export class RetargetPanel {
   private readonly segs = new Map<string, HTMLButtonElement[]>();
   private readonly strideIn = new Map<string, HTMLInputElement>();
   private readonly travel: HTMLButtonElement;
+  private readonly groundIn: HTMLInputElement;
+  private readonly handsIn: HTMLInputElement;
+  private readonly groupIn = new Map<string, HTMLInputElement>();
   private readonly libSel: HTMLSelectElement;
   private readonly clipSel: HTMLSelectElement;
   private readonly fileName: HTMLElement;
@@ -50,12 +56,18 @@ export class RetargetPanel {
       line('Scale', '<span class="frg-rt-scale">' + seg('scale', [['auto', 'Auto'], ['value', 'Value']]) + '<input type="number" class="cv-input frg-ws-num frg-rt-num" min="0.01" max="100" step="0.01" aria-label="Scale"></span>') +
       line('Rest pose', seg('pose', POSES)) +
       line('Foot contact', seg('contact', CONTACTS)) +
+      line('Ground speed', '<span class="frg-rt-scale">' + seg('ground', GROUNDS) + '<input type="number" class="cv-input frg-ws-num frg-rt-num" data-gv min="0" max="30" step="0.1" aria-label="Ground speed"></span>') +
+      line('Hands', '<span class="frg-rt-scale">' + seg('hands', HANDS) + '<input type="number" class="cv-input frg-ws-num frg-rt-num" data-ha min="0" max="1" step="0.05" aria-label="Hand blend"></span>') +
       line('Twist joints', seg('twist', SWITCHES)) +
       line('Four-legged', seg('quadruped', SWITCHES)) +
       line('Stride', seg('stride_on', STRIDE_ON)) +
       '<div class="frg-rt-stride">' +
       STRIDE_FIELDS.map((f) => `<label class="frg-rt-sf"><span class="frg-ws-k" data-t="${f.label}"></span><input type="number" class="cv-input frg-ws-num" data-sf="${f.id}" min="${f.min}" max="${f.max}" step="${f.step}" aria-label="${f.label}"></label>`).join('') +
       '<button type="button" class="frg-ws-toggle" data-act="travel" aria-pressed="false" data-t="Move hips"></button></div>' +
+      line('Orient warp', seg('orient_on', STRIDE_ON)) +
+      fields('orient', ORIENT_FIELDS) +
+      line('Pelvis limit', seg('pelvis_on', STRIDE_ON)) +
+      fields('pelvis', PELVIS_FIELDS) +
       '</div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Chains"></span><span class="frg-rt-meta"><span class="frg-ws-item-meta" data-count></span><button type="button" class="frg-ws-mini" data-act="reload" data-t="Reload"></button></span></div>' +
       '<div class="frg-rt-listwrap"><div class="frg-ws-list frg-rt-chains"></div><div class="frg-ws-note frg-rt-listnote"></div></div>' +
@@ -109,6 +121,31 @@ export class RetargetPanel {
         else this.paint();
       });
     });
+    this.groundIn = q(this.pop, '[data-gv]');
+    this.handsIn = q(this.pop, '[data-ha]');
+    this.groundIn.addEventListener('change', () => {
+      const v = this.groundIn.valueAsNumber;
+      if (Number.isFinite(v) && v >= 0) ctl.setOption('ground_value', Math.min(30, v));
+      this.paint();
+    });
+    this.handsIn.addEventListener('change', () => {
+      const v = this.handsIn.valueAsNumber;
+      if (Number.isFinite(v)) ctl.setOption('hands_alpha', Math.min(1, Math.max(0, v)));
+      this.paint();
+    });
+    this.pop.querySelectorAll<HTMLInputElement>('[data-grp]').forEach((n) => {
+      this.groupIn.set(`${n.dataset.grp}.${n.dataset.fid}`, n);
+      n.addEventListener('change', () => {
+        const v = n.valueAsNumber;
+        const lo = Number(n.min);
+        const hi = Number(n.max);
+        if (Number.isFinite(v)) {
+          const patch = { [n.dataset.fid ?? '']: Math.min(hi, Math.max(lo, v)) };
+          if (n.dataset.grp === 'orient') ctl.setOrient(patch); else ctl.setPelvis(patch);
+        }
+        this.paint();
+      });
+    });
     this.travel = q(this.pop, '[data-act="travel"]');
     this.travel.addEventListener('click', () => ctl.setStride({ travel: !(ctl.options.stride?.travel ?? true) }));
     this.list.addEventListener('click', (e) => {
@@ -147,7 +184,11 @@ export class RetargetPanel {
     else if (attr === 'root_motion') c.setOption('root_motion', value === 'in_place' || value === 'extract' ? value : 'keep');
     else if (attr === 'pose') c.setOption('pose', value === 't' || value === 'a' ? value : 'auto');
     else if (attr === 'scale') c.setOption('scale', value === 'value' ? this.scaleValue : 'auto');
-    else if (attr === 'contact') c.setOption('contact', value === 'hysteresis' ? 'hysteresis' : 'basic');
+    else if (attr === 'contact') c.setOption('contact', value === 'hysteresis' || value === 'animal' ? value : 'basic');
+    else if (attr === 'ground') c.setOption('ground', value === 'auto' || value === 'value' ? value : 'default');
+    else if (attr === 'hands') c.setOption('hands', value === 'ik' ? 'ik' : 'off');
+    else if (attr === 'orient_on') c.setOrient(value === 'on' ? {} : null);
+    else if (attr === 'pelvis_on') c.setPelvis(value === 'on' ? {} : null);
     else if (attr === 'twist') c.setOption('twist', value === 'off' ? 'off' : 'auto');
     else if (attr === 'quadruped') c.setOption('quadruped', value === 'off' ? 'off' : 'auto');
     else if (attr === 'stride_on') c.setStride(value === 'on' ? {} : null);
@@ -207,6 +248,7 @@ export class RetargetPanel {
     const marks: Array<[string, string, string | null]> = [
       ['feet', o.feet, null], ['root_motion', o.root_motion, null], ['pose', o.pose, null], ['scale', o.scale === 'auto' ? 'auto' : 'value', null],
       ['contact', o.contact, 'contact'], ['twist', o.twist, 'twist'], ['quadruped', o.quadruped, 'quadruped'], ['stride_on', o.stride ? 'on' : 'off', 'stride'],
+      ['ground', o.ground, 'ground_speed'], ['hands', o.hands, 'hands'], ['orient_on', o.orient ? 'on' : 'off', 'orient_warp'], ['pelvis_on', o.pelvis ? 'on' : 'off', 'pelvis'],
     ];
     for (const [attr, value, key] of marks) {
       const gone = key !== null && !c.supports(key);
@@ -224,6 +266,16 @@ export class RetargetPanel {
       if (!n) continue;
       setValue(n, String(Math.round((stride?.[f.id] ?? { forwards: 1, splay: 1, sideways: 0, alpha: 1 }[f.id]) * 100) / 100));
       setDisabled(n, strideOff);
+    }
+    setValue(this.groundIn, String(o.ground_value));
+    setDisabled(this.groundIn, busy || o.ground !== 'value' || !c.supports('ground_speed'));
+    setValue(this.handsIn, String(Math.round(o.hands_alpha * 100) / 100));
+    setDisabled(this.handsIn, busy || o.hands !== 'ik' || !c.supports('hands_alpha'));
+    for (const [key, n] of this.groupIn) {
+      const [grp, id] = key.split('.');
+      const cur = (grp === 'orient' ? o.orient ?? ORIENT_DEFAULT : o.pelvis ?? PELVIS_DEFAULT) as unknown as Record<string, number>;
+      setValue(n, String(Math.round((cur[id ?? ''] ?? 0) * 100) / 100));
+      setDisabled(n, busy || !(grp === 'orient' ? o.orient && c.supports('orient_warp') : o.pelvis && c.supports('pelvis')));
     }
     const travelOn = stride?.travel ?? true;
     setClass(this.travel, 'is-on', travelOn && !!stride);

@@ -27,7 +27,7 @@ export interface Sel { mesh: number; name: string }
 
 export interface GenCard { rows: Array<[string, string]>; reason: string }
 
-export const TONGUES: Array<[string, string]> = [['auto', 'Automatic'], ['omit', 'Leave out'], ['pad', 'Empty shape']];
+export const TONGUES: Array<[string, string]> = [['auto', 'Automatic'], ['omit', 'Leave out'], ['pad', 'Empty shape'], ['synth', 'Synthesise a tongue']];
 export const LOOKS: Array<[string, string]> = [['none', 'None'], ['morph', 'Shapes']];
 
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -57,7 +57,7 @@ export function readMorphs(raw: unknown): MorphMeshRec[] {
   return out;
 }
 
-const TONGUE_STATE: Record<string, string> = { absent: 'No tongue', present: 'Present', padded: 'Empty shape' };
+const TONGUE_STATE: Record<string, string> = { absent: 'No tongue', present: 'Present', padded: 'Empty shape', synth: 'Synthesised' };
 
 export function readGenCard(raw: unknown): GenCard | null {
   const s = rec(rec(raw).shapes);
@@ -78,6 +78,10 @@ export function readGenCard(raw: unknown): GenCard | null {
       ['Arc error', typeof jaw.arc_error_percent === 'number' ? n(jaw.arc_error_percent, 2, ' %') : '-'],
       ['Tongue', TONGUE_STATE[typeof s.tongue === 'string' ? s.tongue : ''] ?? '-'],
       ['Eye look', morphs > 0 ? `${morphs}` : '-'],
+      ['Neck', typeof rec(s.fit).neck_vertices === 'number' && (rec(s.fit).neck_vertices as number) > 0 ? String(rec(s.fit).neck_vertices) : '-'],
+      ['Turned', Array.isArray(jaw.rotated) && jaw.rotated.length > 0 ? String(jaw.rotated.length) : '-'],
+      ['Seal', n(rec(jaw.coupled_check).seal_gap_mm_hybrid, 2, ' mm')],
+      ['Plain', n(rec(jaw.coupled_check).seal_gap_mm_naive, 2, ' mm')],
     ],
     reason,
   };

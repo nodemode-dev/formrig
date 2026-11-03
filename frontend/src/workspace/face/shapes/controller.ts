@@ -19,7 +19,7 @@ function loadBrush(): Brush {
   } catch { return { ...DEFAULT_BRUSH }; }
 }
 
-export interface GenerateOptions { set: string; profile: string; replace: boolean; tongue: string; look: string; lookDegrees: number; jawMax: number }
+export interface GenerateOptions { set: string; profile: string; replace: boolean; tongue: string; look: string; lookDegrees: number; jawMax: number; rotate: boolean }
 
 export class ShapesController {
   readonly preview = new ShapePreview();
@@ -33,6 +33,7 @@ export class ShapesController {
   note = '';
   commands = new Set<string>();
   genKeys = new Set<string>();
+  jawKeys = new Set<string>();
   card: GenCard | null = null;
   sculpting = false;
   brush: Brush = loadBrush();
@@ -52,7 +53,9 @@ export class ShapesController {
     });
     void deps.engine.catalogue().then((c) => {
       this.commands = new Set(c.commands.map((x) => x.id));
-      this.genKeys = new Set(Object.keys(c.commands.find((x) => x.id === 'face.shapes.generate')?.inputSchema.properties ?? {}));
+      const gen = c.commands.find((x) => x.id === 'face.shapes.generate')?.inputSchema.properties;
+      this.genKeys = new Set(Object.keys(gen ?? {}));
+      this.jawKeys = new Set(Object.keys(gen?.jaw?.properties ?? {}));
       this.emit();
     }).catch(() => undefined);
     deps.engine.onEngineChanged(() => { void this.refresh(); });
@@ -184,7 +187,7 @@ export class ShapesController {
       const g = this.genKeys;
       if (o.tongue !== 'auto' && g.has('tongue')) args.tongue = o.tongue;
       if (o.look === 'morph' && g.has('look')) { args.look = 'morph'; if (g.has('look_degrees')) args.look_degrees = o.lookDegrees; }
-      if (o.profile === 'hybrid' && g.has('jaw')) args.jaw = { max_degrees: o.jawMax };
+      if (o.profile === 'hybrid' && g.has('jaw')) args.jaw = { max_degrees: o.jawMax, ...(!o.rotate && this.jawKeys.has('rotate_coupled') ? { rotate_coupled: false } : {}) };
       return this.deps.engine.call<unknown>('face.shapes.generate', args);
     });
     if (r !== undefined) this.card = readGenCard(r);

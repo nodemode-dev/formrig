@@ -34,6 +34,7 @@
 .frg-fs-editor { gap: var(--space-2); }
 .frg-fs-editor .frg-ws-item { gap: var(--space-1); }
 .frg-fs-qa { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: var(--space-1); align-items: center; height: calc(var(--ctl-sm) * 3 + var(--space-1) * 2 + var(--space-4)); box-sizing: border-box; font-size: var(--fs-11); }
+.frg-fs-qa.is-gen { height: calc(var(--ctl-sm) * 5 + var(--space-1) * 4 + var(--space-4)); }
 .frg-fs-qa > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frg-ws-item.is-warn .frg-fs-qa-v { color: var(--warn); }
 .frg-fs-qa-v { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

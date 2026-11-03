@@ -6,7 +6,7 @@ import type { Stroke } from './surface';
 export type SelectMode = 'off' | 'add' | 'remove';
 export type GradientStep = 'off' | 'a' | 'b';
 
-export interface Selection { mesh: number; verts: Set<number> }
+export type Selection = Map<number, Set<number>>
 
 export interface OpResult {
   changed: number;
@@ -33,10 +33,14 @@ export interface TransferOptions {
   file: string;
   fileName: string;
   fileMesh: number;
+  fileMeshes: Array<{ index: number; name: string; vertices: number; skinned: boolean }>;
+  fileState: 'none' | 'reading' | 'ready' | 'failed';
+  fileError: string;
   fit: boolean;
 }
 
 export const FILE_SOURCE = -1;
+export const ALL_MESHES = -1;
 
 export interface ToolParams {
   rings: number;
@@ -90,7 +94,7 @@ export class WeightOps {
   selectMode: SelectMode = 'off';
   selection: Selection | null = null;
   gradient: GradientStep = 'off';
-  mesh = 0;
+  mesh = ALL_MESHES;
   copied = 0;
   targets: number[] = [];
   last: OpResult | null = null;
@@ -99,7 +103,7 @@ export class WeightOps {
     rings: 1, iterations: 1, amount: 1, pasteMode: 'single_to_all', missing: 'error',
     gradType: 'linear', gradValue: 1, gradStrength: 1, offset: 0, gain: 1, steps: 5, allJoints: false,
   };
-  xfer: TransferOptions = { source: 0, target: 1, association: 'closest_point', distance: 0, angle: 35, inpaint: true, smooth: 3, matching: 'name', file: '', fileName: '', fileMesh: 0, fit: true };
+  xfer: TransferOptions = { source: 0, target: 1, association: 'closest_point', distance: 0, angle: 35, inpaint: true, smooth: 3, matching: 'name', file: '', fileName: '', fileMesh: 0, fileMeshes: [], fileState: 'none', fileError: '', fit: true };
   private from: number[] | null = null;
 
   constructor(private readonly ctl: SkinController) {}
@@ -111,7 +115,17 @@ export class WeightOps {
   get meshCount(): number { return this.ctl.summary?.meshes.length ?? 0; }
 
   get activeMesh(): number {
-    return this.selection ? this.selection.mesh : Math.min(this.mesh, Math.max(0, this.meshCount - 1));
+    return this.mesh < 0 ? ALL_MESHES : Math.min(this.mesh, Math.max(0, this.meshCount - 1));
+  }
+
+  get selectedCount(): number {
+    let n = 0;
+    for (const v of this.selection?.values() ?? []) n += v.size;
+    return n;
+  }
+
+  get selectedMeshes(): number {
+    return this.selection?.size ?? 0;
   }
 
   reset(): void {
@@ -128,7 +142,6 @@ export class WeightOps {
 
   setMesh(i: number): void {
     this.mesh = i;
-    if (this.selection && this.selection.mesh !== i) this.clear();
     this.ctl.emit();
   }
 
@@ -145,14 +158,14 @@ export class WeightOps {
   }
 
   private merged(stroke: Stroke, remove: boolean): Selection | null {
-    let mesh = -1;
-    let best = 0;
-    for (const [m, verts] of stroke) if (verts.size > best) { best = verts.size; mesh = m; }
-    const base = this.selection;
-    if (mesh < 0) return base;
-    const verts = base && base.mesh === mesh ? new Set(base.verts) : new Set<number>();
-    for (const v of stroke.get(mesh)?.keys() ?? []) { if (remove) verts.delete(v); else verts.add(v); }
-    return verts.size ? { mesh, verts } : null;
+    const out: Selection = new Map();
+    for (const [m, verts] of this.selection ?? []) out.set(m, new Set(verts));
+    for (const [m, hit] of stroke) {
+      const verts = out.get(m) ?? new Set<number>();
+      for (const v of hit.keys()) { if (remove) verts.delete(v); else verts.add(v); }
+      if (verts.size) out.set(m, verts); else out.delete(m);
+    }
+    return out.size ? out : null;
   }
 
   live(stroke: Stroke, remove: boolean): void {
@@ -161,7 +174,6 @@ export class WeightOps {
 
   commit(stroke: Stroke, remove: boolean): void {
     this.selection = this.merged(stroke, remove);
-    if (this.selection) this.mesh = this.selection.mesh;
     this.ctl.surface.setSelection(this.selection);
     this.ctl.emit();
   }
@@ -184,10 +196,9 @@ export class WeightOps {
     }
   }
 
-  private scope(): Record<string, unknown> {
-    const args: Record<string, unknown> = { mesh: this.activeMesh };
-    if (this.selection) args.vertices = Array.from(this.selection.verts).sort((a, b) => a - b);
-    return args;
+  private scopes(): Array<Record<string, unknown>> {
+    if (!this.selection) return this.activeMesh === ALL_MESHES ? [{}] : [{ mesh: this.activeMesh }];
+    return Array.from(this.selection, ([mesh, verts]) => ({ mesh, vertices: Array.from(verts).sort((a, b) => a - b) }));
   }
 
   private summarize(raw: unknown): OpResult {
@@ -196,22 +207,32 @@ export class WeightOps {
     return { changed: count(w, 'changed'), skipped: count(w, 'skipped'), text: '' };
   }
 
-  private async run(label: string, name: string, args: Record<string, unknown>): Promise<unknown> {
-    const out = await this.ctl.call<unknown>(label, name, args);
-    if (out === undefined) return undefined;
-    this.last = this.summarize(out);
+  private async run(label: string, name: string, args: Record<string, unknown> | ((mesh: number) => Record<string, unknown> | null), scoped = true): Promise<unknown> {
+    const make = (scope: Record<string, unknown>): Record<string, unknown> | null => {
+      const extra = typeof args === 'function' ? args(Number(scope.mesh)) : args;
+      return extra ? { ...(scoped ? scope : {}), ...extra } : null;
+    };
+    const list = (scoped ? this.scopes() : [{}]).map(make).filter((a): a is Record<string, unknown> => a !== null);
+    if (!list.length) return undefined;
+    const outs = await this.ctl.callMany<unknown>(label, name, list);
+    if (outs === undefined) return undefined;
+    let changed = 0;
+    let skipped = 0;
+    for (const o of outs) { const s = this.summarize(o); changed += s.changed; skipped += s.skipped; }
+    this.last = { changed, skipped, text: '' };
     this.ctl.emit();
-    return out;
+    return outs[outs.length - 1];
   }
 
   hammer(): Promise<unknown> {
-    return this.run('Hammer weights', 'weights.hammer', { ...this.scope(), rings: this.params.rings, iterations: this.params.iterations });
+    return this.run('Hammer weights', 'weights.hammer', { rings: this.params.rings, iterations: this.params.iterations });
   }
 
   move(): Promise<unknown> {
     const source = this.ctl.joint;
-    if (source === null || !this.targets.length) return Promise.resolve(undefined);
-    return this.run('Move weights', 'weights.move', { ...this.scope(), source, targets: this.targets, amount: this.params.amount });
+    const targets = this.targets.filter((j) => j !== source);
+    if (source === null || !targets.length) return Promise.resolve(undefined);
+    return this.run('Move weights', 'weights.move', { source, targets, amount: this.params.amount });
   }
 
   addTarget(joint: number): void {
@@ -226,15 +247,16 @@ export class WeightOps {
   }
 
   async copy(): Promise<void> {
-    if (!this.selection) return;
-    const out = await this.ctl.call<unknown>('Copy weights', 'weights.copy', { mesh: this.selection.mesh, vertices: Array.from(this.selection.verts).sort((a, b) => a - b) });
+    const only = this.selection?.size === 1 ? this.selection.entries().next().value : undefined;
+    if (!only) return;
+    const out = await this.ctl.call<unknown>('Copy weights', 'weights.copy', { mesh: only[0], vertices: Array.from(only[1]).sort((a, b) => a - b) });
     if (out === undefined) return;
     this.copied = count(rec(out), 'rows', 'count');
     this.ctl.emit();
   }
 
   paste(): Promise<unknown> {
-    return this.run('Paste weights', 'weights.paste', { ...this.scope(), mode: this.params.pasteMode, missing_influence: this.params.missing });
+    return this.run('Paste weights', 'weights.paste', { mode: this.params.pasteMode, missing_influence: this.params.missing });
   }
 
   async chooseFile(): Promise<void> {
@@ -256,6 +278,25 @@ export class WeightOps {
     if (!path) return;
     this.xfer.file = path;
     this.xfer.fileName = name;
+    this.xfer.fileMesh = 0;
+    this.xfer.fileMeshes = [];
+    this.xfer.fileState = this.ctl.has('weights.source_meshes') ? 'reading' : 'failed';
+    this.xfer.fileError = '';
+    this.ctl.emit();
+    if (!this.ctl.has('weights.source_meshes')) return;
+    try {
+      const r = rec(await this.ctl.ask<unknown>('weights.source_meshes', { file: path }));
+      const list = Array.isArray(r.meshes) ? r.meshes : [];
+      if (this.xfer.file !== path) return;
+      this.xfer.fileMeshes = list.map((m, i) => { const x = rec(m); return { index: typeof x.index === 'number' ? x.index : i, name: typeof x.name === 'string' ? x.name : '', vertices: typeof x.vertices === 'number' ? x.vertices : 0, skinned: x.skinned === true }; });
+      this.xfer.fileMesh = this.xfer.fileMeshes.find((m) => m.skinned)?.index ?? this.xfer.fileMeshes[0]?.index ?? 0;
+      this.xfer.fileState = 'ready';
+    } catch (err) {
+      if (this.xfer.file !== path) return;
+      this.xfer.fileMeshes = [];
+      this.xfer.fileState = 'failed';
+      this.xfer.fileError = err instanceof Error ? err.message : String(err);
+    }
     this.ctl.emit();
   }
 
@@ -269,7 +310,7 @@ export class WeightOps {
     };
     if (x.distance > 0) args.max_distance = x.distance;
     if (fromFile) { args.source_file = x.file; args.align = x.fit ? 'auto' : 'none'; }
-    const out = await this.run('Transfer weights', 'weights.transfer', args);
+    const out = await this.run('Transfer weights', 'weights.transfer', args, false);
     if (out === undefined) return;
     const r = rec(out);
     this.transfer = {
@@ -285,25 +326,27 @@ export class WeightOps {
     const joint = this.ctl.joint;
     if (joint === null) return Promise.resolve(undefined);
     const p = this.params;
-    return this.run('Gradient', 'weights.gradient', { ...this.scope(), joint, point_a: a, point_b: b, type: p.gradType, value: p.gradValue, strength: p.gradStrength, space: 'object' });
+    const view = this.ctl.screenView();
+    if (!view) return Promise.resolve(undefined);
+    return this.run('Gradient', 'weights.gradient', { joint, point_a: a, point_b: b, type: p.gradType, value: p.gradValue, strength: p.gradStrength, space: 'screen', view });
   }
 
   invert(): Promise<unknown> {
     const joint = this.ctl.joint;
     if (joint === null) return Promise.resolve(undefined);
-    return this.run('Invert weights', 'weights.invert', { ...this.scope(), joint });
+    return this.run('Invert weights', 'weights.invert', { joint });
   }
 
   levels(): Promise<unknown> {
     const joint = this.ctl.joint;
     if (joint === null) return Promise.resolve(undefined);
-    return this.run('Levels', 'weights.levels', { ...this.scope(), joint, offset: this.params.offset, gain: this.params.gain });
+    return this.run('Levels', 'weights.levels', { joint, offset: this.params.offset, gain: this.params.gain });
   }
 
   quantize(): Promise<unknown> {
     const p = this.params;
     const joint = this.ctl.joint;
     if (!p.allJoints && joint === null) return Promise.resolve(undefined);
-    return this.run('Quantize weights', 'weights.quantize', { ...this.scope(), steps: p.steps, ...(p.allJoints ? {} : { joint }) });
+    return this.run('Quantize weights', 'weights.quantize', { steps: p.steps, ...(p.allJoints ? {} : { joint }) });
   }
 }

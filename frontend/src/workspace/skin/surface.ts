@@ -67,7 +67,7 @@ export class PaintSurface {
   zero = new THREE.Color(0.18, 0.18, 0.2);
   tint = 0.78;
   selectColor = new THREE.Color(1, 1, 1);
-  private sel: { mesh: number; verts: Set<number> } | null = null;
+  private sel: Map<number, Set<number>> | null = null;
   onDirty: () => void = () => undefined;
   private root: THREE.Object3D | null = null;
   private found: THREE.Mesh[] = [];
@@ -274,23 +274,28 @@ export class PaintSurface {
       for (let v = 0; v < p.count; v++) this.paintBase(p, v);
       p.color.needsUpdate = true;
     }
-    const s = this.sel;
-    const sp = s ? this.parts[s.mesh] : undefined;
-    if (s && sp?.color) for (const v of s.verts) if (v < sp.count) this.paintSelected(sp, v);
+    for (const [mesh, verts] of this.sel ?? []) {
+      const sp = this.parts[mesh];
+      if (sp?.color) for (const v of verts) if (v < sp.count) this.paintSelected(sp, v);
+    }
   }
 
-  setSelection(next: { mesh: number; verts: Set<number> } | null): void {
+  setSelection(next: Map<number, Set<number>> | null): void {
     const prev = this.sel;
     this.sel = next;
     if (!this.enabled) return;
-    const pp = prev ? this.parts[prev.mesh] : undefined;
-    if (prev && pp?.color) {
-      for (const v of prev.verts) if (v < pp.count && !(next && next.mesh === prev.mesh && next.verts.has(v))) this.paintBase(pp, v);
+    for (const [mesh, verts] of prev ?? []) {
+      const pp = this.parts[mesh];
+      if (!pp?.color) continue;
+      const keep = next?.get(mesh);
+      for (const v of verts) if (v < pp.count && !keep?.has(v)) this.paintBase(pp, v);
       pp.color.needsUpdate = true;
     }
-    const np = next ? this.parts[next.mesh] : undefined;
-    if (next && np?.color) {
-      for (const v of next.verts) if (v < np.count && !(prev && prev.mesh === next.mesh && prev.verts.has(v))) { this.paintBase(np, v); this.paintSelected(np, v); }
+    for (const [mesh, verts] of next ?? []) {
+      const np = this.parts[mesh];
+      if (!np?.color) continue;
+      const had = prev?.get(mesh);
+      for (const v of verts) if (v < np.count && !had?.has(v)) { this.paintBase(np, v); this.paintSelected(np, v); }
       np.color.needsUpdate = true;
     }
     this.onDirty();

@@ -1,6 +1,6 @@
 import { el, patchList, q, setClass, setDisabled, setHidden, setText, setTitle } from '../ui/dom';
 import { icon } from '../ui/icons';
-import { onLanguage, t } from '../ui/i18n';
+import { onLanguage, t, tn } from '../ui/i18n';
 import { markerState, type RigController } from './rig';
 import { markerLabel } from './limbs/labels';
 import type { CheckIssue, RigMarker } from './types';
@@ -86,7 +86,7 @@ export class CheckPane {
       create: () => el('<div class="frg-ws-item"><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span></div>'),
       update: (node, x) => {
         setText(q(node, '.frg-ws-item-main'), `${x.mesh || t('Mesh')} · ${x.kind}`);
-        setText(q(node, '.frg-ws-item-meta'), `${x.vertices.toLocaleString()} ${t('vertices')}${x.closed ? '' : ` · ${t('open')}`}`);
+        setText(q(node, '.frg-ws-item-meta'), `${tn(x.vertices, '{n} vertex', '{n} vertices')}${x.closed ? '' : ` · ${t('open')}`}`);
       },
     });
   }

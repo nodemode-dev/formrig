@@ -7,7 +7,7 @@ import { applyLabels, opt, row } from '../skin/labels';
 import type { RigController } from '../rig';
 import type { AddonInfo } from '../lipsync/types';
 import { ExportData } from '../export/controller';
-import { FMT_LABEL, FMT_ORDER, PLAIN, POSE_MODES, readRun, SKIN_BAKES, TEXTURE_MODES, type Finding, type Fmt, type PoseBake, type Profile, type TextureReport } from '../export/types';
+import { AXILLA_LABEL, AXILLAS, BAKE_MODES, FMT_LABEL, FMT_ORDER, PLAIN, POSE_MODES, readRun, SKIN_BAKES, TEXTURE_MODES, type Finding, type Fmt, type PoseBake, type Profile, type TextureReport } from '../export/types';
 import { AddonMissing, installUsd, postUsd, removeUsd, usdAddon } from '../export/usd';
 
 const SEL_KEY = 'formrig.export.target';
@@ -17,7 +17,7 @@ const AXIS: Array<[string, string]> = [['y_up', 'Y up'], ['z_up', 'Z up']];
 const UNIT: Array<[string, string]> = [['m', 'Metres'], ['cm', 'Centimetres']];
 const INFL: Array<[string, string]> = [['keep', 'Keep'], ['4', '4 per vertex'], ['8', '8 per vertex'], ['12', '12 per vertex']];
 
-interface Chosen { axis: string; unit: string; influences: string; pose: string; skin_bake: string; arm: string; textures: string }
+interface Chosen { axis: string; unit: string; influences: string; pose: string; skin_bake: string; arm: string; textures: string; bake_mode: string; axilla: string }
 
 const META_KEY = 'formrig.motion.vrmmeta';
 const FLAGS: Array<{ id: string; label: string }> = [
@@ -65,8 +65,8 @@ function bakeText(b: PoseBake | null): string {
   const parts: string[] = [];
   if (b.before !== null && b.after !== null) parts.push(`${t('Arms')} ${b.before.toFixed(1)} ${t('to')} ${b.after.toFixed(1)} ${t('deg')}`);
   if (b.moved > 0) parts.push(tn(b.moved, '{n} vertex moved', '{n} vertices moved'));
-  if (b.armpit !== null) parts.push(`${t('Armpit volume')} ${Math.round(b.armpit * 100)} %`);
-  if (b.pinch) parts.push(t('The armpit may pinch. Try the volume keeping skin or a smaller arm angle.'));
+  if (b.armpit !== null && !b.axilla && b.bakeMode !== 'reorient') parts.push(`${t('Armpit volume')} ${Math.round(b.armpit * 100)} %`);
+  if (b.pinch && b.bakeMode !== 'reorient') parts.push(t('The armpit may pinch. Try the volume keeping skin or a smaller arm angle.'));
   return parts.join(' · ');
 }
 
@@ -79,7 +79,7 @@ function textureText(x: TextureReport | null): string {
 }
 
 function loadChosen(): Chosen {
-  const d: Chosen = { axis: '', unit: '', influences: 'keep', pose: 'auto', skin_bake: 'dqs', arm: '45', textures: 'copy' };
+  const d: Chosen = { axis: '', unit: '', influences: 'keep', pose: 'auto', skin_bake: 'dqs', arm: '45', textures: 'copy', bake_mode: 'repose', axilla: 'auto' };
   try {
     const raw = localStorage.getItem(OPT_KEY);
     return raw ? { ...d, ...(JSON.parse(raw) as Partial<Chosen>) } : d;
@@ -113,6 +113,9 @@ export class ExportPane {
   private readonly note: HTMLElement;
   private readonly metaBox: HTMLElement;
   private readonly optsBox: HTMLElement;
+  private readonly poseNote: HTMLElement;
+  private readonly axillaCard: HTMLElement;
+  private lastBake: PoseBake | null = null;
   private readonly arm: HTMLInputElement;
   private readonly picks = new Map<string, HTMLSelectElement>();
   private readonly usdBox: HTMLElement;
@@ -148,6 +151,10 @@ export class ExportPane {
       row('Arm angle (deg)', '<input type="number" class="cv-input frg-ws-num" data-arm min="10" max="80" step="1" aria-label="Arm angle (deg)">') +
       row('Textures', `<select class="cv-input frg-ws-dsel" data-native data-pick="textures" aria-label="Textures">${TEXTURE_MODES.map(([v, l]) => opt(v, l)).join('')}</select>`) +
       row('Posing skin', `<select class="cv-input frg-ws-dsel" data-native data-pick="skin_bake" aria-label="Posing skin">${SKIN_BAKES.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Pose applies to', `<select class="cv-input frg-ws-dsel" data-native data-pick="bake_mode" aria-label="Pose applies to">${BAKE_MODES.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      row('Armpit repair', `<select class="cv-input frg-ws-dsel" data-native data-pick="axilla" aria-label="Armpit repair">${AXILLAS.map(([v, l]) => opt(v, l)).join('')}</select>`) +
+      '<div class="frg-ws-note frg-ws-exp-posenote"></div>' +
+      `<div class="frg-ws-exp-axilla">${'<span class="frg-ws-k"></span><span class="frg-ws-v"></span>'.repeat(4)}</div>` +
       '</div>' +
       '<div class="frg-ws-exp-usd" data-off="1"><div class="frg-ws-exp-usd-main"><div class="frg-ws-exp-usd-text"></div><div class="frg-ws-exp-bar"><i></i></div></div>' +
       '<button type="button" class="frg-ws-act" data-act="usd" data-off="1"><span></span></button></div>' +
@@ -167,6 +174,8 @@ export class ExportPane {
     const root = q(host, '.frg-ws-exp');
     this.targets = q(root, '.frg-ws-exp-targets');
     this.optsBox = q(root, '.frg-ws-exp-opts');
+    this.poseNote = q(root, '.frg-ws-exp-posenote');
+    this.axillaCard = q(root, '.frg-ws-exp-axilla');
     this.arm = q(root, '[data-arm]');
     this.arm.addEventListener('change', () => {
       const v = this.arm.valueAsNumber;
@@ -244,6 +253,7 @@ export class ExportPane {
     this.findings = [];
     this.checked = false;
     this.status = '';
+    this.lastBake = null;
     this.paint();
     void this.refreshUsd();
     this.schedule();
@@ -331,6 +341,8 @@ export class ExportPane {
       if (this.chosen.pose === 'a' && keys.has('a_degrees')) o.a_degrees = Number(this.chosen.arm);
     }
     if (p.aPose && this.chosen.skin_bake !== 'dqs' && keys.has('skin_bake')) o.skin_bake = this.chosen.skin_bake;
+    if (p.aPose && this.chosen.bake_mode !== 'repose' && keys.has('bake_mode')) o.bake_mode = this.chosen.bake_mode;
+    if (p.aPose && this.chosen.bake_mode === 'repose' && this.chosen.axilla !== 'auto' && keys.has('axilla')) o.axilla = this.chosen.axilla;
     if (this.fmt === 'fbx' && this.chosen.textures !== 'copy' && keys.has('textures')) o.textures = this.chosen.textures;
     return o;
   }
@@ -432,6 +444,7 @@ export class ExportPane {
           this.findings = [...reply.findings].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
           this.checked = true;
         }
+        if (reply) this.lastBake = reply.bake;
         if (reply) this.status = reply.written ? [...reply.fixed, bakeText(reply.bake), textureText(reply.textures)].filter(Boolean).join(' · ') : reply.message;
       }
     } catch (err) {
@@ -441,6 +454,26 @@ export class ExportPane {
       this.busy = false;
       this.paint();
     }
+  }
+
+  private paintAxilla(): void {
+    const b = this.lastBake;
+    const a = b?.axilla ?? null;
+    const re = b?.bakeMode === 'reorient';
+    const two = (v: number | null): string => (v === null ? '-' : v.toFixed(2));
+    const side = (s: { side: string; volumeBefore: number | null; volumeAfter: number | null }): string => `${t(s.side === 'left' ? 'Left' : 'Right')} ${two(s.volumeBefore)} ${t('to')} ${two(s.volumeAfter)}`;
+    const mins = a?.sides.map((s) => s.minAfter).filter((x): x is number => x !== null) ?? [];
+    const maxs = a?.sides.map((s) => s.maxAfter).filter((x): x is number => x !== null) ?? [];
+    const flips = a?.sides.reduce((n, s) => n + (s.flips ?? 0), 0) ?? 0;
+    const method = re ? t('Mesh kept as it is') : a ? `${t(AXILLA_LABEL[a.mode] ?? a.mode)}${a.iterations > 0 && (a.mode === 'smooth' || a.mode === 'ddm') ? `, ${tn(a.iterations, '{n} pass', '{n} passes')}` : ''}` : '-';
+    const rows: Array<[string, string]> = [
+      ['Armpit method', b ? method : '-'],
+      ['Armpit volume', a && a.sides.length ? a.sides.map(side).join(' · ') : '-'],
+      ['Armpit edges', mins.length && maxs.length ? `${Math.min(...mins).toFixed(2)} ${t('to')} ${Math.max(...maxs).toFixed(2)}` : '-'],
+      re ? ['Bind difference', b && b.bindError !== null ? b.bindError.toExponential(1) : '-'] : ['Flipped faces', a ? String(flips) : '-'],
+    ];
+    const cells = Array.from(this.axillaCard.children) as HTMLElement[];
+    rows.forEach(([k, v], i) => { setText(cells[i * 2] ?? null, t(k)); setText(cells[i * 2 + 1] ?? null, v); });
   }
 
   private paint(): void {
@@ -482,10 +515,18 @@ export class ExportPane {
     const poseOk = posable && keys.has('pose');
     const poseSel = this.picks.get('pose');
     if (poseSel) { setValue(poseSel, this.chosen.pose); setDisabled(poseSel, !poseOk); }
+    const pm = this.chosen.pose;
+    setText(this.poseNote, !posable || !keys.has('pose') ? '' : pm === 't' ? t('Check and export use a T pose') : pm === 'a' ? `${t('Check and export use an A pose')} · ${this.chosen.arm} ${t('deg')}` : pm === 'keep' ? t('Check and export keep the pose as it is') : t('The profile decides the pose'));
     setValue(this.arm, this.chosen.arm);
     setDisabled(this.arm, !poseOk || this.chosen.pose !== 'a' || !keys.has('a_degrees'));
     const bakeSel = this.picks.get('skin_bake');
-    if (bakeSel) { setValue(bakeSel, this.chosen.skin_bake); setDisabled(bakeSel, !posable || !keys.has('skin_bake')); }
+    const reorient = this.chosen.bake_mode === 'reorient';
+    if (bakeSel) { setValue(bakeSel, this.chosen.skin_bake); setDisabled(bakeSel, !posable || !keys.has('skin_bake') || reorient); }
+    const modeSel = this.picks.get('bake_mode');
+    if (modeSel) { setValue(modeSel, this.chosen.bake_mode); setDisabled(modeSel, !posable || !keys.has('bake_mode')); }
+    const axSel = this.picks.get('axilla');
+    if (axSel) { setValue(axSel, this.chosen.axilla); setDisabled(axSel, !posable || !keys.has('axilla') || reorient); }
+    this.paintAxilla();
     const texSel = this.picks.get('textures');
     if (texSel) { setValue(texSel, this.chosen.textures); setDisabled(texSel, plain || this.fmt !== 'fbx' || !keys.has('textures')); }
     const usd = this.fmt === 'usd';
@@ -515,7 +556,7 @@ export class ExportPane {
         setClass(node, 'is-error', f.severity === 'error');
         setText(q(node, '.frg-ws-exp-find-text'), f.text);
         const fix = q(node, '.frg-ws-exp-find-fix');
-        const hint = f.auto ? [f.fix, t('Fixed on export')].filter(Boolean).join(' · ') : f.fix;
+        const hint = [f.fix, f.detail, f.auto ? t('Fixed on export') : ''].filter(Boolean).join(' · ');
         setText(fix, hint);
         setHidden(fix, !hint);
       },

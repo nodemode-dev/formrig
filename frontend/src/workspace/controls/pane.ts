@@ -46,6 +46,7 @@ export class ControlsPane {
   private readonly buildLabel: HTMLElement;
   private readonly remove: HTMLButtonElement;
   private readonly note: HTMLElement;
+  private readonly opts: HTMLElement;
   private readonly count: HTMLElement;
   private readonly layers = new Map<string, HTMLButtonElement>();
   private readonly list: HTMLElement;
@@ -72,6 +73,11 @@ export class ControlsPane {
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Control rig"></span><span class="frg-ws-item-meta" data-count></span></div>' +
       '<div class="frg-ws-ctl-row2"><button type="button" class="frg-ws-act is-primary frg-ws-ctl-build" data-act="build"><span data-build-l></span></button>' +
       '<button type="button" class="frg-ws-act" data-act="remove"><span data-t="Remove"></span></button></div>' +
+      '<div class="frg-ws-block frg-ws-ctl-opts">' +
+      '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Eye controls"></span><button type="button" class="frg-ws-toggle" data-opt="eyes" aria-pressed="false"><span></span></button></div>' +
+      '<div class="frg-ws-kv"><span class="frg-ws-k" data-t="Spline chains"></span><button type="button" class="frg-ws-toggle" data-opt="spline_chains" aria-pressed="false"><span></span></button></div>' +
+      `<label class="frg-ws-kv"><span class="frg-ws-k" data-t="Three bone legs"></span><select class="cv-input frg-ws-sel" data-native data-opt="digitigrade" aria-label="Three bone legs">${opt('auto', 'Automatic')}${opt('on', 'On')}${opt('off', 'Off')}</select></label>` +
+      '</div>' +
       '<div class="frg-ws-note frg-ws-ctl-note"></div>' +
       `<div class="frg-ws-ctl-layers">${LAYER_ORDER.map((l) => `<button type="button" class="frg-ws-mini" data-layer="${l}" data-t="${LAYER_LABEL[l] ?? l}"></button>`).join('')}</div>` +
       '<div class="frg-ws-ctl-picker"></div>' +
@@ -119,6 +125,16 @@ export class ControlsPane {
     new ControlPicker(q(root, '.frg-ws-ctl-picker'), ctl);
     new LimbPane(q(root, '.frg-ws-ctl-adv'), ctl);
 
+    this.opts = q(root, '.frg-ws-ctl-opts');
+    this.opts.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-opt]');
+      const id = b?.dataset.opt;
+      if (b && (id === 'eyes' || id === 'spline_chains')) ctl.setBuildOptions({ [id]: b.getAttribute('aria-pressed') !== 'true' });
+    });
+    this.opts.addEventListener('change', (e) => {
+      const s = e.target as HTMLSelectElement;
+      if (s.dataset.opt === 'digitigrade' && (s.value === 'auto' || s.value === 'on' || s.value === 'off')) ctl.setBuildOptions({ digitigrade: s.value });
+    });
     this.build.addEventListener('click', () => { void ctl.build(); });
     this.remove.addEventListener('click', () => { void ctl.remove(); });
     for (const [id, b] of this.layers) b.addEventListener('click', () => { const l = ctl.state.layers.find((x) => x.name === id); if (l) void ctl.setLayer(id, !l.visible); });
@@ -259,6 +275,18 @@ export class ControlsPane {
     setText(this.buildLabel, has ? t('Rebuild controls') : t('Build control rig'));
     setDisabled(this.build, lock || !c.rig.hasMesh);
     setDisabled(this.remove, !has || c.working > 0);
+    const bo = c.buildOptions;
+    this.opts.querySelectorAll<HTMLButtonElement>('button[data-opt]').forEach((b) => {
+      const on = bo[b.dataset.opt as 'eyes' | 'spline_chains'];
+      setClass(b, 'is-on', on);
+      const s = on ? 'true' : 'false';
+      if (b.getAttribute('aria-pressed') !== s) b.setAttribute('aria-pressed', s);
+      setText(q(b, 'span'), on ? t('On') : t('Off'));
+      setDisabled(b, lock);
+    });
+    const dg = q<HTMLSelectElement>(this.opts, 'select[data-opt]');
+    setValue(dg, bo.digitigrade);
+    setDisabled(dg, lock);
     setText(this.count, has ? String(c.state.controls.length) : '');
     setHidden(this.note, has && c.bound);
     setText(this.note, !c.rig.hasMesh ? t('Import a character first') : !c.bound ? t('Bind the skin first') : t('Build the control rig to pose the character'));

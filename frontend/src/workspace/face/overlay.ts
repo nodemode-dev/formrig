@@ -51,6 +51,7 @@ export class FaceOverlay {
   private roots: THREE.Mesh[] = [];
   private hover: string | null = null;
   private drag: Drag | null = null;
+  private click: { x: number; y: number } | null = null;
   private colorsDirty = true;
   private paintDirty = true;
   private editing = false;
@@ -254,6 +255,7 @@ export class FaceOverlay {
 
   private onDown(e: PointerEvent): void {
     if (e.button !== 0 || !this.ctrl.editing) return;
+    if (this.ctrl.placing) { this.click = { x: e.clientX, y: e.clientY }; return; }
     const h = this.hit(e);
     if (!h) return;
     e.stopImmediatePropagation();
@@ -292,6 +294,14 @@ export class FaceOverlay {
   }
 
   private onUp(e: PointerEvent): void {
+    const c = this.click;
+    this.click = null;
+    const slot = this.ctrl.placing;
+    if (c && slot && e.button === 0 && Math.hypot(e.clientX - c.x, e.clientY - c.y) <= 4) {
+      const at = this.surface(e);
+      if (at) void this.ctrl.placeMouth(slot, [at.x, at.y, at.z]);
+      return;
+    }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
     this.drag = null;

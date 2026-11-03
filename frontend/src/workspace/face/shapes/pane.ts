@@ -13,7 +13,7 @@ type Item = { kind: 'group'; id: GroupId; count: number } | { kind: 'shape'; ent
 const BRUSH_LABEL: Record<BrushKind, string> = { grab: 'Grab', push: 'Push', smooth: 'Smooth', erase: 'Erase', inflate: 'Inflate' };
 const FALLOFF_LABEL: Record<string, string> = { smooth: 'Smooth', linear: 'Linear', sharp: 'Sharp', constant: 'Constant' };
 const QA_SLOTS = 6;
-const GEN_SLOTS = 6;
+const GEN_SLOTS = 10;
 const num = (v: number, d = 2): string => String(Math.round(v * 10 ** d) / 10 ** d);
 
 function fill(select: HTMLSelectElement, items: Array<{ value: string; label: string }>, key: string): void {
@@ -31,6 +31,7 @@ export class ShapesPane {
   private readonly set: HTMLSelectElement;
   private readonly profile: HTMLSelectElement;
   private readonly replace: HTMLButtonElement;
+  private readonly rotate: HTMLButtonElement;
   private readonly gen: HTMLButtonElement;
   private readonly prog: HTMLElement;
   private readonly meshSel: HTMLSelectElement;
@@ -86,13 +87,14 @@ export class ShapesPane {
       row('Profile', `<select class="cv-input frg-ws-dsel" data-native data-sel="profile" aria-label="Profile">${opt('shapes', 'Shapes')}${opt('hybrid', 'Hybrid')}</select>`) +
       row('Replace existing', '<button type="button" class="frg-ws-toggle" data-act="replace" aria-pressed="false" data-t="Replace"></button>') +
       row('Jaw angle limit (deg)', '<input type="number" class="cv-input frg-ws-num" data-in="jaw" min="10" max="60" step="1" value="40" aria-label="Jaw angle limit (deg)">') +
+      row('Lower face follows the jaw', '<button type="button" class="frg-ws-toggle is-on" data-act="rotate" aria-pressed="true" data-t="Turn with the jaw"></button>') +
       row('Tongue', `<select class="cv-input frg-ws-dsel" data-native data-sel="tongue" aria-label="Tongue">${TONGUES.map(([v, l]) => opt(v, l)).join('')}</select>`) +
       row('Eye look', `<select class="cv-input frg-ws-dsel" data-native data-sel="look" aria-label="Eye look">${LOOKS.map(([v, l]) => opt(v, l)).join('')}</select>`) +
       row('Look angle (deg)', '<input type="number" class="cv-input frg-ws-num" data-in="lookdeg" min="5" max="23" step="1" value="20" aria-label="Look angle (deg)">') +
       '</div>' +
       '<button type="button" class="frg-ws-act is-primary frg-ws-wide" data-act="gen"><span data-t="Generate shapes"></span></button>' +
       '<div class="frg-ws-prog"></div>' +
-      `<div class="frg-ws-block frg-fs-qa" data-gen-card>${'<span class="frg-ws-k"></span><span class="frg-ws-v"></span>'.repeat(GEN_SLOTS)}</div>` +
+      `<div class="frg-ws-block frg-fs-qa is-gen" data-gen-card>${'<span class="frg-ws-k"></span><span class="frg-ws-v"></span>'.repeat(GEN_SLOTS)}</div>` +
       '<div class="frg-ws-note frg-fs-reason"></div>' +
 
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Shapes"></span><select class="cv-input frg-ws-dsel frg-fs-mesh" data-native data-sel="mesh" aria-label="Mesh"></select></div>' +
@@ -140,6 +142,7 @@ export class ShapesPane {
     this.set = q(host, '[data-sel="set"]');
     this.profile = q(host, '[data-sel="profile"]');
     this.replace = q(host, '[data-act="replace"]');
+    this.rotate = q(host, '[data-act="rotate"]');
     this.gen = q(host, '[data-act="gen"]');
     this.prog = q(host, '.frg-ws-prog');
     this.meshSel = q(host, '[data-sel="mesh"]');
@@ -187,11 +190,13 @@ export class ShapesPane {
   private wire(): void {
     const c = this.ctl;
     this.replace.addEventListener('click', () => { const on = this.replace.getAttribute('aria-pressed') !== 'true'; this.replace.setAttribute('aria-pressed', String(on)); setClass(this.replace, 'is-on', on); });
+    this.rotate.addEventListener('click', () => { const on = this.rotate.getAttribute('aria-pressed') !== 'true'; this.rotate.setAttribute('aria-pressed', String(on)); setClass(this.rotate, 'is-on', on); });
     this.gen.addEventListener('click', () => {
       const deg = (n: HTMLInputElement, d: number): number => (Number.isFinite(n.valueAsNumber) ? n.valueAsNumber : d);
       void c.generate({
         set: this.set.value, profile: this.profile.value, replace: this.replace.getAttribute('aria-pressed') === 'true',
         tongue: this.tongue.value, look: this.look.value, lookDegrees: deg(this.lookDeg, 20), jawMax: deg(this.jawIn, 40),
+        rotate: this.rotate.getAttribute('aria-pressed') === 'true',
       });
     });
     this.profile.addEventListener('change', () => this.paint());
@@ -416,6 +421,8 @@ export class ShapesPane {
     for (const n of [this.set, this.profile, this.replace]) setDisabled(n, busy || !has('face.shapes.generate'));
     const gk = c.genKeys;
     setDisabled(this.jawIn, busy || this.profile.value !== 'hybrid' || !gk.has('jaw'));
+    const jawKeys = c.jawKeys;
+    setDisabled(this.rotate, busy || this.profile.value !== 'hybrid' || !gk.has('jaw') || !jawKeys.has('rotate_coupled'));
     setDisabled(this.tongue, busy || !gk.has('tongue'));
     setDisabled(this.look, busy || !gk.has('look'));
     setDisabled(this.lookDeg, busy || this.look.value !== 'morph' || !gk.has('look_degrees'));

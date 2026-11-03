@@ -30,9 +30,15 @@ export interface PoseBake {
   moved: number;
   armpit: number | null;
   pinch: boolean;
+  bakeMode: string;
+  axilla: AxillaReport | null;
+  bindError: number | null;
 }
 
-export interface Finding { severity: Severity; text: string; fix: string; auto: boolean }
+export interface AxillaSide { side: string; vertices: number; volumeBefore: number | null; volumeAfter: number | null; minAfter: number | null; maxAfter: number | null; flips: number | null }
+export interface AxillaReport { mode: string; iterations: number; vertices: number; tried: number; sides: AxillaSide[] }
+
+export interface Finding { severity: Severity; text: string; fix: string; auto: boolean; detail: string }
 
 export interface TextureReport { mode: string; attached: number; folder: string; dropped: string[] }
 
@@ -42,6 +48,9 @@ export const TEXTURE_MODES: Array<[string, string]> = [['copy', 'Beside the file
 
 export const POSE_MODES: Array<[string, string]> = [['auto', 'Automatic'], ['t', 'T pose'], ['a', 'A pose'], ['keep', 'As it is']];
 export const SKIN_BAKES: Array<[string, string]> = [['dqs', 'Volume keeping'], ['linear', 'Linear']];
+export const BAKE_MODES: Array<[string, string]> = [['repose', 'Move the mesh'], ['reorient', 'Keep the mesh']];
+export const AXILLAS: Array<[string, string]> = [['auto', 'Automatic'], ['smooth', 'Smooth weights'], ['ddm', 'Delta mush'], ['helper', 'Helper joint'], ['off', 'Off']];
+export const AXILLA_LABEL: Record<string, string> = { smooth: 'Smooth weights', ddm: 'Delta mush', helper: 'Helper joint', off: 'Off' };
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
@@ -102,7 +111,7 @@ export function readFindings(raw: unknown): Finding[] {
     const severity: Severity = sev.startsWith('err') ? 'error' : sev.startsWith('warn') ? 'warning' : 'info';
     const text = str(f.message ?? f.text, typeof item === 'string' ? item : '');
     if (!text) continue;
-    out.push({ severity, text, fix: str(f.fix ?? f.hint ?? f.fix_hint), auto: f.auto === true });
+    out.push({ severity, text, fix: str(f.fix ?? f.hint ?? f.fix_hint), auto: f.auto === true, detail: str(f.detail) });
   }
   return out;
 }
@@ -116,7 +125,18 @@ function readBake(raw: unknown): PoseBake | null {
     const d = v.map((x) => n(rec(x).degrees)).filter((x): x is number => x !== null);
     return d.length ? d.reduce((a, x) => a + x, 0) / d.length : null;
   };
+  const ax = rec(b.axilla);
+  const sides = (Array.isArray(ax.sides) ? ax.sides : []).map((s): AxillaSide => {
+    const x = rec(s);
+    const vol = rec(x.volume_ratio);
+    const edge = rec(x.edge_stretch);
+    const flips = rec(x.normal_flips);
+    return { side: str(x.side), vertices: n(x.vertices) ?? 0, volumeBefore: n(vol.before_fix), volumeAfter: n(vol.after_fix), minAfter: n(rec(edge.after_fix).min), maxAfter: n(rec(edge.after_fix).max), flips: n(flips.after_fix) };
+  });
   return {
+    bakeMode: str(b.bake_mode, 'repose'),
+    bindError: n(b.bind_error),
+    axilla: Object.keys(ax).length ? { mode: str(ax.mode), iterations: n(ax.iterations) ?? 0, vertices: n(ax.vertices) ?? 0, tried: Array.isArray(ax.tried) ? ax.tried.length : 0, sides } : null,
     mode: str(b.mode),
     before: arm(b.arm_degrees_before),
     after: arm(b.arm_degrees_after),

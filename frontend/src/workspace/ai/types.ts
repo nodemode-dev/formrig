@@ -63,7 +63,8 @@ export function readOptions(raw: unknown): OptionSpec[] {
   return out;
 }
 
-export interface Candidate { index: number; source: string; joints: number; weights: boolean; label: string }
+export interface CandidateSkin { mesh: number; rows: number }
+export interface Candidate { index: number; source: string; joints: number; weights: boolean; label: string; skin: CandidateSkin[] }
 export interface CompareRow { group: string; maxDiff: number; agree: number }
 export interface CompareResult { rows: CompareRow[]; scoreA: number | null; scoreB: number | null; overall: number | null }
 
@@ -164,7 +165,13 @@ export function readCandidates(raw: unknown): Candidate[] {
     const x = rec(c);
     const joints = Array.isArray(x.joints) ? x.joints.length : num(x.joints) ?? num(x.joint_count) ?? 0;
     const w = x.weights;
+    const rowsOf = (v: unknown): number => (Array.isArray(v) ? v.length : num(v) ?? 0);
+    const skin: CandidateSkin[] = [];
+    const first = rec(w);
+    if (Object.keys(first).length) skin.push({ mesh: num(first.mesh) ?? 0, rows: rowsOf(first.rows) });
+    for (const m of arr(x.more_weights)) { const y = rec(m); skin.push({ mesh: num(y.mesh) ?? skin.length, rows: rowsOf(y.rows) }); }
     return {
+      skin,
       index: num(x.index) ?? i,
       source: str(x.source, 'ai'),
       joints,

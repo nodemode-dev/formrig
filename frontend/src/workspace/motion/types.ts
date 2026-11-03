@@ -38,6 +38,13 @@ export function readGrids(raw: unknown): SpringGrid[] {
   }));
 }
 
+export function readGridWarnings(raw: unknown): string[] {
+  const r = rec(raw);
+  const own = rec(r.spring).gridWarnings;
+  const src = rec(rec(r.source).spring).gridWarnings;
+  return arr(Array.isArray(own) ? own : src).filter((x): x is string => typeof x === 'string' && x !== '');
+}
+
 export function readJiggle(raw: unknown): Jiggle[] {
   return named(raw).map(([name, o]) => ({ name, joint: str(o.joint), preset: str(o.preset) }));
 }

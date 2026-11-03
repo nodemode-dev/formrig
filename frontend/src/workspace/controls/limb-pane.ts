@@ -1,14 +1,17 @@
 import { el, patchList, q, setClass, setDisabled, setText, setTitle, setValue } from '../../ui/dom';
-import { onLanguage, t } from '../../ui/i18n';
+import { onLanguage, t, tn } from '../../ui/i18n';
 import { applyLabels, opt, row } from '../skin/labels';
 import type { ControlsController } from './controller';
-import type { EyeRecord, LimbRecord, LimbSettings, PistonRecord } from './types';
+import { DEFAULT_LIMB, type EyeRecord, type LimbRecord, type LimbSettings, type PistonRecord } from './types';
 
 const SOLVER_LABEL: Record<string, string> = { two_bone: 'Two bone', leg3: 'Three bone leg', spline: 'Spline', fk: 'FK only' };
 const FIT_LABEL: Record<string, string> = { fixed: 'Fixed length', stretch: 'Stretch', blend: 'Blend' };
 const CURVE_LABEL: Record<string, string> = { bezier: 'Bezier', catmull_rom: 'Catmull-Rom', bspline: 'B-spline' };
 const EASE_LABEL: Record<string, string> = { linear: 'Linear', ease_in: 'Ease in', ease_out: 'Ease out', ease_in_out: 'Ease in and out' };
 const MODE_LABEL: Record<string, string> = { fixed: 'Sliding rod', stretch: 'Stretch' };
+const DRAG_LABEL: Record<string, string> = { off: 'Off', fabrik: 'FABRIK' };
+const UP_LABEL: Record<string, string> = { none: 'None', scene_up: 'Scene up', vector: 'Vector', object: 'Object', object_rotation: 'Object rotation' };
+const AXIS_LABEL: Record<string, string> = { x: 'X', y: 'Y', z: 'Z', '-x': '-X', '-y': '-Y', '-z': '-Z' };
 
 const rng = (id: string, min: number, max: number, step: number): string => `<input type="range" class="frg-ws-range" data-f="${id}" min="${min}" max="${max}" step="${step}"><span class="frg-ws-item-meta frg-ws-out" data-out="${id}"></span>`;
 const rrow = (label: string, id: string, min: number, max: number, step: number): string => `<label class="frg-ws-kv frg-ws-rng"><span class="frg-ws-k" data-t="${label}"></span>${rng(id, min, max, step)}</label>`;
@@ -23,6 +26,8 @@ export class LimbPane {
   private readonly limbSel: HTMLSelectElement;
   private readonly legBlock: HTMLElement;
   private readonly splineBlock: HTMLElement;
+  private readonly chainBlock: HTMLElement;
+  private upChoices: string[] = [];
   private readonly reachBlock: HTMLElement;
   private readonly eyeBlock: HTMLElement;
   private readonly eyeNote: HTMLElement;
@@ -72,6 +77,16 @@ export class LimbPane {
       nrow('Twist end (deg)', 'twist_end', -360, 360, 1) +
       srow('Twist easing', 'twist_ease', solver(EASE_LABEL)) +
       '</div>' +
+      '<div class="frg-ws-block frg-ws-adv-chain">' +
+      srow('Tip drag', 'drag', solver(DRAG_LABEL)) +
+      nrow('Cone (deg)', 'cone', 1, 180, 1) +
+      nrow('Twist limit (deg)', 'twist_limit', 0, 180, 1) +
+      srow('Up direction', 'up_mode', solver(UP_LABEL)) +
+      row('Up vector', '<span class="frg-ws-xyz"><input type="number" class="cv-input frg-ws-num" data-f="upx" step="0.1" aria-label="Up vector X"><input type="number" class="cv-input frg-ws-num" data-f="upy" step="0.1" aria-label="Up vector Y"><input type="number" class="cv-input frg-ws-num" data-f="upz" step="0.1" aria-label="Up vector Z"></span>') +
+      srow('Up object', 'up_object', '') +
+      srow('Up object end', 'up_object_end', '') +
+      srow('Up axis', 'up_axis', solver(AXIS_LABEL)) +
+      '</div>' +
       head('Eyes') +
       '<div class="frg-ws-block frg-ws-adv-eyes">' +
       trow('Eye aim', 'eyes_enabled') +
@@ -100,6 +115,7 @@ export class LimbPane {
     this.limbSel = this.nodes.get('limb') as HTMLSelectElement;
     this.legBlock = q(root, '.frg-ws-adv-leg');
     this.splineBlock = q(root, '.frg-ws-adv-spline');
+    this.chainBlock = q(root, '.frg-ws-adv-chain');
     this.reachBlock = q(root, '.frg-ws-adv-reach');
     this.eyeBlock = q(root, '.frg-ws-adv-eyes');
     this.eyeNote = q(root, '.frg-ws-adv-eyenote');
@@ -165,6 +181,28 @@ export class LimbPane {
     const v = n instanceof HTMLSelectElement ? n.value : Number(n.value);
     if (id === 'limb') { this.limb = String(v); this.fitText = ''; this.paint(); return; }
     if (id.startsWith('p_')) { this.formFor = '*'; this.paint(); return; }
+    if (this.limb && (id === 'cone' || id === 'twist_limit')) {
+      const raw = (n as HTMLInputElement).value.trim();
+      const lo = Number(n.getAttribute('min'));
+      const hi = Number(n.getAttribute('max'));
+      const num = Number(raw);
+      if (raw !== '' && !Number.isFinite(num)) { this.paint(); return; }
+      void this.ctl.setLimb(this.limb, { [id]: raw === '' ? null : Math.min(hi, Math.max(lo, num)) });
+      return;
+    }
+    if (this.limb && (id === 'upx' || id === 'upy' || id === 'upz')) {
+      const vec = [this.num('upx'), this.num('upy'), this.num('upz')];
+      if (vec.some((x) => !Number.isFinite(x)) || vec.every((x) => x === 0)) { this.paint(); return; }
+      void this.ctl.setLimb(this.limb, { up_vector: vec });
+      return;
+    }
+    if (this.limb && id === 'up_mode') {
+      const s = this.record?.settings;
+      const patch: Record<string, unknown> = { up_mode: v };
+      if ((v === 'object' || v === 'object_rotation') && !s?.up_object) patch.up_object = this.upChoices[0] ?? '';
+      void this.ctl.setLimb(this.limb, patch);
+      return;
+    }
     if (typeof v === 'number' && !Number.isFinite(v)) { this.paint(); return; }
     if (id === 'convergence' || id === 'head_follow' || id === 'distance') { void this.ctl.setEyes({ [id]: v }); return; }
     if (id === 'inner' || id === 'outer' || id === 'up' || id === 'down') {
@@ -189,7 +227,12 @@ export class LimbPane {
     const clips = p?.clips ?? [];
     if (!this.limb || !clips.length) return;
     const r = await this.ctl.fitCoupling(this.limb, p?.active ? p.index : 0);
-    this.fitText = r ? `${t('Fitted coupling')} ${r.k.toFixed(2)} · ${r.rms.toFixed(1)} ${t('deg error')}` : '';
+    const extra = r ? [
+      r.rmsAll !== null ? `${t('All frames')} ${r.rmsAll.toFixed(1)} ${t('deg error')}` : '',
+      r.saturated !== null ? tn(r.saturated, '{n} saturated frame', '{n} saturated frames') : '',
+      r.outliers !== null ? tn(r.outliers, '{n} outlier frame', '{n} outlier frames') : '',
+    ].filter(Boolean) : [];
+    this.fitText = r ? [`${t('Fitted coupling')} ${r.k.toFixed(2)} · ${r.rms.toFixed(1)} ${t('deg error')}`, ...extra].join('\n') : this.ctl.fitRefusal;
     this.paint();
   }
 
@@ -273,6 +316,7 @@ export class LimbPane {
     for (const id of ['coupling_k', 'bias0', 'bias1', 'hock_min', 'hock_max']) setDisabled(this.nodes.get(id) as HTMLInputElement, busy || !leg);
     setDisabled(this.nodes.get('soft_reach') as HTMLInputElement, busy || !reach);
     for (const id of ['fit', 'stretch_amount', 'curve', 'twist_start', 'twist_end', 'twist_ease']) setDisabled(this.nodes.get(id) as HTMLInputElement, busy || !spline);
+    this.paintChain(busy, s, spline);
     const clips = c.currentPlayer?.clips ?? [];
     setDisabled(this.fitBtn, busy || !leg || !clips.length);
     setTitle(this.fitBtn, clips.length ? '' : t('Import or key an animation to fit from'));
@@ -280,6 +324,57 @@ export class LimbPane {
     setClass(this.legBlock, 'is-idle', !leg);
     setClass(this.splineBlock, 'is-idle', !spline);
     setClass(this.reachBlock, 'is-idle', !reach);
+  }
+
+  private paintChain(busy: boolean, s: LimbSettings | null, spline: boolean): void {
+    const c = this.ctl;
+    const kind = this.record?.kind ?? '';
+    const draggable = spline && (kind === 'tail' || kind === 'tentacle' || kind === 'neck');
+    const d = s ?? DEFAULT_LIMB;
+    const names = [...c.joints.map((j) => j.name), ...c.state.controls.map((x) => x.name)];
+    const key = names.join('|');
+    this.upChoices = names;
+    const upSel = this.nodes.get('up_object') as HTMLSelectElement;
+    const endSel = this.nodes.get('up_object_end') as HTMLSelectElement;
+    if (upSel.dataset.k !== `${key}#a`) {
+      upSel.dataset.k = `${key}#a`;
+      upSel.textContent = '';
+      for (const nm of names) upSel.add(new Option(nm, nm));
+      endSel.dataset.k = `${key}#a`;
+      endSel.textContent = '';
+      endSel.add(new Option(t('None'), ''));
+      for (const nm of names) endSel.add(new Option(nm, nm));
+    }
+    setValue(this.nodes.get('drag') as HTMLSelectElement, d.drag);
+    this.setOpt('cone', d.cone);
+    this.setOpt('twist_limit', d.twist_limit);
+    setValue(this.nodes.get('up_mode') as HTMLSelectElement, d.up_mode);
+    this.setNum('upx', d.up_vector[0]);
+    this.setNum('upy', d.up_vector[1]);
+    this.setNum('upz', d.up_vector[2]);
+    setValue(upSel, d.up_object);
+    setValue(endSel, d.up_object_end);
+    setValue(this.nodes.get('up_axis') as HTMLSelectElement, d.up_axis);
+    const obj = d.up_mode === 'object' || d.up_mode === 'object_rotation';
+    const dragOn = d.drag === 'fabrik';
+    const off = busy || !spline;
+    setDisabled(this.nodes.get('drag') as HTMLSelectElement, off || !draggable);
+    setDisabled(this.nodes.get('cone') as HTMLInputElement, off || !draggable || !dragOn);
+    setDisabled(this.nodes.get('twist_limit') as HTMLInputElement, off || !draggable || !dragOn);
+    setDisabled(this.nodes.get('up_mode') as HTMLSelectElement, off);
+    for (const id of ['upx', 'upy', 'upz']) setDisabled(this.nodes.get(id) as HTMLInputElement, off || d.up_mode !== 'vector');
+    setDisabled(upSel, off || !obj);
+    setDisabled(endSel, off || !obj);
+    setDisabled(this.nodes.get('up_axis') as HTMLSelectElement, off || d.up_mode !== 'object_rotation');
+    setClass(this.chainBlock, 'is-idle', !spline);
+    setTitle(this.nodes.get('drag') as HTMLSelectElement, spline && !draggable ? t('Drag works on a tail, tentacle or neck') : '');
+  }
+
+  private setOpt(id: string, v: number | null): void {
+    const n = this.nodes.get(id) as HTMLInputElement;
+    if (this.hold.size) return;
+    setValue(n, v === null ? '' : String(Math.round(v * 1000) / 1000));
+    if (n.placeholder !== t('Auto')) n.placeholder = t('Auto');
   }
 
   private paintEyes(): void {
