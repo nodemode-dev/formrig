@@ -220,6 +220,17 @@ pub fn apply(doc: &mut Document, input: &Input, order: &[usize]) -> Result<Appli
         prepared.push((w.mesh, sparse_rows(w, &names, count, input.max_influences)?));
     }
     frg_skin::flatten(doc);
+    for ni in 0..doc.nodes.len() {
+        if doc.nodes[ni].meshes.iter().any(|m| doc.meshes.get(*m).is_some_and(|m| m.skinned())) {
+            let node = &mut doc.nodes[ni];
+            node.translation = [0.0; 3];
+            node.rotation = [0.0, 0.0, 0.0, 1.0];
+            node.scale = [1.0; 3];
+            if let Some(p) = node.parent.take() {
+                doc.nodes[p].children.retain(|c| *c != ni);
+            }
+        }
+    }
     if let Some(old) = doc.skeleton.take() {
         let mut gone = vec![false; doc.nodes.len()];
         for j in &old.joints {
