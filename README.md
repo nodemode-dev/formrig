@@ -1,136 +1,179 @@
 <p align="center">
-  <img src="assets/formrig_folder_icon.png" alt="formrig logo" width="160" />
+  <img src="assets/app-icon/formrig-256.png" width="128" height="128" alt="FormRig icon: the Form family rigging mark">
 </p>
 
-<h1 align="center">formrig</h1>
-
-<p align="center"><b>The rigging studio of the form family: skeleton, skin, controls, face & retargeting from any mesh, on your own computer.</b></p>
+<h1 align="center">FormRig</h1>
+<p align="center">
+  <b>Character rigging; a rigging studio for the Form family.</b><br>
+  Skeleton, skin, controls, face and retargeting from any mesh,<br>
+  on your own computer with a Rust engine. Agents rig over MCP.
+</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.13.0-f97316" alt="version v0.13.0" />
-  <img src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white" alt="Node.js 22" />
-  <img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white" alt="Python 3.12+" />
-  <img src="https://img.shields.io/badge/Rust-1.99.1-000000?logo=rust&logoColor=white" alt="Rust 1.99.1" />
-  <img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="license Apache-2.0" />
+  <img alt="version 0.13.2" src="https://img.shields.io/badge/version-0.13.2-eef0f4?style=flat-square">
+  <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
+  <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
+  <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
+  <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-d69e2e?style=flat-square">
 </p>
 
-## What it is
+<p align="center">
+  <a href="https://formai.studio/"><b>Download FormRig on formai.studio</b></a> ·
+  <a href="#run-it-from-source">Run it from source</a>
+</p>
 
-formrig (FormRig in the app) is a desktop rigging studio for macOS, Linux & Windows, built in the image of its siblings formvis & formsculpt. It takes any mesh or an already rigged character & hands back a production rig: a skeleton, skin weights scored by a quality report, an IK & FK control rig, a face w/ the ARKit shapes & VRM expressions, secondary motion & retargeted animation, exported ready for Unity, Unreal, Godot, VRM, VRChat, Blender & Maya. Everything runs locally; the network stays off unless you turn a cloud service on w/ your own key. Projects save as `.frig` files.
+<p align="center">
+  <img src="docs/images/formrig-hero.png" alt="FormRig with a rearing horse statue open in the viewport, its generated quadruped skeleton drawn over the model and the joint tree in the Skeleton tab on the right" width="100%">
+  <br>
+  <sub>A horse statue (CC0, Poly Haven) with a quadruped skeleton built from guessed markers.</sub>
+</p>
 
-**Stack:** Tauri 2 shell · vanilla TypeScript + Vite · three.js viewport · Python + FastAPI · Rust engine (`native/`, exposed to Python as `frg_engine`) · **Scale:** v0.13.0, 178 engine commands, 28 themes, 30 interface languages
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#everything-in-the-box">In the box</a> ·
+  <a href="#built-for-agents">Agents</a> ·
+  <a href="#under-the-hood">Under the hood</a> ·
+  <a href="#download">Download</a> ·
+  <a href="#run-it-from-source">Run from source</a>
+</p>
 
-## Highlights
+<table>
+  <tr>
+    <td width="25%" valign="top">
+      <h3>Any mesh in</h3>
+      Open GLB, glTF, FBX, OBJ, STL, PLY or VRM, place markers or let FormRig guess them, and build a skeleton for the body at hand.
+    </td>
+    <td width="25%" valign="top">
+      <h3>Skin that holds</h3>
+      Bind with voxel, closest bone or heat weights, then read a quality report and paint weights with layers and masks.
+    </td>
+    <td width="25%" valign="top">
+      <h3>Local and private</h3>
+      No account and no upload. The network stays off unless you switch a cloud service on with your own key.
+    </td>
+    <td width="25%" valign="top">
+      <h3>Agent-ready</h3>
+      The window, the palette and an MCP server call the same 178 commands from one registry.
+    </td>
+  </tr>
+</table>
 
-- **Any character in** GLB, glTF, FBX, OBJ, STL, PLY, VRM & USD, or a mesh sent from formsculpt through GoF, & weight edits made in Unity or Unreal come back as a returned file you review & apply; a mesh check fixes scale, facing, origin & seams in one click
-- **Guided or automatic** place markers like a one-click auto-rigger, let formrig guess them from the shape, or run an AI rigging model you choose; skeletons for humanoids, quadrupeds, birds, multi-legged creatures, tentacles, machines & props
-- **Skin that holds** per-part binding, a quality report w/ range of motion cards, weight painting w/ layers, masks & flatten, twist & volume helpers that never lower range of motion, weight files (FormRig, Maya XML & JSON), & weight tools: hammer, move, copy & paste, transfer onto a re-meshed model w/ a harmonic fill, gradient, invert, levels & quantize
-- **Pro control rig** IK & FK w/ snapping, space switching, stretch, spline spines, foot roll, fingers, three bone digitigrade legs, spline tails & tentacles w/ FABRIK drag, eye aim w/ VRM limits & pistons that key their stretch
-- **See the deform live** linear blend, dual quaternion, a painted per-vertex mix of the two & Direct Delta Mush in the viewport w/ blend shapes & a stretch map, switched w/o a flash (delta mush is evaluated directly after a patent check, see [Patents and Deformers](.docs/wiki/Patents-and-Deformers.md))
-- **Faces** eyes & landmarks found geometrically or w/ the MediaPipe add-on, a joint face rig, the ARKit 52 shapes, VRM presets & visemes, a hybrid profile that opens the jaw by bone, stylized mouths, a synthesised tongue, look shapes, & lip sync from a WAV
-- **Secondary motion** spring chains, cloth grids that link neighbouring chains, jiggle bones, colliders & a VRChat PhysBones limit check
-- **Adopt & retarget** keeps or renames rigs from Mixamo, Unreal, Unity, VRM, Character Creator, Rigify, Auto-Rig Pro & more w/o re-skinning, & retargets FBX, BVH & CMU clips onto humanoid or four-legged rigs w/ planted feet, hand reach, shared twist joints & stride & orient warping
-- **Every target** GLB, glTF, FBX (w/ textures), VRM 1.0 & 0.x, USD & BVH, profiles for each engine, T pose or A pose output w/ armpit repair & a validator per profile; AI models run as consent downloads in their own environments, cloud services use your keys, & Local only is on by default
-- **Agent ready** `./formrig mcp` (or `formrig-engine mcp` in the installed app) serves every engine command over MCP on stdio for Claude Code, Codex & Cursor, w/ a `formrig-rigging` skill that rigs a character end to end
+## Features
 
-## Quick Start
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/formrig-skin.png" alt="The Skin tab after binding the horse, with the bind settings and a quality report scoring 100 with Binding, Bleed and Range of motion passing" width="100%">
+      <br><sub>A voxel bind and its quality report.</sub>
+      <h3>Bind and check</h3>
+      Per-part binding with four or eight influences, a report that scores the result, and range of motion cards for left and right limbs.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/formrig-export.png" alt="The Export tab listing GLB, glTF, VRM, Unity Humanoid and Unreal Mannequin with axis, unit and pose options below" width="100%">
+      <br><sub>Export profiles with axis, unit and pose options.</sub>
+      <h3>Every target</h3>
+      Export GLB, glTF, FBX, VRM, USD and BVH, with a profile and a validator per engine and a T pose or A pose output.
+    </td>
+  </tr>
+</table>
 
-### Requirements
+## Everything in the box
 
-Node 22, Python 3.12+ & Rust (the pinned 1.99.1 installs through `https://rustup.rs`). Linux desktop builds also need the WebKitGTK 4.1 development packages. `./formrig doctor` checks them.
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>Rig and skin</h4>
+      Humanoid · Quadruped · Bird · Multi-leg · Tentacle · Prop · Mechanical · Markers · Voxel, closest bone and heat bind · Weight paint · Delta mush · Dual quaternion
+    </td>
+    <td width="33%" valign="top">
+      <h4>Controls and motion</h4>
+      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains · Cloth grids · Lip sync · Retarget FBX, BVH and CMU clips
+    </td>
+    <td width="33%" valign="top">
+      <h4>Formats</h4>
+      Opens: GLB · glTF · FBX · OBJ · STL · PLY · VRM · BVH · Saves: GLB · glTF · FBX · VRM · BVH · Native: <code>.frig</code>
+    </td>
+  </tr>
+</table>
 
-### macOS & Linux
+## Built for agents
 
-```shell
-chmod +x formrig_oc_install formrig
-./formrig_oc_install
-./formrig
+178 commands live in one registry in `native/crates/frg-commands`; the window, the palette and the MCP server all call them.
+
+```sh
+./formrig mcp                    # MCP server on stdio for Claude Code, Codex and Cursor
 ```
 
-Desktop app:
+`.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. The `formrig-rigging` skill rigs a character end to end. See [`AGENTS.md`](AGENTS.md).
 
-```shell
-./formrig install-desktop
-./formrig desktop dev
-./build_app
+## Under the hood
+
+- **Engine:** a Rust workspace with one crate per area, exposed to Python as `frg_engine` (`native/`).
+- **Window:** vanilla TypeScript and Vite with a three.js viewport, 28 themes and 30 languages (`frontend/`).
+- **Service:** a FastAPI engine service on 127.0.0.1:8270 that hosts files, jobs and the AI adapters (`backend/`).
+
+## Download
+
+| Platform | Download | Release |
+|---|---|---|
+| macOS | [Download FormRig for macOS](https://formai.studio/get/formrig/macos) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
+| Windows | [Download FormRig for Windows](https://formai.studio/get/formrig/windows) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
+| Linux | [Download FormRig for Linux](https://formai.studio/get/formrig/linux) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
+
+All FormRig builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
+
+## Run it from source
+
+Prefer it in your browser, or want to contribute? Run the web UI straight from this repo.
+
+**Requires:** Node 22, Python 3.12+ and Rust 1.99.1 (pinned in `rust-toolchain.toml`). Linux desktop builds also need the WebKitGTK 4.1 development packages.
+
+```sh
+git clone git@github.com:nodemode-dev/formrig.git
+cd formrig
+./formrig_oc_install     # installs the backend, builds the engine, installs the frontend
+./formrig                # backend on 8270, web UI at http://localhost:5270
 ```
 
-### Windows
-
-```shell
-formrig_oc_install.bat
-formrig.bat
-```
-
-### Ports
+`./formrig desktop dev` opens the desktop window instead. On Windows use `formrig_oc_install.bat` and `formrig.bat`.
 
 | Service | URL | Notes |
 |---|---|---|
-| Frontend | http://localhost:5270 | Vite dev server, HMR on 5271, `server.host` false, `strictPort` |
-| Backend | http://127.0.0.1:8270 | FastAPI/uvicorn, local only; `./formrig serve` also serves the built interface here |
-
-### Bring-your-own AI models
-
-UniRig, SkinTokens, MagicArticulate & Puppeteer are recipes you install yourself bc of their licence conflicts; `recipes` lists them:
-
-```shell
-backend/venv/bin/python backend/adapters/byo/loader.py recipes
-backend/venv/bin/python backend/adapters/byo/loader.py install <id> --accept-license --accept-conflicts
-```
-
-## Configuration
+| Frontend | http://localhost:5270 | Vite dev server, HMR on 5271, `server.host` false |
+| Backend | http://127.0.0.1:8270 | FastAPI, local only; `./formrig serve` also serves the built interface |
 
 | Variable | Purpose |
 |---|---|
-| `FORMRIG_DATA_DIR` | where the engine keeps projects, models, received GoF files & settings (default `~/Formrig`) |
-| `FORMRIG_PORT` | the backend port (default 8270; the desktop app uses a free port) |
-| `FORMRIG_FRONTEND_PORT` | the Vite dev server port (default 5270, HMR one above) |
-| `FORMRIG_CLIPS` | a different folder for the motion clip library |
-| `FORMRIG_CORS_ORIGINS` | extra allowed origins for the backend, comma separated |
-| `FORMRIG_ACCESS_LOG` | `1` turns the uvicorn access log on |
-| `APPLE_SIGNING_IDENTITY` | optional: sign every binary of the macOS build made by `./build_app` |
+| `FORMRIG_DATA_DIR` | where projects, models, received files and settings live (default `~/Formrig`) |
+| `FORMRIG_PORT` | the backend port (default 8270) |
 
-Set them in the shell. No `.env` is read or committed; cloud keys go to the system password store.
+> [!IMPORTANT]
+> **Status:** early development. The Linux build has been run; the macOS and Windows bundles are configured but untested, local AI models were not run here, and real-GPU frame times are still open. See [`CHANGELOG.md`](CHANGELOG.md).
 
-## Architecture
+**Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to formcompiler. See [`BRANCHING.md`](BRANCHING.md) and [`AGENTS.md`](AGENTS.md).
 
-```
-formrig/
-├── native/                the Rust engine workspace: one crate per area (rig, skin, weights, control, drive, face, spring, retarget, export, ai ...)
-│   ├── crates/frg-commands  the single command registry read by the window, the palette & MCP
-│   └── crates/frg-py        the PyO3 module frg_engine
-├── backend/               the engine service (FastAPI): dispatch, files, jobs, AI adapter host, keys, GoF, the MCP server
-│   └── adapters/          AI model adapters & bring-your-own recipes
-├── frontend/              the interface (vanilla TS + Vite)
-│   ├── src/workspace/     viewport, inspector tabs, controls, skin & paint, face, motion, retarget, export, deform preview
-│   ├── src/shell/         Home, menus, title bar, status bar, session
-│   ├── src/ui/            dialogs, controls, icons, i18n tables in 30 languages
-│   └── src/styles/        tokens & stylesheets (tokens only, z-index from the scale)
-├── src-tauri/             the desktop shell (Tauri 2): splash, reveal, engine sidecar, `.frig` association
-├── setup/                 install, boot, freeze, desktop & i18n scripts behind ./formrig
-├── integrations/          Unity & Unreal GoF receivers
-├── .docs/wiki/            the GitHub wiki pages
-├── .github/workflows/     CI: typecheck, engine build & clippy, i18n check, wiki publish
-├── build_app              the desktop build, start to finish
-└── assets/                motion clips & the icon artwork (repo-level art; the build uses only formrig_icon.png)
-```
+## Repository
 
-## Platform status
+| Path | What it is |
+|---|---|
+| `native/` | Rust engine workspace and the command registry |
+| `frontend/` | Vite app: shell, three.js viewport, inspector tabs |
+| `backend/` · `src-tauri/` | FastAPI engine service · Tauri 2 desktop shell with the engine as a sidecar |
 
-The Linux desktop build is built & opened here; the macOS & Windows bundles, the system password stores on them, & `formrig-engine mcp` from those installs are configured but untested. Local AI models need an NVIDIA GPU & were not run here; cloud services were tested against a mock vendor only. The live deform preview, 60,000 vertices included, was measured under software rendering (about 300 to 660 ms a frame); a frame cost on a real GPU is still open.
+Docs: [`.docs/wiki`](.docs/wiki) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) · Contributing: [`BRANCHING.md`](BRANCHING.md)
 
-## Development
+## Maintainers
 
-Branch & release rules are in [BRANCHING.md](BRANCHING.md); docs live in [.docs/wiki](.docs/wiki/Home.md). Changes follow the family's rules: single-region hand edits, zero DOM flash, tokens only, no emoji, decisions & removed code in the `HASHOUT_LOG.md` of `frontend/`, `backend/`, `native/` & `src-tauri/`, & the deformer patent guardrails in `CLAUDE.md`. Commits are Conventional Commits as `nodemode-ai <mackin@nodemode.ai>` w/o attribution trailers. Project skills are `formrig-harness` & `formrig-rigging` in `.claude/skills` & `.agents/skills`.
+| Maintainer | Role |
+|---|---|
+| [@nodemode-ai](https://github.com/nodemode-ai) | Owner |
+| [@gbarnai](https://github.com/gbarnai) | Co-owner |
 
-## Status
+Code owners are set in [`.github/CODEOWNERS`](.github/CODEOWNERS).
 
-Early development, v0.13.0. Turns 1 to 8 built the planned app end to end, Turn 9 added advanced limbs, the live deform preview & weight tools, & Turn 10 added retarget & face pass 2, cloth grids & jiggle, FBX textures, the installed MCP entry & the Direct Delta Mush design-around. Turn 11 closed the open items w/ hand IK & orient warp, a quadruped pose bake & armpit repair, FABRIK drag & a scale channel, a lip-slit mouth & synthesised tongue, a binary deform preview w/ blend shapes & harmonic weight transfer; the armpit at 45 degrees on Michelle & Soldier, Soldier's mouth & real-GPU frame times stayed open. Turn 12 added the round trip from Unity & Unreal, paint layers, weight files & the blend mask, closed those armpit & mouth items w/ a fitted armpit & proportion-based mouth, corrected the rig name tables, & ran Rhubarb & an AppImage for real. Turn 13 applied the owner's add-on licence decisions (a headless MediaPipe w/ every licence part shown, Make-It-Animatable as a recipe that builds), added Add & Replace influences layers & Maya JSON weights, & fixed hard-edge returns, cloth snaps & the desktop hop; real-GPU frame times stay open. The owner's checks on real Mixamo & MPFB2 characters, real engines, GPUs & macOS & Windows machines are still to come.
+## License
 
-## Contributors
+FormRig is licensed under the Apache License 2.0 ([`LICENSE`](LICENSE), SPDX `Apache-2.0`). Copyright 2026 NodeAgentc, Inc. Third-party notices: [`NOTICE`](NOTICE), [`LICENSES.md`](LICENSES.md).
 
-- nodemode-ai · owner
-
-## Licensing
-
-Apache-2.0, Copyright 2026 NodeAgentc, Inc. See `LICENSE`, `NOTICE` & `LICENSES.md`.
+<sub>Screenshot content: a CC0 model from Poly Haven.</sub>
