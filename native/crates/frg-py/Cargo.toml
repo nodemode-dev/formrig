@@ -18,4 +18,4 @@ frg-commands.workspace = true
 frg-weights.workspace = true
 frg-drive.workspace = true
 serde_json.workspace = true
-pyo3 = { version = "0.29", features = ["extension-module", "abi3-py312"] }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py312"] }
