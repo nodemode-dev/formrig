@@ -2,6 +2,10 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.13.2 · 2026-11-04
+
+- Repository: the README follows the Form family template, with fresh screenshots in `docs/images`.
+
 ## 0.13.1 · 2026-11-03
 
 - Icons: the unified v3 app icon for the desktop icon set, the web favicon and the startup splash.
