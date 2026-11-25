@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -e
+export FORMRIG_CALLER_DIR="${FORMRIG_CALLER_DIR:-$PWD}"
 cd "$(dirname "$0")"
 usage() {
   ver="$(sed -n "s/^export const VERSION = '\(.*\)';$/\1/p" frontend/src/version.ts 2>/dev/null || true)"
@@ -21,7 +22,9 @@ usage: ./formrig [command] [options]
   desktop dev|build   run or bundle the desktop app; extra arguments such as --config FILE go to tauri
   app [flags]         build the installable desktop app start to finish (same as ./build_app)
   mcp                 formrig over MCP's stdio transport (backend/venv python, app.mcp_stdio)
+  agents install|sync set up Claude Code, Codex, Cursor and Antigravity to rig characters in plain language (install), or refresh the skills and agents/manifest.json (sync)
   i18n extract|check  collect the English interface strings, or check each language table against them
+  test [layer]        run the tests: interface (vitest), engine (pytest), native (cargo test), or all three when no layer is given
   doctor              check the toolchain, installs and ports
   clean [--all]       remove build output (--all also venv and node_modules)
   help                this text
@@ -61,7 +64,9 @@ case "$cmd" in
     [ -e "backend/$py" ] || { printf '[formrig] backend venv missing, run ./formrig install\n' >&2; exit 1; }
     cd backend
     exec "$py" -m app.mcp_stdio "$@" ;;
+  agents) exec python3 -I setup/agents.py "$@" ;;
   i18n) exec python3 -I setup/i18n.py "$@" ;;
+  test) exec setup/test "$@" ;;
   doctor) exec setup/doctor "$@" ;;
   clean) exec setup/clean "$@" ;;
   help|-h|--help) usage ;;

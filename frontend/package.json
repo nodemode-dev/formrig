@@ -1,7 +1,7 @@
 {
   "name": "formrig",
   "private": true,
-  "version": "0.13.2",
+  "version": "0.14.0",
   "description": "formrig · character rigging in the NodeMode style",
   "license": "Apache-2.0",
   "type": "module",
@@ -12,17 +12,22 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@tauri-apps/api": "2.12.5",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
     "three": "0.187.0"
   },
   "devDependencies": {
     "@types/three": "0.187.0",
+    "happy-dom": "21.0.4",
     "typescript": "7.0.2",
-    "vite": "8.3.8"
+    "vite": "8.3.8",
+    "vitest": "5.0.5"
   }
 }
