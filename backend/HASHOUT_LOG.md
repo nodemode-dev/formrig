@@ -2,6 +2,24 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-11-25 · DOCK (routers/terminal.py, services/terminal.py, services/agent_programs.py, services/claude_code.py, services/agent_lookup.py, requirements)
+
+- The engine half of the family dock, contract module 2.2.1 (`frontend/src/dock/CONTRACT.md`). `GET /api/dock` answers `contract`, `pty` and `tabs` (`shell`, `claude`, `codex`, `cursor`, `antigravity`; none without a PTY package). No Chat route: the dock has no Chat tab in FormRig, and `agents/manifest.json` lists the dock tabs without it.
+- Routes, all behind the window guard (`x-frg-window`; reads by `require_window_read`): `GET|POST /api/terminal`, `POST /api/terminal/{id}/restart`, `DELETE /api/terminal/{id}` (safe to repeat), `GET /api/agent/status`, `POST /api/agent/claude/open` (`prompt`, `resume`, `fresh`), `POST /api/agent/{kind}/open`. Sizes are clamped (10 to 500 columns, 4 to 200 rows), never refused. Codes the adapter maps: 403 refused, 409 not installed, 404 and 405 old engine, 503 no PTY.
+- The stream `WS /api/terminal/{id}/stream?ticket=` takes no window header (a browser socket cannot send one): it needs a ticket from `POST /api/window/ticket`, spent once and good for 30 s, and an origin of the window (`LocalGuard`, then `origin_ok`). Frames: text JSON `input` and `resize` in, the scrollback then output as text out, `{"type":"exit"}` as a binary frame; a closed tab answers 4404, a refusal 4403.
+- `services/terminal.py` runs the shell or program in ptyprocess (macOS, Linux) or pywinpty (Windows), keeps 256 KiB of scrollback, drops output for a reader more than 4000 chunks behind, and strips `FRG_WINDOW_TOKEN` and `FORMRIG_PARENT_PID` from the child's environment. ptyprocess 0.7.0 (ISC) and pywinpty 3.0.5 (MIT) added to the requirements; `LICENSES.md` and `NOTICE` list them.
+- Agent tabs: Claude Code gets a 0600 `--mcp-config` file in `<data>/AgentConfigs`, revoked when the tab closes; Codex and Cursor get their own config file in the agent folder (`<data>/Agent` or `FORMRIG_AGENT_DIR`) only when none of the person's is there; Antigravity gets the `formrig_tab` entry in `<data>/agent-tabs/antigravity/.agents/mcp_config.json`, every other entry kept, taken out on close. `services/agent_lookup.py` is the family's finder, copied and checked by hash by `./formrig agents sync --check`.
+- Checked in process by `tests/rb05/test_routers_terminal_dock.py`: every request exactly as `frontend/src/dock-adapter.ts` builds it is accepted with the window key and refused without it; both sides agreed, nothing in either was changed.
+
+## 2026-11-25 · TESTS (pytest.ini, requirements-test.txt, tests/conftest.py, tests/test_harness.py)
+
+- Asked for by the owner. pytest 9.2.0 and httpx 0.28.1 with the pins formmorpheus uses, development only, never frozen into the sidecar. `pytest.ini`: `testpaths = tests`, `pythonpath = .`, `-p no:cacheprovider`.
+- `tests/conftest.py` runs before any `app` import. It sets `FRG_WINDOW_TOKEN` to a 48 character random token, because `config` pops it at import; `window_headers` reads it back through `config.window_token()` under `window_guard.WINDOW_HEADER`. The clients talk to `http://127.0.0.1:8270`, a host `window_guard.allowed_hosts()` accepts while `FORMRIG_PORT` and `FORMRIG_FRONTEND_PORT` are unset, which the conftest ensures.
+- Isolation: `FORMRIG_DATA_DIR` (per test, through `data_dir`), `FORMRIG_DIST` (a missing folder, so nothing is mounted at `/`), `FORMSCULPT_GOF` (per test), `PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring` (so `services/secrets.py` keeps keys in the data folder file and the real password store is never read or written). Cleared: the port, CORS, desktop, clips, access log, Audio2Face SDK, parent pid, cloud key and base, agent folder and agent program overrides, and the sibling service variables of `routers/gof.py`.
+- `anon_client` carries no window key; the window routes refuse it with 403 and `REFUSAL`, as the app refuses any caller without the token. `/api/health`, `/api/version` and `/api/capabilities` have no window guard and answer it; `LocalGuard` still refuses a foreign host or a cross-site origin.
+- The client is made without `with`, so the lifespan (GoF return watcher, agent sweep, terminals) does not run unless a test enters it.
+- The service runs without `frg_engine` in the test venv; `engine.status()` reports native false. A test that needs the module uses `pytest.importorskip("frg_engine")`.
+
 ## v0.13.0 · ADDONS (app/addons, app/models, routers/{addons,models}.py, adapters/byo, LICENSES.md)
 
 - Owner questions 17 to 20 are applied by the parent's recommendation and are reversible: MediaPipe headless two-step install, Make-It-Animatable as a recipe, WTFPL accepted for user-downloaded add-ons, GCC runtime exception accepted in user-downloaded environments.
