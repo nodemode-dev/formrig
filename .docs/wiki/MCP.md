@@ -1,6 +1,6 @@
 # MCP
 
-FormRig has an MCP server over stdio. An agent such as Claude Code, Codex or Cursor can rig a character with the same commands the window uses. The server reads the engine's one command catalogue, so there is no second list to keep in step.
+FormRig has an MCP server over stdio. An agent such as Claude Code, Codex, Cursor or Antigravity can rig a character with the same commands the window uses. The server reads the engine's one command catalogue, so there is no second list to keep in step.
 
 ## Start it
 
@@ -38,7 +38,9 @@ The repository carries ready configuration:
 | Codex | `.codex/config.toml` |
 | Cursor | `.cursor/mcp.json` |
 
-Each starts `./formrig mcp` from the repository root. Two skills teach an agent how to work: `formrig-harness` (changing FormRig's own source) and `formrig-rigging` (rigging a character end to end), in both `.claude/skills/` and `.agents/skills/`.
+Antigravity reads one file for every project, `~/.gemini/config/mcp_config.json`. Run `./formrig agents install` to add formrig to it and to install the two skills; it also writes `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` in the folder you ran it from, keeps every other server already in those files and saves a `.bak` copy of a file before it changes it. `./formrig agents install --dry-run` shows what it would do without writing anything, and `./formrig agents sync` refreshes the skill copies and `agents/manifest.json` (add `--check` to only report drift). On Windows the Antigravity entry starts the backend venv's Python on `app/mcp_stdio.py` directly.
+
+Each of the repository files starts `./formrig mcp` from the repository root. Two skills teach an agent how to work: `formrig-harness` (changing FormRig's own source) and `formrig-rigging` (rigging a character end to end), in both `.claude/skills/` and `.agents/skills/`.
 
 The MCP server holds its own document in its own process. An open window has a separate document; load the same file in both, or save a `.frig` and open it in the window.
 
