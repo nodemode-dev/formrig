@@ -2,6 +2,17 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.14.0 · 2026-11-25
+
+- Terminal dock: the Form family dock (2.2.1) arrives, with terminals and Claude Code, Codex, Cursor and Antigravity tabs under View, its place reserved before first paint. The engine gains the terminal routes behind the window guard; a terminal size out of range is clamped.
+- Agents: `./formrig agents install` writes the MCP entries for Claude Code, Codex, Cursor and Antigravity and installs the skills; `agents sync` keeps the mirror and manifest in step.
+- Home: the family layout, with Open rig and Agents groups, Local only, a side panel you can resize and hide, and placeholder cards while lists load. Files dropped on Home are now imported, and its strings are translated in all 27 languages.
+- Tests: 849 interface tests (vitest), 874 engine, adapter and script tests (pytest) and integration tests in 23 native crates (cargo), run by `./formrig test` and in CI. `docs/TESTING.md` says how.
+- Repository: a code of conduct, a contributing guide and a security policy.
+- Menus: Alt, Alt with a letter and F10 typed in a terminal no longer open the app menus.
+- Fixed: a malformed model manifest is skipped instead of stopping discovery; a malformed joint or weights file is reported as a bad outcome; a bring-your-own recipe with bad licence notes is reported; repeated joint names stay unique; an unknown limb kind falls back to humanoid; a collapsed bone axis no longer carries the previous bone's rotation into the skinning texture.
+- New requirements: `@xterm/xterm` 6.0.0 and `@xterm/addon-fit` 0.11.0; `ptyprocess` and, on Windows, `pywinpty`. Recorded in `LICENSES.md` and `NOTICE`.
+
 ## 0.13.2 · 2026-11-04
 
 - Repository: the README follows the Form family template, with fresh screenshots in `docs/images`.
