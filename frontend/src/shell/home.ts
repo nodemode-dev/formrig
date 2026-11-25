@@ -3,6 +3,9 @@ import { el, q, setClass, setHidden, setText } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { brandMark } from '../ui/brand';
 import { t } from '../ui/i18n';
+import { loadPrefs } from '../ui/prefs';
+import { toast } from '../ui/toast';
+import { VERSION } from '../version';
 import { HomeFiles, type Tab } from './home-files';
 
 export interface HomeDeps {
@@ -15,7 +18,15 @@ export interface HomeDeps {
   can: (command: string) => boolean;
   run: (command: string) => void;
   template: (name: string) => void;
+  projectName: () => string;
+  ready: () => boolean;
+  agents: () => void;
+  drop: (files: File[]) => void;
+  onVisible?: (open: boolean) => void;
 }
+
+const NAV_W = 'formrig.homeNav';
+const NAV_HIDDEN = 'formrig.homeNavHidden';
 
 type Page = 'start' | 'recent' | 'projects' | 'outputs';
 
@@ -41,7 +52,8 @@ export class HomeScreen {
   private forced = false;
   private hadProject = false;
   private lastHas = false;
-  private readonly back: HTMLElement;
+  private readonly openGroup: HTMLElement;
+  private wasShown = false;
 
   constructor(host: HTMLElement, private readonly d: HomeDeps) {
     const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
@@ -49,40 +61,50 @@ export class HomeScreen {
     const cmdItem = (cmd: string, ic: string, label: string): string => `<button class="cv-home-nav-item" type="button" data-cmd="${cmd}">${icon(ic, 16)}<span>${label}</span></button>`;
     const key = (k: string): string => `<kbd class="cv-key">${mod}</kbd><kbd class="cv-key">${k}</kbd>`;
     const formats = FORMATS.map((f) => `<span class="cv-home-format">${f}</span>`).join('');
-    const tiles = TEMPLATES.map((tpl, i) => `<button class="cv-home-size" type="button" data-tpl="${i}"><span class="cv-home-size-box">${tpl.art}</span><span class="cv-home-size-name">${tpl.name}</span><span class="cv-home-size-meta">Empty rig</span></button>`).join('');
+    const tiles = TEMPLATES.map((tpl, i) => `<button class="cv-home-size" type="button" data-tpl="${i}"><span class="cv-home-size-box">${tpl.art}</span><span class="cv-home-size-body"><span class="cv-home-size-name">${tpl.name}</span><span class="cv-home-size-meta">Empty rig</span></span></button>`).join('');
     this.root.innerHTML = `<nav class="cv-home-nav" aria-label="Home">
-      <div class="cv-home-brand">${brandMark(18)}FormRig <span>by NodeMode</span></div>
+      <div class="cv-home-brand">${brandMark(26)}FormRig <span translate="no">by NodeMode</span></div>
       ${navItem('start', 'image', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Projects')}${navItem('outputs', 'download', 'Outputs')}
+      <div class="cv-home-open" hidden><div class="cv-home-nav-sep"></div><div class="cv-home-nav-title">Open rig</div><button class="cv-home-nav-item" type="button" data-back title="Back to Workspace">${icon('skeleton', 16)}<span class="cv-home-open-name" translate="no" data-no-i18n></span></button></div>
       <div class="cv-home-nav-sep"></div>
       <div class="cv-home-nav-title">Create</div>
       ${cmdItem('file.new', 'newFile', 'New rig')}${cmdItem('file.import', 'import', 'Import character')}${cmdItem('file.open', 'folderOpen', 'Open project')}
-      <div class="cv-home-nav-foot"><button class="cv-home-nav-item cv-home-back" type="button" data-back hidden>${icon('chevronLeft', 16)}<span>Back to Workspace</span></button>${cmdItem('app.settings', 'settings', 'Preferences')}${cmdItem('app.about', 'info', 'About')}</div>
+      <div class="cv-home-nav-sep"></div>
+      <div class="cv-home-nav-title">Agents</div>
+      <button class="cv-home-nav-item" type="button" data-a="agents">${icon('agent', 16)}<span translate="no">Claude Code, Codex, Cursor, Antigravity</span></button>
+      <div class="cv-home-nav-foot">
+        <button class="cv-home-nav-item" type="button" data-a="local" title="Your rigs stay on this computer">${icon('cloudOff', 16)}<span>Local only</span></button>
+        ${cmdItem('app.settings', 'settings', 'Preferences')}${cmdItem('app.about', 'info', 'About')}
+        <div class="cv-home-version"><span>Version</span> <span translate="no">${VERSION}</span></div>
+      </div>
     </nav>
-    <div class="cv-home-main">
+    <div class="cv-home-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel"></div>
+    <button class="cv-home-nav-hide" type="button" title="Hide the side panel" aria-label="Hide the side panel">${icon('chevronLeft', 14)}</button>
+    <button class="cv-home-nav-show" type="button" title="Show the side panel" aria-label="Show the side panel">${icon('chevronRight', 14)}</button>
+    <div class="cv-home-main" tabindex="-1">
       <div class="cv-home-narrow">${navItem('start', 'image', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Projects')}${navItem('outputs', 'download', 'Outputs')}</div>
       <div class="cv-home-page" data-page="start">
-        <div class="cv-home-head"><div><h1 class="cv-home-title"></h1><p class="cv-home-sub">Open a character or a project, or start a new rig.</p></div></div>
+        <div class="cv-home-head"><div><h1 class="cv-home-title"></h1><p class="cv-home-sub">Open a character or a project, or start a new rig.</p></div><div class="cv-home-head-actions"><button class="cv-btn" type="button" data-cmd="file.open" aria-keyshortcuts="${mod === 'Ctrl' ? 'Control' : 'Meta'}+O">${icon('folderOpen', 14)}Open project</button><button class="cv-btn" type="button" data-cmd="file.new" aria-keyshortcuts="${mod === 'Ctrl' ? 'Control' : 'Meta'}+N">${icon('newFile', 14)}New rig</button></div></div>
         <div class="cv-home-hero">
           <span class="cv-home-hero-icon">${icon('skeleton', 26)}</span>
           <div class="cv-home-hero-text"><div class="cv-home-hero-title">Start from a character</div>
             <div class="cv-home-hero-sub">Drop a character or a mesh anywhere in the window to open it. Projects open with the skeleton, skin and controls still editable.</div>
             <div class="cv-home-formats">${formats}</div></div>
           <div class="cv-home-hero-actions">
-            <button class="cv-home-action is-primary" type="button" data-cmd="file.new">${icon('newFile', 16)}<span class="cv-home-label">New rig</span>${key('N')}</button>
-            <button class="cv-home-action" type="button" data-cmd="file.import">${icon('import', 16)}<span class="cv-home-label">Import character...</span>${key('I')}</button>
-            <button class="cv-home-action" type="button" data-cmd="file.open">${icon('folderOpen', 16)}<span class="cv-home-label">Open project...</span>${key('O')}</button>
+            <button class="cv-home-action is-primary" type="button" data-cmd="file.import">${icon('import', 16)}<span class="cv-home-label">Import character...</span>${key('I')}</button>
+            <button class="cv-home-action is-ghost" type="button" data-a="agents">${icon('agent', 16)}<span class="cv-home-label">Use your agent</span></button>
           </div>
         </div>
         <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">Received</h2></div><div class="cv-home-slot" data-slot="received"></div></section>
         <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">Recent</h2><button class="cv-btn cv-btn-ghost" type="button" data-v="recent">See all</button></div><div class="cv-home-slot" data-slot="start"></div></section>
-        <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">New rig</h2></div><div class="cv-home-sizes">${tiles}</div></section>
+        <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">New rig</h2><span class="cv-home-section-meta">Each starts a rig on the character you have open</span></div><div class="cv-home-sizes">${tiles}</div></section>
       </div>
       <div class="cv-home-page" data-page="recent" hidden><div class="cv-home-head"><div><h1 class="cv-home-title">Recent</h1><p class="cv-home-sub">Characters and projects you opened or saved, newest first.</p></div></div><div class="cv-home-slot" data-slot="recent"></div></div>
       <div class="cv-home-page" data-page="projects" hidden><div class="cv-home-head"><div><h1 class="cv-home-title">Projects</h1><p class="cv-home-sub">Rigs you saved as FormRig projects.</p></div></div><div class="cv-home-slot" data-slot="projects"></div></div>
       <div class="cv-home-page" data-page="outputs" hidden><div class="cv-home-head"><div><h1 class="cv-home-title">Outputs</h1><p class="cv-home-sub">Characters you exported, newest first.</p></div></div><div class="cv-home-slot" data-slot="outputs"></div></div>
     </div>`;
-    this.back = q(this.root, '[data-back]');
-    const deps = { items: d.items, openPath: d.openPath, removeRecent: d.removeRecent };
+    this.openGroup = q(this.root, '.cv-home-open');
+    const deps = { items: d.items, openPath: d.openPath, removeRecent: d.removeRecent, ready: d.ready };
     const count = (v: Page) => (n: number): void => { for (const c of Array.from(this.root.querySelectorAll(`[data-v="${v}"] .cv-home-count`))) setText(c, String(n)); };
     const mount = (slot: Page, files: HomeFiles): void => { q(this.root, `[data-slot="${slot}"]`).appendChild(files.root); this.pages.set(slot, files); };
     mount('start', new HomeFiles(deps, { fixed: 'recent', limit: 8, compact: true, onCount: count('recent') }));
@@ -96,14 +118,73 @@ export class HomeScreen {
       if (v) { this.show(v); return; }
       const cmd = target.closest<HTMLElement>('[data-cmd]')?.dataset.cmd;
       if (cmd) { this.d.run(cmd); return; }
+      const a = target.closest<HTMLElement>('[data-a]')?.dataset.a;
+      if (a === 'agents') { this.d.agents(); return; }
+      if (a === 'local') { toast(t('Your characters, projects and exports stay in your FormRig folder on this computer.')); return; }
       const tpl = target.closest<HTMLElement>('[data-tpl]')?.dataset.tpl;
       if (tpl !== undefined) this.d.template(TEMPLATES[Number(tpl)].name);
     });
+    const hero = q(this.root, '.cv-home-hero');
+    const files = (e: DragEvent): boolean => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+    this.root.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+    this.root.addEventListener('drop', (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      setClass(hero, 'is-drag-over', false);
+      const list = Array.from(e.dataTransfer?.files ?? []);
+      if (list.length) this.d.drop(list);
+    });
+    hero.addEventListener('dragover', (e) => { if (files(e)) setClass(hero, 'is-drag-over', true); });
+    hero.addEventListener('dragleave', (e) => { if (!hero.contains(e.relatedTarget as Node | null)) setClass(hero, 'is-drag-over', false); });
     host.appendChild(this.root);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.forced && this.d.hasProject()) { this.forced = false; this.sync(); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && this.forced && this.d.hasProject() && !this.root.hidden) { this.forced = false; this.sync(); } });
+    this.sidePanel();
     this.paint();
     this.refresh();
     this.sync();
+  }
+
+  private sidePanel(): void {
+    const root = this.root;
+    const bar = q(root, '.cv-home-resizer');
+    const save = (): void => {
+      try {
+        localStorage.setItem(NAV_W, root.style.getPropertyValue('--cv-home-nav-w'));
+        localStorage.setItem(NAV_HIDDEN, root.classList.contains('is-nav-hidden') ? '1' : '0');
+      } catch { return; }
+    };
+    const hide = (on: boolean): void => {
+      setClass(root, 'is-nav-hidden', on);
+      save();
+      q(root, on ? '.cv-home-nav-show' : '.cv-home-nav-hide').focus();
+    };
+    try {
+      const w = localStorage.getItem(NAV_W);
+      if (w) root.style.setProperty('--cv-home-nav-w', w.trim());
+      if (localStorage.getItem(NAV_HIDDEN) === '1') root.classList.add('is-nav-hidden');
+    } catch { void 0; }
+    q(root, '.cv-home-nav-hide').addEventListener('click', () => hide(true));
+    q(root, '.cv-home-nav-show').addEventListener('click', () => hide(false));
+    bar.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const x0 = e.clientX;
+      const start = q(root, '.cv-home-nav').getBoundingClientRect().width || 232;
+      bar.classList.add('is-dragging');
+      const mv = (ev: PointerEvent): void => {
+        const raw = start + ev.clientX - x0;
+        const collapse = raw < 120;
+        if (root.classList.contains('is-nav-hidden') !== collapse) setClass(root, 'is-nav-hidden', collapse);
+        if (!collapse) root.style.setProperty('--cv-home-nav-w', `${Math.round(Math.max(180, Math.min(420, raw)))}px`);
+      };
+      const up = (): void => {
+        bar.classList.remove('is-dragging');
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+        save();
+      };
+      window.addEventListener('pointermove', mv);
+      window.addEventListener('pointerup', up);
+    });
   }
 
   private paint(): void {
@@ -119,6 +200,8 @@ export class HomeScreen {
       const ok = this.d.can(b.dataset.cmd ?? '');
       if (b.disabled === ok) b.disabled = !ok;
     }
+    setHidden(q(this.root, '[data-a="local"]'), !loadPrefs().localOnly);
+    setText(q(this.root, '.cv-home-open-name'), this.d.projectName());
   }
 
   get isShown(): boolean { return !this.root.hidden; }
@@ -137,6 +220,8 @@ export class HomeScreen {
     const on = this.forced || (!has && (this.hadProject ? this.d.afterClose() : this.d.autoShow()));
     if (on && this.root.hidden) { this.paint(); this.refresh(); }
     setHidden(this.root, !on);
-    setHidden(this.back, !has);
+    setHidden(this.openGroup, !has);
+    setClass(document.body, 'nm-home', on);
+    if (on !== this.wasShown) { this.wasShown = on; this.d.onVisible?.(on); }
   }
 }
