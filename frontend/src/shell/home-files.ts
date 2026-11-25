@@ -148,7 +148,7 @@ export class HomeFiles {
 
   private row(i: Row): HTMLElement {
     const n = el(`<div class="cv-hf-item" role="listitem">
-      <button class="cv-hf-open" type="button"><span class="cv-hf-thumb"><span class="cv-hf-glyph">${icon('fileModel', 24)}</span></span><span class="cv-hf-name"></span><span class="cv-hf-kind"></span><span class="cv-hf-when"></span></button>
+      <button class="cv-hf-open" type="button"><span class="cv-hf-thumb"><span class="cv-hf-glyph">${icon('fileModel', 24)}</span></span><span class="cv-hf-name" translate="no"></span><span class="cv-hf-kind"></span><span class="cv-hf-when"></span></button>
       <button class="cv-hf-remove" type="button" title="Remove from Recent" aria-label="Remove from Recent">${icon('close', 12)}</button>
     </div>`);
     this.fillRow(n, i);
