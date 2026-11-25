@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.14.1 · 2026-11-25
+
+- Home: an open terminal dock is no longer covered by Home; Home ends above it.
+- Home: file names in the lists are no longer translated when a language other than English is chosen.
+- Adapters: a bundled recipe whose manifest is not an object, or whose licence notes are malformed, is left out instead of stopping the recipe list.
+- Native tests: two tests build their document in one expression, so `cargo clippy --all-targets -D warnings` passes again.
+- Checked: the dock and Home were run in Chrome against the live engine, also with the CPU and network throttled: nothing shifts when the dock opens, and Alt, Alt with a letter and F10 typed in a terminal open no menus.
+
 ## 0.14.0 · 2026-11-25
 
 - Terminal dock: the Form family dock (2.2.1) arrives, with terminals and Claude Code, Codex, Cursor and Antigravity tabs under View, its place reserved before first paint. The engine gains the terminal routes behind the window guard; a terminal size out of range is clamped.

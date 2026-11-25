@@ -1,6 +1,6 @@
 # formrig
 
-Character rigging app of the Form family, by NodeMode: Rust engine workspace (`native/`), vanilla TypeScript and Vite frontend, Python and FastAPI service, Tauri 2 shell. Version 0.14.0 imports a character model, checks it, places markers, builds a skeleton and skin, adds controls, a face rig, shapes and secondary motion, adopts and retargets rigs, runs AI rigging models and exports for game engines. Bundle id `ai.nodemode.formrig`, project file `.frig`.
+Character rigging app of the Form family, by NodeMode: Rust engine workspace (`native/`), vanilla TypeScript and Vite frontend, Python and FastAPI service, Tauri 2 shell. Version 0.14.1 imports a character model, checks it, places markers, builds a skeleton and skin, adds controls, a face rig, shapes and secondary motion, adopts and retargets rigs, runs AI rigging models and exports for game engines. Bundle id `ai.nodemode.formrig`, project file `.frig`.
 
 ## Layout
 
