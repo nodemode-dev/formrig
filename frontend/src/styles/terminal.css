@@ -7,3 +7,5 @@
 :root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-app > .cv-main { grid-area: 2 / 1; }
 :root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-app > .ft-dock { grid-area: 2 / 2; }
 :root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-app > .cv-status { grid-row: 3; }
+:root[data-ft-dock="open"]:not([data-ft-dock-side="right"]) .cv-home { bottom: calc(var(--ft-dock-h) + var(--cv-status-h)); }
+:root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-home { right: var(--ft-dock-w); bottom: var(--cv-status-h); }
