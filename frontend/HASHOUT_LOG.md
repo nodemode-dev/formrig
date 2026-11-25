@@ -426,3 +426,7 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 - Received edits: value cells are two line clamped with wrap anywhere and a reserved two line row height, full text in the title; fixes the cut `12,473 of 12,473 · by vertex number` and long joint names. New line for `rows.twins_following`.
 - Strings are English keys through `t()`; `ui/i18n/en.ts` does not exist in this tree, so the new keys are listed in the report for the parent.
 - Measured at 4x throttle on 8940 and 5940, Xbot and Michelle: zero console errors; zero layout shift after load except the inner row move when a layer is added above Base (0.0002); Maya XML and JSON export then auto import 12,473 vertices matched. Removed code: none.
+
+## v0.13.2 · the Tauri CLI is a dev dependency
+
+- `@tauri-apps/cli` 2.12.5 (exact pin, Apache-2.0 OR MIT, build only, the same 2.12.5 as the `tauri` crate in `src-tauri/Cargo.lock`) is in `devDependencies`. `setup/desktop_build` and `desktop_build.bat` call `frontend/node_modules/.bin/tauri`, and `install_desktop` runs `npm install` expecting it, but the package was never listed, so `./formrig desktop build` stopped on a clean checkout ("the Tauri CLI did not install" on Windows, "No such file or directory" elsewhere). That is how formcompiler's first build of 0.13.2 failed on all four platforms (2026-11-23).
