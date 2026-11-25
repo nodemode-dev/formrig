@@ -175,7 +175,10 @@ def recipes() -> list[dict]:
             m = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if not isinstance(m, dict):
+            continue
         notes = m.get("licence_notes") or []
+        notes = [n for n in notes if isinstance(n, dict) and isinstance(n.get("text"), str)] if isinstance(notes, list) else []
         out.append({"id": folder.name, "name": m.get("name"), "task": m.get("task"), "conflicts": [n["text"] for n in notes if n.get("severity") == "conflict"], "source_builds": m.get("source_builds") or [], "notes": notes})
     return out
 
