@@ -75,6 +75,19 @@
       mo.observe(root, { childList: true });
     }
   }
+  try {
+    var dv = localStorage.getItem('formrig.dock'), dk = dv ? JSON.parse(dv) : null;
+    if (!dk || typeof dk !== 'object') dk = {};
+    var iw = window.innerWidth, ih = window.innerHeight, maxW = Math.min(iw * 0.6, iw - 440);
+    var dh = Math.round(Math.max(140, Math.min(ih * 0.7, typeof dk.h === 'number' ? dk.h : 280)));
+    var dw = Math.round(Math.max(460, Math.min(maxW, typeof dk.w === 'number' ? dk.w : 460)));
+    root.setAttribute('data-ft-dock', dk.open === true ? 'open' : 'closed');
+    root.setAttribute('data-ft-dock-side', dk.side === 'right' && iw >= 900 && maxW >= 460 ? 'right' : 'bottom');
+    root.setAttribute('data-ft-dock-h', String(dh));
+    root.setAttribute('data-ft-dock-w', String(dw));
+    root.style.setProperty('--ft-dock-size', dh + 'px');
+    root.style.setProperty('--ft-dock-wsize', dw + 'px');
+  } catch (e) {}
 })();
   </script>
   <link rel="stylesheet" href="/src/styles/fonts.css">
@@ -84,6 +97,9 @@
   <link rel="stylesheet" href="/src/styles/workspace.css">
   <link rel="stylesheet" href="/src/styles/light-mode.css">
   <link rel="stylesheet" href="/src/styles/scrollbars.css">
+  <link rel="stylesheet" href="/src/styles/dock-tokens.css">
+  <link rel="stylesheet" href="/src/dock/dock.css">
+  <link rel="stylesheet" href="/src/styles/terminal.css">
 </head>
 <body>
   <div id="app"></div>
