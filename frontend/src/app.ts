@@ -5,7 +5,7 @@ import { CaptionButtons } from './ui/caption-buttons';
 import { Commands, engineCommands } from './ui/commands';
 import { CommandPalette } from './ui/command-palette';
 import { Dialog, anyDialogOpen, askSaveChanges } from './ui/dialogs';
-import { el, q, revealApp, setText } from './ui/dom';
+import { el, isMac, q, revealApp, setText } from './ui/dom';
 import { enhanceAllSelects } from './ui/dropdown';
 import { brandMark } from './ui/brand';
 import { language, onLanguage, t } from './ui/i18n';
@@ -29,6 +29,8 @@ import { Session } from './shell/session';
 import { StatusBar } from './shell/statusbar';
 import { TitleBar } from './shell/titlebar';
 import { registerWindowCommands } from './shell/window-commands';
+import { Dock } from './dock/dock';
+import { dockAvailability, formrigDock, reserveDock } from './dock-adapter';
 
 const SHELL = '<div class="cv-app"><header class="cv-titlebar"></header><main class="cv-main"><div class="cv-stage" data-region="workspace"></div></main><footer class="cv-status"></footer></div>';
 const FONT_BASE = [9, 10, 11, 12, 13, 14, 16, 18];
@@ -128,6 +130,10 @@ export function startApp(): void {
     can: (id) => { const c = commands.get(id); return !!c && commands.enabled(c); },
     run: (id) => { commands.run(id); },
     template: (name) => { void applyTile(name); },
+    projectName: () => session.name(),
+    ready: () => loaded || link === 'down',
+    agents: () => { if (commands.get('app.agents')) commands.run('app.agents'); else settings.show('Plugins'); },
+    drop: (list) => { void files.importFile(list[0]); },
   });
 
   const applyTile = async (name: string): Promise<void> => {
@@ -164,6 +170,27 @@ export function startApp(): void {
     }),
   );
 
+  reserveDock();
+  const dock: Dock<'antigravity'> = new Dock(formrigDock({
+    context: () => (summary && (summary.meshes.length > 0 || summary.path) ? `FormRig window: character "${summary.name || session.name()}"${summary.path ? ` (${summary.path})` : ''}, ${summary.skeleton?.joints.length ?? 0} joints` : 'FormRig window: no character open'),
+    openSettings: () => settings.show('Plugins'),
+    layerOpen: () => anyDialogOpen(),
+    firstRun: () => !home.isShown && !anyDialogOpen(),
+  }));
+  dock.onChange = () => native?.refresh();
+  dock.mount(app, q(app, '.cv-status'));
+  onEngineLink((state) => { if (state === 'up') void dockAvailability().then((changed) => { if (changed) dock.refresh(); }); });
+  commands.add(
+    { id: 'view.terminal', label: 'Terminal', icon: 'terminal', keys: ['Mod+`'], checked: () => dock.isOpen(), run: () => dock.toggle() },
+    { id: 'view.new_terminal', label: 'New Terminal', icon: 'terminal', run: () => void dock.newTerminal() },
+    { id: 'view.claude_code', label: 'Claude Code', icon: 'agent', keys: ['Mod+Shift+`'], run: () => void dock.show('claude') },
+  );
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || anyDialogOpen() || e.code !== 'Backquote' || !e.shiftKey || e.altKey || !(isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
+    e.preventDefault();
+    commands.run('view.claude_code');
+  });
+
   registerWindowCommands({
     commands, layout, session,
     openSettings: (s) => settings.show(s),
@@ -176,7 +203,7 @@ export function startApp(): void {
   });
   applyShortcuts(commands);
 
-  new MenuBar(q(app, '.cv-menubar'), commands, menus());
+  new MenuBar(q(app, '.cv-menubar'), commands, menus(), (e) => dock.keeps(e));
   if (wantsNativeMenus()) {
     native = new NativeMenus(commands, menus);
     void native.build().catch(() => undefined);

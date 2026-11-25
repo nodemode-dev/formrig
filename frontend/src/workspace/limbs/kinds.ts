@@ -47,7 +47,7 @@ export const KIND_SPEC: Record<string, KindSpec> = {
 export const KIND_KEYS = Object.keys(KIND_SPEC);
 
 export function specOf(kind: string): KindSpec {
-  return KIND_SPEC[kind] ?? KIND_SPEC.humanoid;
+  return Object.hasOwn(KIND_SPEC, kind) ? KIND_SPEC[kind] : KIND_SPEC.humanoid;
 }
 
 export function templateFor(kind: string, extra?: Partial<RigTemplate>): RigTemplate {

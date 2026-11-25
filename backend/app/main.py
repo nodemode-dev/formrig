@@ -12,6 +12,9 @@ from app.core.local_guard import LocalGuard
 from app.routers import addons, agent, audio, cloud, engine, events, export, face, files, gof, library, models, system
 from app.services import events as bus
 from app.services import gof_return
+from app.routers import terminal
+from app.services import claude_code
+from app.services import terminal as terminals
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -24,8 +27,12 @@ async def lifespan(_: FastAPI):
     quiet_log.install()
     bus.bind(asyncio.get_running_loop())
     gof_return.start()
+    claude_code.sweep()
+    terminals.bind(asyncio.get_running_loop())
     yield
     gof_return.stop()
+    terminals.close_all()
+    claude_code.revoke_all()
 
 
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
@@ -46,6 +53,7 @@ app.include_router(audio.router, prefix="/api/audio")
 app.include_router(audio.lipsync_router, prefix="/api/lipsync")
 app.include_router(gof.router, prefix="/api/gof")
 app.include_router(agent.router, prefix="/api")
+app.include_router(terminal.router)
 
 dist = config.dist_dir()
 if dist is not None:

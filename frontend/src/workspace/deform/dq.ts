@@ -52,7 +52,7 @@ export class DqBuffer {
         basis.makeBasis(a, b, c);
         q.setFromRotationMatrix(basis).normalize();
       }
-      if (flag === 1 && la < 1e-12) q.identity();
+      if (la < 1e-12 || lb < 1e-12 || lc < 1e-12) q.identity();
       scaled += flag;
       dual.set(e[12] as number, e[13] as number, e[14] as number, 0).multiply(q);
       const o = ((i / DQ_PER_ROW | 0) * DQ_WIDTH + (i % DQ_PER_ROW) * 3) * 4;

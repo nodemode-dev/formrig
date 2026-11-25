@@ -184,7 +184,7 @@ export class MenuBar {
   private readonly bars: Array<{ btn: HTMLButtonElement; menu: PopupMenu; def: MenuDef }> = [];
   private openIndex = -1;
 
-  constructor(host: HTMLElement, commands: Commands, defs: MenuDef[]) {
+  constructor(host: HTMLElement, commands: Commands, defs: MenuDef[], private readonly kept: (e: Event) => boolean = () => false) {
     for (const def of defs) {
       const btn = el<HTMLButtonElement>('<button class="cv-menu-btn" type="button" aria-haspopup="menu"></button>');
       setText(btn, t(def.label));
@@ -250,6 +250,7 @@ export class MenuBar {
   }
 
   private key(e: KeyboardEvent): void {
+    if (this.openIndex < 0 && this.kept(e)) { this.altLone = false; return; }
     const stop = (): void => { e.preventDefault(); e.stopPropagation(); };
     const mac = /Mac/.test(navigator.platform);
     if (e.key === 'Alt') {
