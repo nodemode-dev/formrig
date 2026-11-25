@@ -53,8 +53,7 @@ fn unit_state_round_trips_and_refuses_a_bad_factor() {
 
 #[test]
 fn world_matrices_compose_parent_translations() {
-    let mut doc = Document::default();
-    doc.nodes = vec![node("root", None, [1.0, 0.0, 0.0]), node("child", Some(0), [0.0, 2.0, 0.0]), node("leaf", Some(1), [0.0, 0.0, 3.0])];
+    let doc = Document { nodes: vec![node("root", None, [1.0, 0.0, 0.0]), node("child", Some(0), [0.0, 2.0, 0.0]), node("leaf", Some(1), [0.0, 0.0, 3.0])], ..Document::default() };
     let world = doc.world_matrices();
     assert_eq!(world[2].w_axis.truncate().to_array(), [1.0, 2.0, 3.0]);
     assert_eq!(doc.roots(), vec![0]);
@@ -76,8 +75,7 @@ fn bounds_place_an_unskinned_mesh_by_its_node_and_an_empty_document_has_none() {
 
 #[test]
 fn validate_refuses_an_index_outside_the_vertices_and_a_node_pointing_outside() {
-    let mut doc = Document::default();
-    doc.meshes = vec![Mesh { positions: vec![[0.0; 3]; 3], indices: vec![0, 1, 3], ..Mesh::default() }];
+    let mut doc = Document { meshes: vec![Mesh { positions: vec![[0.0; 3]; 3], indices: vec![0, 1, 3], ..Mesh::default() }], ..Document::default() };
     assert!(doc.validate().is_err());
     doc.meshes[0].indices = vec![0, 1, 2];
     assert!(doc.validate().is_ok());
