@@ -442,3 +442,7 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 - **Version sites.** `tests/unit/version.test.ts` reads `src/version.ts` and holds equal to it: `package.json` and both lock fields, `backend/app/__init__.py`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and its lock entry `formrig`, `native/Cargo.toml` `[workspace.package]` and every `frg-*` entry of `native/Cargo.lock`, the `CHANGELOG.md` head and the README badge. The adapter manifests carry their own protocol versions, not the app's, and are left out.
 - **The lock file** was written with `--legacy-peer-deps`, as in formmorpheus; `npm ci` from it was run in an empty folder and installs cleanly, and `npm audit` finds nothing.
 - **Type check.** `tsconfig.json` still includes `src` only, so `tsc --noEmit` does not read the tests.
+
+## v0.13.2 · the Tauri CLI is a dev dependency
+
+- `@tauri-apps/cli` 2.12.5 (exact pin, Apache-2.0 OR MIT, build only, the same 2.12.5 as the `tauri` crate in `src-tauri/Cargo.lock`) is in `devDependencies`. `setup/desktop_build` and `desktop_build.bat` call `frontend/node_modules/.bin/tauri`, and `install_desktop` runs `npm install` expecting it, but the package was never listed, so `./formrig desktop build` stopped on a clean checkout ("the Tauri CLI did not install" on Windows, "No such file or directory" elsewhere). That is how formcompiler's first build of 0.13.2 failed on all four platforms (2026-11-23).

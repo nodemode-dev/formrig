@@ -23,6 +23,26 @@ sign_engine() {
   for f in "${files[@]}"; do codesign --verify "$f" || frg_die "engine file failed its signature check: $f"; done
   frg_say "engine signed: ${#files[@]} Mach-O files, $signed signed here, $kept already signed by PyInstaller"
 }
+flatten_engine() {
+  local dir="$1" fw="$1/_internal/Python.framework" lib="$1/_internal/Python" link f
+  if [ -d "$fw" ]; then
+    [ -f "$fw/Python" ] || frg_die "Python.framework has no Python library: $fw"
+    rm -f "$lib"
+    cp "$fw/Python" "$lib"
+    rm -rf "$fw"
+    codesign --force --sign - "$lib"
+  fi
+  while IFS= read -r link; do
+    cp -RL "$link" "$link.flat" && rm -f "$link" && mv "$link.flat" "$link"
+  done < <(find "$dir" -type l)
+  [ -z "$(find "$dir" -type l | head -1)" ] || frg_die "engine still holds symbolic links after flattening: $dir"
+  f="$(find "$dir" -name '*.framework' | head -1)"
+  [ -z "$f" ] || frg_die "engine holds a .framework that cannot ship as Tauri resources: $f"
+  while IFS= read -r f; do
+    [ "$f" = "$lib" ] && continue
+    if file -b "$f" | grep -q 'Mach-O' && otool -L "$f" | grep -q 'Python.framework'; then frg_die "$f links Python.framework, which the engine no longer ships"; fi
+  done < <(find "$dir" -type f)
+}
 frg_venv
 python -c "import PyInstaller" 2>/dev/null || frg_die "PyInstaller missing, run ./formrig install-desktop"
 triple="$(frg_target_triple)" || frg_die "rustc not found; install Rust or set FRG_TARGET"
@@ -61,6 +81,7 @@ if [ "$mode" = --onedir ]; then
   out="$FRG_ROOT/src-tauri/engine"
   rm -rf "$out"
   cp -R dist-engine/formrig-engine "$out"
+  flatten_engine "$out"
   [ -z "${APPLE_SIGNING_IDENTITY:-}" ] || sign_engine "$out"
   "$out/formrig-engine" --selfcheck
   frg_say "engine folder ready: $out"
