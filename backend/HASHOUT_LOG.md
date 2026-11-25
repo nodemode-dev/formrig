@@ -2,6 +2,10 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## v0.13.2 · FREEZE (setup/freeze_backend)
+
+- `flatten_engine` runs on the macOS one-folder engine before `sign_engine`. Tauri copies resources one file at a time, so a linked file arrives as a plain copy and a linked folder is left out. PyInstaller links `_internal/Python` and `Python.framework/Python` to the framework's library, and a copy of a framework library keeps a signature bound to that framework, so Apple's notary rejects both ("The signature of the binary is invalid"; seen on FormCraft's first formcompiler build, 2026-11-23, whose freeze matched this one). The function copies the library to `_internal/Python`, removes the framework, replaces every link with a copy, and refuses an engine that still holds a link, a `.framework` or a Mach-O linking `Python.framework`. It is FormVis's `flatten_engine` with `frg_die`.
+
 ## v0.13.0 · ADDONS (app/addons, app/models, routers/{addons,models}.py, adapters/byo, LICENSES.md)
 
 - Owner questions 17 to 20 are applied by the parent's recommendation and are reversible: MediaPipe headless two-step install, Make-It-Animatable as a recipe, WTFPL accepted for user-downloaded add-ons, GCC runtime exception accepted in user-downloaded environments.
