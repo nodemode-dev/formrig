@@ -3,3 +3,5 @@ uvicorn[standard]
 python-multipart
 maturin
 keyring==25.7.0
+ptyprocess==0.7.0
+pywinpty==3.0.5; sys_platform == "win32"

@@ -463,11 +463,17 @@ def read_mesh_glb(path: Path) -> dict:
 
 def unique_names(names: list[str]) -> list[str]:
     used: dict[str, int] = {}
+    taken: set[str] = set()
     out = []
     for i, raw in enumerate(names):
         base = re.sub(r"\s+", "_", str(raw).strip()) or f"joint_{i}"
         used[base] = used.get(base, 0) + 1
-        out.append(base if used[base] == 1 else f"{base}_{used[base]}")
+        name = base if used[base] == 1 else f"{base}_{used[base]}"
+        while name in taken:
+            used[base] += 1
+            name = f"{base}_{used[base]}"
+        taken.add(name)
+        out.append(name)
     return out
 
 

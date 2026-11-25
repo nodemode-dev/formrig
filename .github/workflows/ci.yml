@@ -76,6 +76,39 @@ jobs:
       - run: venv/bin/python -m compileall -q app formrig_engine.py
       - run: venv/bin/python formrig_engine.py --selfcheck
 
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - name: Interface tests
+        run: npm test
+        working-directory: frontend
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements-test.txt
+      - run: python -m pip install -r backend/requirements-test.txt
+      - name: Engine tests
+        run: python -m pytest
+        working-directory: backend
+      - name: Rust 1.99.1 (pinned in rust-toolchain.toml)
+        run: rustup toolchain install 1.99.1 && rustc --version
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - name: Native tests
+        run: cargo test --workspace --locked
+        working-directory: native
+
   desktop-shell:
     runs-on: ubuntu-latest
     timeout-minutes: 40

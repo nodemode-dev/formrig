@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.13.2" src="https://img.shields.io/badge/version-0.13.2-eef0f4?style=flat-square">
+  <img alt="version 0.14.1" src="https://img.shields.io/badge/version-0.14.1-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
@@ -102,7 +102,8 @@
 178 commands live in one registry in `native/crates/frg-commands`; the window, the palette and the MCP server all call them.
 
 ```sh
-./formrig mcp                    # MCP server on stdio for Claude Code, Codex and Cursor
+./formrig agents install         # writes .mcp.json, .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
+./formrig mcp                    # MCP server on stdio for Claude Code, Codex, Cursor and Antigravity
 ```
 
 `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. The `formrig-rigging` skill rigs a character end to end. See [`AGENTS.md`](AGENTS.md).
@@ -151,7 +152,7 @@ cd formrig
 > [!IMPORTANT]
 > **Status:** early development. The Linux build has been run; the macOS and Windows bundles are configured but untested, local AI models were not run here, and real-GPU frame times are still open. See [`CHANGELOG.md`](CHANGELOG.md).
 
-**Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to formcompiler. See [`BRANCHING.md`](BRANCHING.md) and [`AGENTS.md`](AGENTS.md).
+**Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to formcompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`BRANCHING.md`](BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
 
 ## Repository
 
@@ -161,7 +162,9 @@ cd formrig
 | `frontend/` | Vite app: shell, three.js viewport, inspector tabs |
 | `backend/` · `src-tauri/` | FastAPI engine service · Tauri 2 desktop shell with the engine as a sidecar |
 
-Docs: [`.docs/wiki`](.docs/wiki) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) · Contributing: [`BRANCHING.md`](BRANCHING.md)
+Docs: [`.docs/wiki`](.docs/wiki) · Agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) · Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md), [`BRANCHING.md`](BRANCHING.md)
+
+---
 
 ## Maintainers
 

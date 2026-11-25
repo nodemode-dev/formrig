@@ -33,7 +33,7 @@ Data flow: window to `engine/service.ts` to HTTP `/api/engine/*` to `frg_engine.
 5. Near-zero comments. Decisions go to the area's HASHOUT_LOG in the same turn.
 6. Version sites change together in one commit; commits are Conventional Commits.
 7. Compatibility: never rename a stored key (`formrig.*`, `nodemode_ui_settings`), a `.frig` manifest field or a released command id.
-8. No tests unless the owner asks.
+8. Tests exist and are run by `./formrig test` (see `docs/TESTING.md`); new ones are written when the owner asks.
 9. Local only: Vite `host: false` with `strictPort`, uvicorn on 127.0.0.1.
 10. Licences: MIT, Apache-2.0, BSD, ISC, zlib, OFL, MPL-2.0 only; exact pins; no new dependency without the owner.
 11. Clean-room: never copy from Auto-Rig Pro, Rigify, Blender, Mixamo or AccuRIG.

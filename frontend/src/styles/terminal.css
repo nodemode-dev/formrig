@@ -1,0 +1,11 @@
+:root[data-ft-dock="open"]:not([data-ft-dock-side="right"]) { --ft-dock-h: min(var(--ft-dock-size), 70vh); }
+:root[data-ft-dock="open"][data-ft-dock-side="right"] { --ft-dock-w: min(var(--ft-dock-wsize), 60vw); }
+:root:not([data-ft-dock="open"]) .cv-app > .ft-dock { display: none; }
+:root[data-ft-dock="open"]:not([data-ft-dock-side="right"]) .cv-app { grid-template-rows: var(--cv-titlebar-h) minmax(0, 1fr) var(--ft-dock-h) var(--cv-status-h); }
+:root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-app { grid-template-columns: minmax(0, 1fr) var(--ft-dock-w); }
+:root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-app > * { grid-column: 1 / -1; }
+:root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-app > .cv-main { grid-area: 2 / 1; }
+:root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-app > .ft-dock { grid-area: 2 / 2; }
+:root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-app > .cv-status { grid-row: 3; }
+:root[data-ft-dock="open"]:not([data-ft-dock-side="right"]) .cv-home { bottom: calc(var(--ft-dock-h) + var(--cv-status-h)); }
+:root[data-ft-dock="open"][data-ft-dock-side="right"] .cv-home { right: var(--ft-dock-w); bottom: var(--cv-status-h); }

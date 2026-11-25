@@ -46,7 +46,7 @@ def _joints(raw) -> list[dict]:
     for j in raw:
         name = j.get("name") if isinstance(j, dict) else None
         pos = j.get("position") if isinstance(j, dict) else None
-        parent = j.get("parent")
+        parent = j.get("parent") if isinstance(j, dict) else None
         if not isinstance(name, str) or not name or name in seen:
             raise OutcomeError("joint names must be unique non-empty strings")
         if not isinstance(pos, list) or len(pos) != 3 or not all(isinstance(x, (int, float)) and math.isfinite(x) for x in pos):
@@ -125,8 +125,11 @@ def _weights(raw, root: Path) -> dict | None:
         if path.suffix.lower() == ".npz":
             data = _npz_rows(path)
         else:
-            data = json.loads(path.read_text(encoding="utf-8"))
-    rows = data.get("rows")
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                raise OutcomeError(f"the weights file {path.name} is not valid JSON") from None
+    rows = data.get("rows") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         raise OutcomeError("weights hold no rows")
     if len(rows) > MAX_ROWS:

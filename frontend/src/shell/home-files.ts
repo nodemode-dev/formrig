@@ -11,6 +11,7 @@ export interface HomeFilesDeps {
   items: (tab: Tab) => RecentItem[];
   openPath: (path: string) => void;
   removeRecent: (path: string) => void;
+  ready?: () => boolean;
 }
 
 interface Row { key: string; name: string; kind: string; when: number; where: string }
@@ -57,10 +58,13 @@ export class HomeFiles {
     </div>
     <div class="cv-hf-head" aria-hidden="true"><span></span><span>Name</span><span>Kind</span><span>Modified</span><span></span></div>
     <div class="cv-hf-items" role="list"></div>
-    <p class="cv-hf-empty" hidden></p>
+    <div class="cv-hf-items cv-hf-skeleton" aria-hidden="true" hidden><div class="cv-hf-item is-skeleton"><span class="cv-hf-open"><span class="cv-hf-thumb"></span><span class="cv-hf-name">&nbsp;</span><span class="cv-hf-kind">&nbsp;</span><span class="cv-hf-when">&nbsp;</span></span></div></div>
+    <div class="cv-hf-items cv-hf-none" hidden><div class="cv-hf-item is-empty"><span class="cv-hf-open"><span class="cv-hf-thumb"><span class="cv-hf-glyph">${icon('fileModel', 24)}</span></span><span class="cv-hf-name cv-hf-empty"></span><span class="cv-hf-kind cv-hf-empty-hint"></span><span class="cv-hf-when">&nbsp;</span></span></div></div>
   </div>`);
   private readonly items = q(this.root, '.cv-hf-items');
   private readonly empty = q(this.root, '.cv-hf-empty');
+  private readonly none = q(this.root, '.cv-hf-none');
+  private readonly skeleton = q(this.root, '.cv-hf-skeleton');
   private readonly filter = q<HTMLInputElement>(this.root, '.cv-hf-input');
   private readonly sort = q<HTMLSelectElement>(this.root, '.cv-hf-sort');
   private prefs = readPrefs();
@@ -81,6 +85,16 @@ export class HomeFiles {
       if (!path) return;
       if (target.closest('.cv-hf-remove')) { this.d.removeRecent(path); return; }
       if (target.closest('.cv-hf-open')) this.d.openPath(path);
+    });
+    this.items.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || this.prefs.tab !== 'recent') return;
+      const row = (e.target as HTMLElement).closest<HTMLElement>('.cv-hf-item'), path = row?.dataset.key;
+      if (!row || !path) return;
+      e.preventDefault();
+      const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLElement | null;
+      this.d.removeRecent(path);
+      const focus = next?.isConnected ? next.querySelector<HTMLElement>('.cv-hf-open') : null;
+      (focus ?? this.root.closest<HTMLElement>('.cv-home-main'))?.focus();
     });
     this.chrome();
   }
@@ -121,16 +135,20 @@ export class HomeFiles {
     else shown.sort((a, b) => b.when - a.when);
     if (this.opts.limit) shown.splice(this.opts.limit);
     patchList(this.items, shown, { key: (i) => i.key, create: (i) => this.row(i), update: (n, i) => this.fillRow(n, i) });
-    const none = this.all.length === 0
-      ? (this.prefs.tab === 'recent' ? 'Characters and projects you open or save appear here.' : this.prefs.tab === 'projects' ? 'No projects yet. Save a rig to add it.' : 'Exports appear here once you export a character.')
-      : 'No files match the filter.';
+    const tab = this.prefs.tab, blank = this.all.length === 0;
+    const none = !blank ? 'No files match the filter.' : tab === 'recent' ? 'No recent files yet' : tab === 'projects' ? 'No projects yet' : 'No exports yet';
+    const hint = !blank ? '' : tab === 'recent' ? 'Characters and projects you open or save appear here.' : tab === 'projects' ? 'No projects yet. Save a rig to add it.' : 'Exports appear here once you export a character.';
     setText(this.empty, t(none));
-    setHidden(this.empty, shown.length > 0);
+    setText(q(this.none, '.cv-hf-empty-hint'), hint ? t(hint) : ' ');
+    const waiting = blank && !!this.d.ready && !this.d.ready();
+    setHidden(this.skeleton, !waiting);
+    setHidden(this.none, waiting || shown.length > 0);
+    setHidden(this.items, shown.length === 0);
   }
 
   private row(i: Row): HTMLElement {
     const n = el(`<div class="cv-hf-item" role="listitem">
-      <button class="cv-hf-open" type="button"><span class="cv-hf-thumb"><span class="cv-hf-glyph">${icon('fileModel', 24)}</span></span><span class="cv-hf-name"></span><span class="cv-hf-kind"></span><span class="cv-hf-when"></span></button>
+      <button class="cv-hf-open" type="button"><span class="cv-hf-thumb"><span class="cv-hf-glyph">${icon('fileModel', 24)}</span></span><span class="cv-hf-name" translate="no"></span><span class="cv-hf-kind"></span><span class="cv-hf-when"></span></button>
       <button class="cv-hf-remove" type="button" title="Remove from Recent" aria-label="Remove from Recent">${icon('close', 12)}</button>
     </div>`);
     this.fillRow(n, i);

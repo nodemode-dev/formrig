@@ -1,0 +1,55 @@
+{
+  "format": "form-agent-manifest",
+  "version": 1,
+  "app": "formrig",
+  "mcp": {
+    "server": "backend/app/mcp_stdio.py",
+    "tools": "one per command of the engine catalogue (native/crates/frg-commands), listed at run time by tools/list",
+    "long": [
+      "ai_apply",
+      "face_fit",
+      "mesh_check",
+      "mesh_fix",
+      "skin_bind"
+    ],
+    "resources": [
+      "formrig://catalogue",
+      "formrig://document/summary",
+      "formrig://library/clips",
+      "formrig://guide/rigging"
+    ],
+    "protocols": [
+      "2025-11-25",
+      "2025-06-18",
+      "2025-03-26",
+      "2024-11-05"
+    ],
+    "transports": [
+      "stdio"
+    ]
+  },
+  "skills": [
+    {
+      "name": "formrig-harness",
+      "sub_skills": []
+    },
+    {
+      "name": "formrig-rigging",
+      "sub_skills": []
+    }
+  ],
+  "dock": {
+    "present": true,
+    "positions": [
+      "right",
+      "bottom"
+    ],
+    "tabs": [
+      "terminal",
+      "claude",
+      "codex",
+      "cursor",
+      "antigravity"
+    ]
+  }
+}

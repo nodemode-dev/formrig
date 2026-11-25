@@ -1,6 +1,6 @@
 # formrig
 
-Character rigging app of the Form family, by NodeMode: Rust engine workspace (`native/`), vanilla TypeScript and Vite frontend, Python and FastAPI service, Tauri 2 shell. Version 0.13.2 imports a character model, checks it, places markers, builds a skeleton and skin, adds controls, a face rig, shapes and secondary motion, adopts and retargets rigs, runs AI rigging models and exports for game engines. Bundle id `ai.nodemode.formrig`, project file `.frig`.
+Character rigging app of the Form family, by NodeMode: Rust engine workspace (`native/`), vanilla TypeScript and Vite frontend, Python and FastAPI service, Tauri 2 shell. Version 0.14.1 imports a character model, checks it, places markers, builds a skeleton and skin, adds controls, a face rig, shapes and secondary motion, adopts and retargets rigs, runs AI rigging models and exports for game engines. Bundle id `ai.nodemode.formrig`, project file `.frig`.
 
 ## Layout
 
@@ -44,9 +44,9 @@ Ports: engine `8270` (`FORMRIG_PORT`), Vite `5270` (`FORMRIG_FRONTEND_PORT`). Da
 3. Tokens only: colours, spacing, radii and shadows come from `frontend/src/styles/tokens.css`; every `z-index` is a `var(--z-*)` or a calc on one.
 4. No emoji anywhere. No U+2014 em dash in any file; use the interpunct, a comma, a colon or a new sentence. Icons are inline SVG with `currentColor` in `frontend/src/ui/icons.ts`; no icon library; never the three-star sparkle icon.
 5. Near-zero comments, no commented-out code. Decisions and removed code go to the HASHOUT_LOG of the area (`frontend/`, `backend/`, `native/`) in the same turn.
-6. Version `0.13.1` lives at several sites (`frontend/src/version.ts`, `frontend/package.json` and lock, `native/Cargo.toml`, `backend` constants, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `CHANGELOG.md`, README). Change them all in one commit.
+6. The app version lives at several sites (`frontend/src/version.ts`, `frontend/package.json` and lock, `native/Cargo.toml`, `backend` constants, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `CHANGELOG.md`, README). Change them all in one commit.
 7. Compatibility: never rename a stored key (`formrig.*`, `nodemode_ui_settings`), a manifest field of `.frig`, or a command id once released.
-8. No tests unless the owner asks; verify by building and running. Testing intent goes to the planning sidecar.
+8. Tests exist and are run by `./formrig test` (see `docs/TESTING.md`); new ones are written when the owner asks. Verify also by building and running. Testing intent goes to the planning sidecar.
 9. Local only: Vite `server.host` is `false` with `strictPort`, uvicorn binds 127.0.0.1, no telemetry.
 10. Licence policy: dependencies are MIT, Apache-2.0, BSD, ISC, zlib, OFL or MPL-2.0. No GPL or AGPL code. Pin exact versions; a new dependency needs the owner's yes.
 11. Clean-room rule: never copy code, text, artwork, presets or file formats from Auto-Rig Pro, Rigify, Blender, Mixamo or AccuRIG. Rig behaviour is written from published methods and the owner's specs. Other products are named only for compatibility.

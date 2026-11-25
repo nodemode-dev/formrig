@@ -116,7 +116,7 @@ export function onLanguage(fn: () => void): () => void {
 }
 
 const ATTRS = ['title', 'aria-label', 'placeholder'] as const;
-const SKIP = 'textarea, input, script, style, canvas, [contenteditable], [data-no-i18n], .cv-type-editor, .cv-layer-label, .cv-tab-name, .cv-comp-name, .cv-path-name, .cv-style-name, .cv-home-name, .cv-vtl-clip-name, .cv-vtl-lane-name, .cv-vtl-head-name';
+const SKIP = 'textarea, input, script, style, canvas, [contenteditable], [data-no-i18n], .cv-type-editor, .cv-layer-label, .cv-tab-name, .cv-comp-name, .cv-path-name, .cv-style-name, .cv-home-name, .cv-vtl-clip-name, .cv-vtl-lane-name, .cv-vtl-head-name, [translate="no"], .ft-notranslate, .ft-dock-tab-title';
 const textEn = new WeakMap<Text, { en: string; shown: string }>();
 const attrEn = new WeakMap<Element, Map<string, { en: string; shown: string }>>();
 let observer: MutationObserver | null = null;

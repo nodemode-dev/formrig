@@ -73,6 +73,22 @@ def _text(value, limit: int = 400) -> str:
     return value.strip()[:limit] if isinstance(value, str) else ""
 
 
+def _list(raw: dict, key: str) -> list:
+    value = raw.get(key)
+    if not value:
+        return []
+    if not isinstance(value, list):
+        raise ValueError(f"{key} must be a list")
+    return value
+
+
+def _number(value, field: str) -> float:
+    try:
+        return float(value or 0)
+    except TypeError:
+        raise ValueError(f"{field} must be a number") from None
+
+
 def clean(raw: dict, folder_name: str, is_byo: bool) -> dict:
     if not isinstance(raw, dict):
         raise ValueError("manifest.json must hold an object")
@@ -87,18 +103,18 @@ def clean(raw: dict, folder_name: str, is_byo: bool) -> dict:
     task = _text(raw.get("task"), 16)
     if task not in TASKS:
         raise ValueError("task must be skeleton, skin or skeleton+skin")
-    categories = [c for c in raw.get("categories", []) if c in ("humanoid", "quadruped", "any")]
+    categories = [c for c in _list(raw, "categories") if c in ("humanoid", "quadruped", "any")]
     if not categories:
         raise ValueError("categories must list humanoid, quadruped or any")
     code = raw.get("code") if isinstance(raw.get("code"), dict) else {}
     weights = []
-    for w in raw.get("weights") or []:
+    for w in _list(raw, "weights"):
         if isinstance(w, dict) and isinstance(w.get("url"), str):
             weights.append(
                 {
                     "url": w["url"],
                     "sha256": w.get("sha256") if isinstance(w.get("sha256"), str) else None,
-                    "size_mb": float(w.get("size_mb") or 0),
+                    "size_mb": _number(w.get("size_mb"), "size_mb"),
                     "licence_spdx": _text(w.get("licence_spdx"), 64),
                     "licence_url": _text(w.get("licence_url"), 400),
                     "name": _text(w.get("name"), 120) or Path(w["url"].split("?")[0]).name or "weights.bin",
@@ -106,14 +122,14 @@ def clean(raw: dict, folder_name: str, is_byo: bool) -> dict:
             )
     device = raw.get("device") if isinstance(raw.get("device"), dict) else {}
     notes = []
-    for n in raw.get("licence_notes") or []:
+    for n in _list(raw, "licence_notes"):
         if not isinstance(n, dict) or n.get("severity") not in SEVERITIES:
             continue
         text = next((n[k] for k in ("text", "note", "finding", "message", "summary") if isinstance(n.get(k), str)), None)
         source = next((n[k] for k in ("source", "cite", "url", "cites") if isinstance(n.get(k), str)), "")
         if text is not None:
             notes.append({"severity": n["severity"], "text": text, "source": _text(source, 400)})
-    requirements = [r for r in raw.get("requirements") or [] if isinstance(r, str) and r.strip()]
+    requirements = [r for r in _list(raw, "requirements") if isinstance(r, str) and r.strip()]
     out = {
         "id": adapter_id,
         "name": _text(raw.get("name"), 80) or adapter_id,
@@ -131,12 +147,12 @@ def clean(raw: dict, folder_name: str, is_byo: bool) -> dict:
         "requirements": requirements,
         "source_builds": source_builds_of(raw.get("source_builds"), requirements),
         "device": {
-            "cuda_min_vram_gb": float(device.get("cuda_min_vram_gb") or 0),
+            "cuda_min_vram_gb": _number(device.get("cuda_min_vram_gb"), "cuda_min_vram_gb"),
             "mps": bool(device.get("mps")),
             "cpu": bool(device.get("cpu")),
         },
         "licence_notes": notes,
-        "cites": [c for c in raw.get("cites") or [] if isinstance(c, str)],
+        "cites": [c for c in _list(raw, "cites") if isinstance(c, str)],
         "description": _text(raw.get("description"), 600),
         "options": raw.get("options") if isinstance(raw.get("options"), dict) else None,
     }

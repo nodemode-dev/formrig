@@ -50,7 +50,8 @@ def validate(manifest: object, folder_name: str, recipe: bool = False) -> list[s
         errors.append("command must be a non-empty list of strings")
     if manifest.get("output", "glb") not in OUTPUTS:
         errors.append("output must be glb or json")
-    for note in manifest.get("licence_notes") or []:
+    notes = manifest.get("licence_notes") or []
+    for note in notes if isinstance(notes, list) else [None]:
         if not isinstance(note, dict) or note.get("severity") not in SEVERITIES or not isinstance(note.get("text"), str):
             errors.append("each licence note needs a severity (info, warn, conflict) and a text")
             break
@@ -174,7 +175,10 @@ def recipes() -> list[dict]:
             m = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if not isinstance(m, dict):
+            continue
         notes = m.get("licence_notes") or []
+        notes = [n for n in notes if isinstance(n, dict) and isinstance(n.get("text"), str)] if isinstance(notes, list) else []
         out.append({"id": folder.name, "name": m.get("name"), "task": m.get("task"), "conflicts": [n["text"] for n in notes if n.get("severity") == "conflict"], "source_builds": m.get("source_builds") or [], "notes": notes})
     return out
 

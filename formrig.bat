@@ -1,5 +1,6 @@
 @echo off
 setlocal
+if not defined FORMRIG_CALLER_DIR set "FORMRIG_CALLER_DIR=%cd%"
 cd /d "%~dp0"
 set "CMD=%~1"
 if "%CMD%"=="" set "CMD=boot"
@@ -12,7 +13,9 @@ if /i "%CMD%"=="backend" ( call setup\boot_backend.bat & goto :done )
 if /i "%CMD%"=="frontend" ( call setup\boot_frontend.bat & goto :done )
 if /i "%CMD%"=="build" ( call setup\build_frontend.bat & goto :done )
 if /i "%CMD%"=="freeze" ( call setup\freeze_backend.bat & goto :done )
+if /i "%CMD%"=="test" ( call setup\test.bat %1 & goto :done )
 if /i "%CMD%"=="app" ( call build_app.bat %1 %2 %3 & goto :done )
+if /i "%CMD%"=="agents" ( python -I setup\agents.py %1 %2 %3 %4 & goto :done )
 if /i "%CMD%"=="desktop" goto :desktop
 if /i "%CMD%"=="engine" goto :engine
 if /i "%CMD%"=="help" ( call :usage & set "RC=0" & goto :done )
@@ -58,6 +61,8 @@ goto :done
 echo formrig.bat [command]
 echo   boot ^| install ^| install-desktop ^| backend ^| frontend ^| build ^| freeze
 echo   engine build ^| desktop dev ^| desktop build [--config FILE] ^| app ^| help
+echo   test [interface^|engine^|native]  run the tests, all three layers when no layer is given
+echo   agents install^|sync  set up Claude Code, Codex, Cursor and Antigravity to rig characters in plain language (install), or refresh the skills (sync)
 echo   serve, mcp, i18n, doctor, clean and engine check run from Git Bash: ./formrig
 exit /b 0
 

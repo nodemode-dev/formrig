@@ -427,6 +427,22 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 - Strings are English keys through `t()`; `ui/i18n/en.ts` does not exist in this tree, so the new keys are listed in the report for the parent.
 - Measured at 4x throttle on 8940 and 5940, Xbot and Michelle: zero console errors; zero layout shift after load except the inner row move when a layer is added above Base (0.0002); Maya XML and JSON export then auto import 12,473 vertices matched. Removed code: none.
 
+## Home page at the family layout
+
+- `shell/home.ts` follows the family home: resizable and hideable side panel (`formrig.homeNav`, `formrig.homeNavHidden`), Open rig group (replaces the foot Back to Workspace button, same action), Agents group, Local only (shown while the pref is on), Preferences, About and the version in the foot; head actions Open project and New rig; hero primary is Import character with Use your agent beside it. Agents runs `app.agents` when registered, else opens Preferences at Plugins.
+- Drops on the home page import the file: the home sits outside `.cv-app`, so the app drop handler never saw them although the hero text promised it.
+- `shell/home-files.ts`: a skeleton card holds the place until the engine answers, then an empty card; Delete or Backspace on a Recent card removes it and moves focus to its neighbour. Cards and tiles use the family card pattern (16:9 preview, lift on hover).
+- 46 home strings added to the 27 full tables; the regional es-MX and fr-CA deltas are left as they are. Removed code: the foot Back to Workspace button.
+
+## 2026-11-25 · the test harness
+
+- refers-to: vitest.config.ts (new); tests/unit/version.test.ts (new); package.json :: scripts.test, devDependencies; ../setup/test, ../setup/test.bat (new); ../docs/TESTING.md (new)
+- **Asked for by the owner.** Tests are run by `./formrig test`; `docs/TESTING.md` says what a test must do. The layout and config are the family's, taken from formmorpheus.
+- **Runner.** vitest 5.0.5 with happy-dom 21.0.4, both MIT, development only, never shipped. `vitest.config.ts` stands alone (it does not load `vite.config.ts`, so no dev server and no proxy), and `npm test` is `vitest run`, which listens on nothing. Tests import through the `@src` alias; a test that reads a repository file builds the path with `node:path` from `fileURLToPath(import.meta.url)`, never `new URL(x, import.meta.url)`.
+- **Version sites.** `tests/unit/version.test.ts` reads `src/version.ts` and holds equal to it: `package.json` and both lock fields, `backend/app/__init__.py`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and its lock entry `formrig`, `native/Cargo.toml` `[workspace.package]` and every `frg-*` entry of `native/Cargo.lock`, the `CHANGELOG.md` head and the README badge. The adapter manifests carry their own protocol versions, not the app's, and are left out.
+- **The lock file** was written with `--legacy-peer-deps`, as in formmorpheus; `npm ci` from it was run in an empty folder and installs cleanly, and `npm audit` finds nothing.
+- **Type check.** `tsconfig.json` still includes `src` only, so `tsc --noEmit` does not read the tests.
+
 ## v0.13.2 · the Tauri CLI is a dev dependency
 
 - `@tauri-apps/cli` 2.12.5 (exact pin, Apache-2.0 OR MIT, build only, the same 2.12.5 as the `tauri` crate in `src-tauri/Cargo.lock`) is in `devDependencies`. `setup/desktop_build` and `desktop_build.bat` call `frontend/node_modules/.bin/tauri`, and `install_desktop` runs `npm install` expecting it, but the package was never listed, so `./formrig desktop build` stopped on a clean checkout ("the Tauri CLI did not install" on Windows, "No such file or directory" elsewhere). That is how formcompiler's first build of 0.13.2 failed on all four platforms (2026-11-23).
