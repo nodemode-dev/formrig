@@ -4,7 +4,7 @@ import { t } from '../ui/i18n';
 import type { Prefs } from '../ui/prefs';
 import { openReturn, takeReceived } from '../workspace/gof/api';
 import type { EngineApi } from './deps';
-import { MODEL_EXT, PROJECT_EXT, exportFolder, nativeDialogs, pickBrowserFile, pickOpen, pickSave } from './file-dialog';
+import { MODEL_EXT, MOTION_EXT, PROJECT_EXT, exportFolder, nativeDialogs, pickBrowserFile, pickOpen, pickSave } from './file-dialog';
 import type { Session } from './session';
 import type { StatusBar } from './statusbar';
 
@@ -87,7 +87,21 @@ export class Files {
     });
   }
 
+  async importMotion(path: string): Promise<void> {
+    await this.guard('Importing clip', async () => {
+      await this.c.engine.call('anim.import', { path });
+      this.c.toast(t('Motion added to Retarget'));
+    });
+  }
+
   async importFile(file: File): Promise<void> {
+    if (MOTION_EXT.test(file.name)) {
+      await this.guard('Importing clip', async () => {
+        await this.c.engine.upload(file, 'clip');
+        this.c.toast(t('Motion added to Retarget'));
+      });
+      return;
+    }
     if (!MODEL_EXT.test(file.name)) {
       this.c.toast(PROJECT_EXT.test(file.name) ? t('Open projects with File, Open Project.') : `${t('This file type is not supported')}: ${file.name}`, 'error');
       return;
@@ -102,10 +116,10 @@ export class Files {
   async importCharacter(): Promise<void> {
     if (nativeDialogs()) {
       const path = await this.dialog(() => pickOpen('model'));
-      if (path) await this.importPath(path);
+      if (path) await (MOTION_EXT.test(path) ? this.importMotion(path) : this.importPath(path));
       return;
     }
-    const file = await pickBrowserFile('.glb,.gltf,.fbx,.obj,.vrm,.ply,.stl');
+    const file = await pickBrowserFile('.glb,.gltf,.fbx,.obj,.vrm,.ply,.stl,.bvh');
     if (file) await this.importFile(file);
   }
 
@@ -122,6 +136,7 @@ export class Files {
       await this.guard('Opening', async () => { await openReturn(path); });
       return;
     }
+    if (MOTION_EXT.test(path)) { await this.importMotion(path); return; }
     if (MODEL_EXT.test(path)) { await this.importPath(path); return; }
     if (!(await this.mayReplace())) return;
     await this.guard('Opening', async () => {
@@ -142,7 +157,7 @@ export class Files {
     }
   }
 
-  private async target(kind: 'project' | 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd', current: string | null, fallback: string): Promise<string | null> {
+  private async target(kind: 'project' | 'glb' | 'gltf' | 'vrm' | 'bvh' | 'fbx' | 'usd', current: string | null, fallback: string): Promise<string | null> {
     if (nativeDialogs()) return this.dialog(() => pickSave(kind, current, fallback));
     const folder = await exportFolder();
     return promptName('Save As', current ?? `${folder}${fallback}`, 'Save');
@@ -173,7 +188,7 @@ export class Files {
     });
   }
 
-  async exportAs(format: 'glb' | 'gltf' | 'vrm'): Promise<void> {
+  async exportAs(format: 'glb' | 'gltf' | 'vrm' | 'bvh'): Promise<void> {
     const s = this.c.session;
     if (!s.active) return;
     const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
@@ -228,6 +243,7 @@ export function fileCommands(files: Files, session: Session): Command[] {
     { id: 'file.export_glb', label: 'Export GLB...', icon: 'export', enabled: has, run: () => files.exportAs('glb') },
     { id: 'file.export_gltf', label: 'Export glTF...', icon: 'export', enabled: has, run: () => files.exportAs('gltf') },
     { id: 'file.export_vrm', label: 'Export VRM...', icon: 'export', enabled: has, run: () => files.exportAs('vrm') },
+    { id: 'file.export_bvh', label: 'Export BVH...', icon: 'export', enabled: has, run: () => files.exportAs('bvh') },
     { id: 'file.export_profile', label: 'Export for a Target...', icon: 'export', enabled: has, run: (p) => (p && typeof p.profile === 'string' ? files.exportProfile(p as unknown as ProfileExport) : undefined) },
     { id: 'history.undo', label: 'Undo', keys: ['Mod+Z'], icon: 'undo', enabled: has, run: () => files.history('undo') },
     { id: 'history.redo', label: 'Redo', keys: ['Mod+Shift+Z', 'Mod+Y'], icon: 'redo', enabled: has, run: () => files.history('redo') },
