@@ -1960,4 +1960,9 @@ export const da: Record<string, string> = {
   "Sort": "Sortér",
   "Sort by": "Sortér efter",
   "Modified": "Ændret",
+  "Motion added to Retarget": "Bevægelse føjet til Retarget",
+  "needs the OpenUSD add-on": "kræver OpenUSD-tilføjelsen",
+  "Not yet verified in {target}": "Endnu ikke verificeret i {target}",
+  "Passes FormRig's own checks": "Består FormRigs egne kontroller",
+  "This file already exists": "Denne fil findes allerede",
 };

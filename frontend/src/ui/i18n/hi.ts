@@ -1960,4 +1960,9 @@ export const hi: Record<string, string> = {
   "Sort": "क्रमबद्ध करें",
   "Sort by": "इसके अनुसार क्रमबद्ध करें",
   "Modified": "बदला गया",
+  "Motion added to Retarget": "मोशन Retarget में जोड़ा गया",
+  "needs the OpenUSD add-on": "के लिए OpenUSD ऐड-ऑन चाहिए",
+  "Not yet verified in {target}": "{target} में अभी सत्यापित नहीं",
+  "Passes FormRig's own checks": "FormRig की अपनी जाँचों में सफल",
+  "This file already exists": "यह फ़ाइल पहले से मौजूद है",
 };

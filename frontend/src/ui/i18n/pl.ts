@@ -2040,4 +2040,9 @@ export const pl: Record<string, string> = {
   "Sort": "Sortuj",
   "Sort by": "Sortuj według",
   "Modified": "Zmodyfikowano",
+  "Motion added to Retarget": "Ruch dodany do Retarget",
+  "needs the OpenUSD add-on": "wymaga dodatku OpenUSD",
+  "Not yet verified in {target}": "Jeszcze nie zweryfikowano w {target}",
+  "Passes FormRig's own checks": "Przechodzi własne kontrole FormRig",
+  "This file already exists": "Ten plik już istnieje",
 };

@@ -1960,4 +1960,9 @@ export const zhTW: Record<string, string> = {
   "Sort": "排序",
   "Sort by": "排序方式",
   "Modified": "修改時間",
+  "Motion added to Retarget": "動作已加入重定向",
+  "needs the OpenUSD add-on": "需要 OpenUSD 外掛",
+  "Not yet verified in {target}": "尚未在 {target} 中驗證",
+  "Passes FormRig's own checks": "通過 FormRig 內建檢查",
+  "This file already exists": "此檔案已存在",
 };

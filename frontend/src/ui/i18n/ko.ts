@@ -1960,4 +1960,9 @@ export const ko: Record<string, string> = {
   "Sort": "정렬",
   "Sort by": "정렬 기준",
   "Modified": "수정됨",
+  "Motion added to Retarget": "모션이 리타깃에 추가됨",
+  "needs the OpenUSD add-on": "OpenUSD 애드온 필요",
+  "Not yet verified in {target}": "{target}에서 아직 검증되지 않음",
+  "Passes FormRig's own checks": "FormRig 자체 검사 통과",
+  "This file already exists": "이 파일이 이미 있습니다",
 };

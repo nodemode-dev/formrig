@@ -2040,4 +2040,9 @@ export const ru: Record<string, string> = {
   "Sort": "Сортировка",
   "Sort by": "Сортировать по",
   "Modified": "Изменён",
+  "Motion added to Retarget": "Движение добавлено в Ретаргет",
+  "needs the OpenUSD add-on": "требуется дополнение OpenUSD",
+  "Not yet verified in {target}": "Пока не проверено в {target}",
+  "Passes FormRig's own checks": "Проходит собственные проверки FormRig",
+  "This file already exists": "Этот файл уже существует",
 };

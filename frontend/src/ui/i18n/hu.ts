@@ -1960,4 +1960,9 @@ export const hu: Record<string, string> = {
   "Sort": "Rendezés",
   "Sort by": "Rendezés alapja",
   "Modified": "Módosítva",
+  "Motion added to Retarget": "Mozgás hozzáadva a Retargethez",
+  "needs the OpenUSD add-on": "OpenUSD-bővítmény szükséges",
+  "Not yet verified in {target}": "Még nem ellenőrizve itt: {target}",
+  "Passes FormRig's own checks": "Megfelel a FormRig saját ellenőrzéseinek",
+  "This file already exists": "Ez a fájl már létezik",
 };

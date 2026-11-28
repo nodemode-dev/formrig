@@ -1960,4 +1960,9 @@ export const vi: Record<string, string> = {
   "Sort": "Sắp xếp",
   "Sort by": "Sắp xếp theo",
   "Modified": "Đã sửa",
+  "Motion added to Retarget": "Đã thêm chuyển động vào Retarget",
+  "needs the OpenUSD add-on": "cần add-on OpenUSD",
+  "Not yet verified in {target}": "Chưa được xác minh trong {target}",
+  "Passes FormRig's own checks": "Đạt các kiểm tra riêng của FormRig",
+  "This file already exists": "Tệp này đã tồn tại",
 };

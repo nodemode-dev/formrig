@@ -1960,4 +1960,9 @@ export const tr: Record<string, string> = {
   "Sort": "Sırala",
   "Sort by": "Sıralama ölçütü",
   "Modified": "Değiştirilme",
+  "Motion added to Retarget": "Hareket Retarget'e eklendi",
+  "needs the OpenUSD add-on": "OpenUSD eklentisi gerekir",
+  "Not yet verified in {target}": "{target} içinde henüz doğrulanmadı",
+  "Passes FormRig's own checks": "FormRig'in kendi kontrollerinden geçer",
+  "This file already exists": "Bu dosya zaten var",
 };

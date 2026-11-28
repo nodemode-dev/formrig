@@ -2040,4 +2040,9 @@ export const cs: Record<string, string> = {
   "Sort": "Řadit",
   "Sort by": "Řadit podle",
   "Modified": "Změněno",
+  "Motion added to Retarget": "Pohyb přidán do Retarget",
+  "needs the OpenUSD add-on": "vyžaduje doplněk OpenUSD",
+  "Not yet verified in {target}": "Zatím neověřeno v {target}",
+  "Passes FormRig's own checks": "Projde vlastními kontrolami FormRig",
+  "This file already exists": "Tento soubor již existuje",
 };
