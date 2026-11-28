@@ -1,4 +1,5 @@
 mod auto;
+mod bake;
 mod chain;
 mod grid;
 mod jiggle;
@@ -12,6 +13,7 @@ use frg_core::Document;
 use serde_json::{json, Value};
 
 pub use auto::auto_colliders;
+pub use bake::{bake, BakeOpts, Baked};
 pub use chain::{add_chain, add_collider, remove_chain, remove_collider, set_chain, Overrides, SetChain};
 pub use grid::{add_grid, fit as fit_grid, from_part as grid_from_part, grid_links, remove_grid, GridOpts};
 pub use jiggle::{add as add_jiggle, remove as remove_jiggle, JiggleOpts, PRESETS as JIGGLE_PRESETS};
