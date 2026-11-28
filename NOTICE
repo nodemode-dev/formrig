@@ -27,6 +27,8 @@ Linux system libraries. On Linux, WebKitGTK and GTK (with libsoup) are LGPL-2.1-
 
 Python packages. The frozen service contains FastAPI, Starlette, Pydantic, uvicorn and its extras, python-multipart, keyring with its dependencies (jaraco packages, more-itertools and, per platform, SecretStorage, jeepney, cryptography, cffi, pycparser or pywin32-ctypes) and, for the dock's terminals, ptyprocess or on Windows pywinpty. They are MIT, BSD-3-Clause, Apache-2.0, ISC or PSF-2.0 licensed; each package's own licence file travels in its metadata inside the app.
 
+OpenTelemetry API. The frozen service also contains opentelemetry-api (Apache-2.0), installed only because FastAPI requires it; FormRig never imports or configures it. No OpenTelemetry SDK or exporter is installed, so it records and sends nothing.
+
 AI models and add-ons. FormRig contains no AI model code or weights. The cloud services, and the bring-your-own recipes Make-It-Animatable (MIT code, Apache-2.0 weights), UniRig, SkinTokens, MagicArticulate and Puppeteer are downloaded or installed by the user after the licences are shown. Four of them involve the Michelangelo shape encoder (GPL-3.0 code, LGPL-3.0 checkpoint) and Puppeteer's skinning involves PartField (non-commercial); they run only as separate processes in the user's data folder and are never redistributed by FormRig. The review is backend/adapters/LICENCES.md. MediaPipe, Rhubarb Lip Sync and OpenUSD are likewise installed on demand.
 
 Fonts. Inter and JetBrains Mono are licensed under the SIL Open Font License 1.1.
