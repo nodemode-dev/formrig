@@ -446,3 +446,10 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 ## v0.13.2 · the Tauri CLI is a dev dependency
 
 - `@tauri-apps/cli` 2.12.5 (exact pin, Apache-2.0 OR MIT, build only, the same 2.12.5 as the `tauri` crate in `src-tauri/Cargo.lock`) is in `devDependencies`. `setup/desktop_build` and `desktop_build.bat` call `frontend/node_modules/.bin/tauri`, and `install_desktop` runs `npm install` expecting it, but the package was never listed, so `./formrig desktop build` stopped on a clean checkout ("the Tauri CLI did not install" on Windows, "No such file or directory" elsewhere). That is how formcompiler's first build of 0.13.2 failed on all four platforms (2026-11-23).
+
+## v0.14.4 · the call to action fill
+
+- `--cta` is the accent mixed 70% with black and `--cta-hover` 66%, made with `color-mix` in `styles/tokens.css`, and `--text-on-cta` is white. They are derived from the accent so a custom accent carries through, as the existing ramp does; the tokens had no darker accent step to reuse. The 28 profiles in `ui/themes.ts` do not set the accent, so that file is unchanged.
+- History: `--text-on-cta` was undeclared before 0.14.2 (white at 2.80:1), black on the accent in 0.14.2 and 0.14.3 (7.49:1), and is white on the darker fill from 0.14.4 by the owner's choice.
+- These buttons have no pressed state. `public/splash.html` uses the accent only for its loading bar and is unchanged. Only the rules that use `--text-on-cta` in `styles/workspace.css` point at the new fill; focus rings, links, sliders and selection keep the accent.
+- Translations: a new English interface string needs an entry in every full table under `ui/i18n/` in the same change; `./formrig i18n check` is its own CI step.

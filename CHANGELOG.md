@@ -2,6 +2,12 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.14.4 · 2026-11-28
+
+- Workspace: primary buttons, the Import call to action and finished-step badges show white text on a darker orange, 5.31:1 at rest and 5.80:1 on hover. The accent colour and the theme profiles are unchanged. With a very light custom accent chosen in Preferences the text can fall below 4.5:1.
+- Licence notices: LICENSES.md and NOTICE say why the OpenTelemetry API package is installed (the web framework requires it), that FormRig never imports or configures it, and that with no SDK or exporter installed it records and sends nothing.
+- Checked: type check, 853 interface tests, the production build, 878 engine tests, the translation check and the text check pass on Linux; the buttons were looked at in the built app in four themes. Not run: the desktop build and the window with a model loaded.
+
 ## 0.14.3 · 2026-11-28
 
 - Translations: the two interface strings added in 0.14.2 and the three added here are in every language table, so the translation check passes again.
