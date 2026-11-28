@@ -69,7 +69,9 @@
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-scrim: rgba(0, 0, 0, 0.6);
   --text-on-accent: #fff;
-  --text-on-cta: #000;
+  --text-on-cta: #fff;
+  --cta: color-mix(in srgb, var(--accent-color) 70%, #000);
+  --cta-hover: color-mix(in srgb, var(--accent-color) 66%, #000);
   --border-soft: rgba(255, 255, 255, 0.08);
   --accent-tint: color-mix(in srgb, var(--accent-color) 6%, transparent);
   --accent-tint-strong: color-mix(in srgb, var(--accent-color) 10%, transparent);
