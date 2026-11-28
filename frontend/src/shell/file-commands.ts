@@ -1,5 +1,6 @@
+import { EngineError } from '../engine/service';
 import type { Command, Commands } from '../ui/commands';
-import { askSaveChanges, promptName } from '../ui/dialogs';
+import { askSaveChanges, confirmAction, promptName } from '../ui/dialogs';
 import { t } from '../ui/i18n';
 import type { Prefs } from '../ui/prefs';
 import { openReturn, takeReceived } from '../workspace/gof/api';
@@ -37,6 +38,14 @@ export interface ProfileExport {
 }
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+export async function writeOrAsk<T>(send: (overwrite: boolean) => Promise<T>, path: string, asked: boolean): Promise<T | null> {
+  try { return await send(asked); } catch (err) {
+    if (asked || !(err instanceof EngineError) || err.code !== 'exists') throw err;
+  }
+  if (!(await confirmAction('Replace file', `${t('This file already exists')}: ${path}`, t('Replace'), true))) return null;
+  return send(true);
+}
 
 export class Files {
   constructor(private readonly c: FileCtx) {}
@@ -166,7 +175,7 @@ export class Files {
   async save(): Promise<void> {
     const s = this.c.session;
     if (!s.active) return;
-    if (s.path && PROJECT_EXT.test(s.path)) { await this.saveTo(s.path); return; }
+    if (s.path && PROJECT_EXT.test(s.path)) { await this.saveTo(s.path, false); return; }
     await this.saveAs();
   }
 
@@ -175,12 +184,12 @@ export class Files {
     if (!s.active) return;
     const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
     const path = await this.target('project', s.path, `${base}.frig`);
-    if (path) await this.saveTo(path);
+    if (path) await this.saveTo(path, nativeDialogs());
   }
 
-  private async saveTo(path: string): Promise<void> {
+  private async saveTo(path: string, asked: boolean): Promise<void> {
     await this.guard('Saving', async () => {
-      await this.c.engine.call('file.save', { path });
+      if (!(await writeOrAsk((overwrite) => this.c.engine.call('file.save', { path, overwrite }), path, asked))) return;
       this.c.session.set(path, false, this.c.session.docName);
       this.c.session.remember(path, 'project', this.c.prefs().recentFileCount);
       void this.c.session.pull();
@@ -195,7 +204,7 @@ export class Files {
     const path = await this.target(format, null, `${base}.${format}`);
     if (!path) return;
     await this.guard('Exporting', async () => {
-      await this.c.engine.call('file.export', { path, format });
+      if (!(await writeOrAsk((overwrite) => this.c.engine.call('file.export', { path, format, overwrite }), path, nativeDialogs()))) return;
       this.c.session.addOutput(path);
       this.c.toast(`${t('Exported')}: ${path}`);
       this.c.status.setHint(`${t('Exported')} · ${path}`);
@@ -209,8 +218,9 @@ export class Files {
     const path = await this.target(req.format, null, `${base}.${req.format}`);
     if (!path) return undefined;
     return this.guard('Exporting', async () => {
-      const reply = await this.c.engine.call<{ route?: string; written?: boolean; message?: string }>('export.run', { profile: req.profile, path, options: req.options ?? {} });
-      if (reply?.written === false) {
+      const reply = await writeOrAsk((overwrite) => this.c.engine.call<{ route?: string; written?: boolean; message?: string }>('export.run', { profile: req.profile, path, options: req.options ?? {}, overwrite }), path, nativeDialogs());
+      if (!reply) return undefined;
+      if (reply.written === false) {
         this.c.toast(reply.message ?? t('Nothing was written'), 'error');
         return { ...reply, path };
       }

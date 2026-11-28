@@ -49,7 +49,8 @@ fn run_schema() -> Value {
         "properties": {
             "profile": {"type": "string", "enum": profile_ids(), "description": "Profile id from export.profiles."},
             "path": {"type": "string", "description": "Absolute path to write; the extension must match the profile's format (fbx, glb or vrm). Ignored for usd, which answers with its backend route."},
-            "options": options_schema()
+            "options": options_schema(),
+            "overwrite": args::overwrite_schema()
         },
         "required": ["profile", "path"],
         "additionalProperties": false
@@ -155,6 +156,7 @@ fn run(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         return Err(CommandError::new("not_available", format!("profile {} cannot export yet: {reason}", p.id)));
     }
     let path = args::file_path(a, "path", Some(&o.format))?;
+    args::may_replace(a, &path)?;
     let mut work = s.doc.clone();
     let mut renamed = Value::Null;
     if let Some(target) = &p.rename {
@@ -294,7 +296,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "export_run",
             group: Group::Export,
             label: "Export With Profile",
-            description: "Apply a profile to a copy of the document (influence cap and weight renormalisation, unit quaternions, root joint, viseme names) and write it with the profile's writer; the open document is never changed. Re-checks the result and returns the findings; error findings stop the write unless options.force. USD returns its backend route. A profile whose writer is missing answers not_available.",
+            description: "Apply a profile to a copy of the document (influence cap and weight renormalisation, unit quaternions, root joint, viseme names) and write it with the profile's writer; the open document is never changed. Re-checks the result and returns the findings; error findings stop the write unless options.force. USD returns its backend route. A profile whose writer is missing answers not_available. An existing file is refused unless overwrite is true.",
             keys: &[],
             hints: DESTROY,
             schema: run_schema,

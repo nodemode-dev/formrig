@@ -21,6 +21,12 @@ fn project_schema() -> Value {
     path_schema("Absolute path of the .frig project.")
 }
 
+fn save_schema() -> Value {
+    let mut schema = project_schema();
+    schema["properties"]["overwrite"] = args::overwrite_schema();
+    schema
+}
+
 fn export_schema() -> Value {
     json!({
         "type": "object",
@@ -36,7 +42,8 @@ fn export_schema() -> Value {
             "forward": {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z"], "description": "FBX only. File axis the character faces, +z for y_up and -y for z_up by default; it must be perpendicular to the up axis."},
             "embed_anim": {"type": "boolean", "description": "FBX only. Write the clips as animation stacks, true by default."},
             "textures": {"type": "string", "enum": ["copy", "embed", "none"], "description": "FBX only. copy (default) writes the base colour, normal and emissive images into a NAME.textures folder beside the file and references them by relative path; embed stores them inside the FBX; none leaves them out. Occlusion and metallic-roughness maps have no portable FBX slot and are listed in the report as dropped."},
-            "morph_names": {"type": "string", "enum": ["names", "index"], "description": "FBX only. names (default) keeps the morph names. index writes 0, 1, 2 ... as the blend shape channel names: three.js FBXLoader names morph tracks by index and GLTFExporter looks that index up as a name, so only index names let FBXLoader then GLTFExporter convert animated morphs."}
+            "morph_names": {"type": "string", "enum": ["names", "index"], "description": "FBX only. names (default) keeps the morph names. index writes 0, 1, 2 ... as the blend shape channel names: three.js FBXLoader names morph tracks by index and GLTFExporter looks that index up as a name, so only index names let FBXLoader then GLTFExporter convert animated morphs."},
+            "overwrite": args::overwrite_schema()
         },
         "required": ["path", "format"],
         "additionalProperties": false
@@ -76,6 +83,9 @@ fn open(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
 
 fn save(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let path = args::file_path(a, "path", Some(frg_io::EXTENSION))?;
+    if s.doc.path.as_deref() != Some(path.as_str()) {
+        args::may_replace(a, &path)?;
+    }
     if let Some(stem) = std::path::Path::new(&path).file_stem().and_then(|x| x.to_str()) {
         s.doc.name = stem.to_string();
     }
@@ -92,6 +102,10 @@ fn export(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let path = args::file_path(a, "path", Some(format))?;
     if s.doc.is_empty() {
         return Err(CommandError::new("empty", "there is nothing to export"));
+    }
+    args::may_replace(a, &path)?;
+    if format == "gltf" {
+        args::may_replace(a, &std::path::Path::new(&path).with_extension("bin").to_string_lossy())?;
     }
     let fail = |e: String| CommandError::new("export_failed", e);
     if format == "vrm" {
@@ -187,10 +201,10 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "file_save",
             group: Group::File,
             label: "Save Project",
-            description: "Write the document to a .frig project file (zip with manifest.json and scene.glb).",
+            description: "Write the document to a .frig project file (zip with manifest.json and scene.glb). An existing file other than the document's own project is refused unless overwrite is true.",
             keys: &["Mod+S"],
             hints: DESTROY,
-            schema: project_schema,
+            schema: save_schema,
             run: save,
         },
         Command {
@@ -198,7 +212,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "file_export",
             group: Group::File,
             label: "Export Model",
-            description: "Write the document as GLB 2.0, glTF with a .bin, or VRM 1.0, keeping the skeleton, skin weights, hierarchy and morph targets. VRM needs the required humanoid bones (see vrm.state) and writes VRMC_vrm with meta, humanoid, expressions and look-at, plus VRMC_springBone when springs exist; vrm_version 0 writes the VRM 0.x extension instead. Format bvh writes the skeleton and one clip (clip, unit, order, fps) as a Biovision file. Format fbx writes binary FBX 7.4 with the mesh, skin clusters, blend shapes, materials and every clip as an animation stack (axis y_up or z_up, unit m or cm, forward, embed_anim); the report lists counts and the axes written.",
+            description: "Write the document as GLB 2.0, glTF with a .bin, or VRM 1.0, keeping the skeleton, skin weights, hierarchy and morph targets. VRM needs the required humanoid bones (see vrm.state) and writes VRMC_vrm with meta, humanoid, expressions and look-at, plus VRMC_springBone when springs exist; vrm_version 0 writes the VRM 0.x extension instead. Format bvh writes the skeleton and one clip (clip, unit, order, fps) as a Biovision file. Format fbx writes binary FBX 7.4 with the mesh, skin clusters, blend shapes, materials and every clip as an animation stack (axis y_up or z_up, unit m or cm, forward, embed_anim); the report lists counts and the axes written. An existing file is refused unless overwrite is true.",
             keys: &["Mod+Shift+E"],
             hints: DESTROY,
             schema: export_schema,
