@@ -233,7 +233,7 @@ def _send(body: Send) -> dict:
     folder.mkdir(parents=True, exist_ok=True)
     file = f"{stem}_{body.target}.{fmt}"
     path = folder / file
-    reply = engine.dispatch("export.run", {"profile": profile_id, "path": str(path), "options": options}, notify=False)
+    reply = engine.dispatch("export.run", {"profile": profile_id, "path": str(path), "options": options, "overwrite": True}, notify=False)
     if not reply.get("ok"):
         error = reply.get("error") or {}
         return JSONResponse(status_code=422, content={"detail": error.get("message") or "the export failed", "code": error.get("code")})

@@ -73,6 +73,8 @@ The Pose choice in the Export pane is Automatic (what the profile asks for), T p
 
 The Unity, Unreal, Godot, VRChat, Blender, Maya and USD facts were read from the vendors' public pages and are cited in the profile data. Not verifiable from those pages: which 15 bones Unity marks as required (FormRig uses hips, spine, head and three leg and three arm bones), the Unreal Mannequin bone names, the `vrc.v_` aliases, Godot's influence limit, Maya's default influence count and the USD metres-per-unit default. Loading each export in its real target remains the final check.
 
+The Unity, Unreal and Godot profiles are provided and have not yet been verified inside each engine. Springs can now be baked into a clip, so any exporter can carry them: bake springs into a clip. From 0.14.3, VRM files keep their humanoid map and expressions when opened.
+
 Not done: BVH as a profile (a quadruped BVH still imports as a retarget source, see [Retarget](Retarget)) and vertex and bone budgets per target.
 
 ## Units

@@ -1960,4 +1960,9 @@ export const fi: Record<string, string> = {
   "Sort": "Lajittele",
   "Sort by": "Lajitteluperuste",
   "Modified": "Muokattu",
+  "Motion added to Retarget": "Liike lisätty Retargetiin",
+  "needs the OpenUSD add-on": "vaatii OpenUSD-lisäosan",
+  "Not yet verified in {target}": "Ei vielä vahvistettu kohteessa {target}",
+  "Passes FormRig's own checks": "Läpäisee FormRigin omat tarkistukset",
+  "This file already exists": "Tämä tiedosto on jo olemassa",
 };

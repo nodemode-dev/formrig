@@ -3,7 +3,10 @@ use std::path::Path;
 
 use frg_core::{Clip, Document, Joint, Material, Mesh, Morph, Node, Skeleton, SkinSet, Track};
 
-type Keys = (Vec<f32>, Vec<[f32; 4]>, Vec<[f32; 3]>);
+#[path = "vrm_in.rs"]
+mod vrm_in;
+
+type Keys =(Vec<f32>, Vec<[f32; 4]>, Vec<[f32; 3]>);
 
 const MAX_DATA_URI: usize = 256 << 20;
 const MAX_BUFFER: u64 = 512 << 20;
@@ -378,6 +381,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
             doc.ext.extend(map);
         }
     }
+    vrm_in::read(&mut doc, bytes);
     if doc.meshes.is_empty() && doc.nodes.is_empty() {
         return Err("the glTF file has no meshes".into());
     }

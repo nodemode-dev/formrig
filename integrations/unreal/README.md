@@ -22,6 +22,8 @@ Select the skeletal mesh in the Content Browser and run `import formrig_gof; for
 
 Not run inside the Unreal Editor: written against Epic's Python API reference (AssetImportTask, AssetToolsHelpers.get_asset_tools, AssetTools.import_asset_tasks, register_slate_post_tick_callback, log, GLTFExporter.export_to_gltf, GLTFExportOptions, AssetExportTask, Exporter.run_asset_export_task, FbxExportOption), modelled on formsculpt's own receiver. The return code compiles with `python -m py_compile` and ran against a stand-in `unreal` module whose exporter wrote a simulated Unreal GLB. `EditorAssetLibrary.load_asset`, `EditorUtilityLibrary.get_selected_assets` and the ToolMenus calls are not in the pages read for the research and are untested.
 
+After importing, check the bind pose, the scale and the up axis first.
+
 ## License
 
 Apache-2.0.

@@ -1960,4 +1960,9 @@ export const id: Record<string, string> = {
   "Sort": "Urutkan",
   "Sort by": "Urutkan menurut",
   "Modified": "Diubah",
+  "Motion added to Retarget": "Gerakan ditambahkan ke Retarget",
+  "needs the OpenUSD add-on": "memerlukan add-on OpenUSD",
+  "Not yet verified in {target}": "Belum diverifikasi di {target}",
+  "Passes FormRig's own checks": "Lolos pemeriksaan FormRig sendiri",
+  "This file already exists": "File ini sudah ada",
 };

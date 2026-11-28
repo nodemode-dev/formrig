@@ -1,6 +1,7 @@
 import './layers.css';
 import { pickFiles, storeFile } from '../retarget/store';
 import { exportFolder,nativeDialogs, pickOpen, pickSave } from '../../shell/file-dialog';
+import { writeOrAsk } from '../../shell/file-commands';
 import { q, setClass, setDisabled, setText, setTitle, setValue } from '../../ui/dom';
 import { onLanguage, t, tn } from '../../ui/i18n';
 import type { SkinController } from './controller';
@@ -180,7 +181,16 @@ export class WeightFiles {
       const floor = Number(this.value('weightTolerance'));
       if (Number.isFinite(floor) && floor > 0) args.weight_tolerance = Math.min(1, floor);
     } else args.layers = this.value('outLayers');
-    const r = await this.ctl.attempt<{ file?: string; bytes?: number }>('Exporting weights', 'weights.export', args);
+    type Written = { file?: string; bytes?: number };
+    let r: { value?: Written; error?: string };
+    if (nativeDialogs()) r = await this.ctl.attempt<Written>('Exporting weights', 'weights.export', { ...args, overwrite: true });
+    else {
+      try {
+        const value = await writeOrAsk((overwrite) => this.ctl.ask<Written>('weights.export', { ...args, overwrite }), path, false);
+        if (!value) return;
+        r = { value };
+      } catch (err) { r = { error: err instanceof Error ? err.message : String(err) }; }
+    }
     this.saved = r.error ? r.error : `${t('Saved')}: ${r.value?.file ?? path}${r.value?.bytes ? ` · ${(r.value.bytes / 1048576).toFixed(2)} MB` : ''}`;
     this.paint();
   }

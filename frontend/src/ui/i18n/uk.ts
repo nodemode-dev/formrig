@@ -2040,4 +2040,9 @@ export const uk: Record<string, string> = {
   "Sort": "Сортування",
   "Sort by": "Сортувати за",
   "Modified": "Змінено",
+  "Motion added to Retarget": "Рух додано до Ретаргет",
+  "needs the OpenUSD add-on": "потрібен додаток OpenUSD",
+  "Not yet verified in {target}": "Ще не перевірено в {target}",
+  "Passes FormRig's own checks": "Проходить власні перевірки FormRig",
+  "This file already exists": "Цей файл уже існує",
 };

@@ -20,6 +20,8 @@ What the writer does: X is mirrored (Unity is left handed), triangle winding is 
 
 Not run inside Unity: written against the Unity Scripting Reference (InitializeOnLoad, EditorApplication.update, EditorPrefs, JsonUtility.FromJson, Application.dataPath, AssetDatabase.ImportAsset, MenuItem, Menu.SetChecked, EditorUtility.OpenFolderPanel, Mesh.GetAllBoneWeights, Mesh.GetBonesPerVertex, Mesh.bindposes, Mesh.GetBlendShapeFrameVertices), modelled on formsculpt's own receiver. Both scripts compile with Mono's `mcs` against stand-in UnityEngine types, and the return writer was run on stand-in data shaped like a Unity import of a FormRig FBX; neither has met a real Unity Editor, so how Unity's FBX import sets bind poses and bone names is the part still to be confirmed there.
 
+After importing, check the bind pose, the scale and the up axis first.
+
 ## License
 
 Apache-2.0.

@@ -97,7 +97,6 @@ export class LipsyncPane {
     if (!c.has('lipsync.apply')) return t('Lip sync commands are not available');
     if (!c.faceReady) return t('Generate the face shapes first');
     if (!c.audio) return t('Import an audio file first');
-    if (c.method === 'audio2face') return t('Audio2Face-3D is not available');
     if (c.method === 'rhubarb' && !c.addon?.installed) return t('Download the Rhubarb add-on first');
     return '';
   }

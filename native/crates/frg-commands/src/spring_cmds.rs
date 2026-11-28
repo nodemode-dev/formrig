@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use frg_control::{Input, Over};
-use frg_core::Document;
+use frg_core::{Clip, Document};
 use frg_spring::{Opts, Overrides, SetChain, Shape};
 use glam::Mat4;
 use serde_json::{json, Value};
@@ -266,12 +266,80 @@ fn pose_of(doc: &Document, a: &Value) -> Result<Vec<Mat4>, CommandError> {
         }
         None => None,
     };
-    let rig = frg_control::load(doc);
+    solved_pose(doc, frg_control::load(doc).as_ref(), clip).map_err(|e| CommandError::new("pose_failed", e))
+}
+
+fn solved_pose(doc: &Document, rig: Option<&frg_control::Rig>, clip: Option<(&Clip, f32)>) -> Result<Vec<Mat4>, String> {
     let over: HashMap<String, Over> = HashMap::new();
-    let solved = frg_control::solve(doc, rig.as_ref(), &Input { over: &over, clip, joints: &[] }).map_err(|e| CommandError::new("pose_failed", e))?;
+    let solved = frg_control::solve(doc, rig, &Input { over: &over, clip, joints: &[] })?;
     let mut locals = solved.locals;
     frg_drive::apply(doc, &mut locals);
     Ok(locals)
+}
+
+fn bake_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "clip": {"type": "integer", "description": "Index of the clip to bake over, sampled with controls and drivers as the viewport plays it. Leave it out to bake a still rest hold of seconds length."},
+            "name": {"type": "string", "description": "Name of the new clip. Default <clip name> springs, or Spring hold. Must not be the name of an existing clip."},
+            "seconds": {"type": "number", "description": "Without clip: length of the rest hold, 0.1 to 600. Default 2."},
+            "fps": {"type": "number", "description": "Without clip: frame rate of the hold, 1 to 240. Default 30. With clip the clip's own frame rate is used."},
+            "warmup": {"type": "number", "description": "Seconds the springs run on the first frame's pose before the first key, so chains start settled, 0 to 30. Default 0: they start at rest as the viewport does after a reset."}
+        },
+        "required": [],
+        "additionalProperties": false
+    })
+}
+
+fn bake(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
+    if frg_spring::load(&s.doc).springs.is_empty() {
+        return Err(failed("there are no spring chains to bake".into()));
+    }
+    let source = match a.get("clip").filter(|v| !v.is_null()) {
+        Some(v) => {
+            let i = v.as_u64().ok_or_else(|| bad("clip must be a clip index"))? as usize;
+            Some((i, s.doc.clips.get(i).ok_or_else(|| CommandError::new("bad_index", format!("there is no clip {i}")))?))
+        }
+        None => None,
+    };
+    let from = source.map(|(i, _)| i);
+    let warmup = number(a, "warmup", 0.0, 30.0)?.unwrap_or(0.0) as f32;
+    let (duration, fps) = match source {
+        Some((_, c)) => (c.duration, if c.fps > 0.0 { c.fps } else { 30.0 }),
+        None => (number(a, "seconds", 0.1, 600.0)?.unwrap_or(2.0) as f32, number(a, "fps", 1.0, 240.0)?.unwrap_or(30.0) as f32),
+    };
+    let name = match text(a, "name") {
+        Some(n) => n.to_string(),
+        None => source.map_or_else(|| "Spring hold".to_string(), |(_, c)| format!("{} springs", c.name)),
+    };
+    if s.doc.clips.iter().any(|c| c.name == name) {
+        return Err(bad(format!("a clip named {name} already exists; give another name")));
+    }
+    let doc = &s.doc;
+    let rig = frg_control::load(doc);
+    let clip = source.map(|(_, c)| c);
+    let done = frg_spring::bake(doc, &frg_spring::BakeOpts { duration, fps, warmup }, |t| solved_pose(doc, rig.as_ref(), clip.map(|c| (c, t)))).map_err(failed)?;
+    let mut out = match clip {
+        Some(c) => c.clone(),
+        None => Clip { source: "spring bake".into(), fps, duration, ..Clip::default() },
+    };
+    out.name = name.clone();
+    let joints: Vec<String> = done.tracks.iter().map(|t| t.joint.clone()).collect();
+    out.tracks.retain(|t| !joints.contains(&t.joint));
+    out.tracks.extend(done.tracks);
+    out.scales.retain(|t| !joints.contains(&t.joint));
+    let scale_tracks = done.scales.len();
+    out.scales.extend(done.scales);
+    if out.fps <= 0.0 {
+        out.fps = fps;
+    }
+    let mut next = s.doc.clone();
+    next.clips.push(out);
+    next.dirty = true;
+    let index = next.clips.len() - 1;
+    s.replace("Bake Springs", next);
+    Ok(json!({"baked": {"clip": index, "name": name, "from": from, "keys": done.keys, "fps": fps, "duration": duration, "warmup": warmup, "joints": joints, "scale_tracks": scale_tracks, "steps": done.steps}, "epoch": s.epoch}))
 }
 
 fn step(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
@@ -620,6 +688,17 @@ pub(crate) fn commands() -> Vec<Command> {
             hints: READ,
             schema: step_schema,
             run: step,
+        },
+        Command {
+            id: "spring.bake",
+            mcp: "spring_bake",
+            group: Group::Motion,
+            label: "Bake Springs",
+            description: "Runs the spring simulation that spring.step runs (chains, sideways grid links, jiggle stretch and squash, colliders, center space) over a clip at the clip's frame rate, with the pose of clip, controls and drivers, and writes the moving spring joints as rotation keys (and scale keys where jiggle stretches) into a new clip: a copy of the source clip whose spring joint tracks are replaced, or a still rest hold of seconds length when no clip is given. Every exporter that writes clips then carries the secondary motion, including FBX, glTF, Unity, Unreal and Godot. The source clip is not changed. The result does not loop seamlessly: the last key is not matched to the first. Undoable.",
+            keys: &[],
+            hints: WRITE,
+            schema: bake_schema,
+            run: bake,
         },
         Command {
             id: "spring.physbones",

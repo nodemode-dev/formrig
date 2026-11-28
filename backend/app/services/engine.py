@@ -8,7 +8,7 @@ try:
 except ImportError:
     frg_engine = None
 
-UNAVAILABLE = "the engine module is not built; run ./formrig engine build"
+UNAVAILABLE = "the engine module is not built; run ./formrig install"
 _lock = threading.Lock()
 _engine = frg_engine.Engine() if frg_engine else None
 _epoch = 0

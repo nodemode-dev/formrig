@@ -1960,4 +1960,9 @@ export const ja: Record<string, string> = {
   "Sort": "並べ替え",
   "Sort by": "並べ替えの基準",
   "Modified": "更新日時",
+  "Motion added to Retarget": "モーションをリターゲットに追加しました",
+  "needs the OpenUSD add-on": "OpenUSD アドオンが必要",
+  "Not yet verified in {target}": "{target} では未検証",
+  "Passes FormRig's own checks": "FormRig 独自のチェックに合格",
+  "This file already exists": "このファイルは既に存在します",
 };

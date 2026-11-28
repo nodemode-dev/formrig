@@ -2160,4 +2160,9 @@ export const ar: Record<string, string> = {
   "Sort": "ترتيب",
   "Sort by": "ترتيب حسب",
   "Modified": "تاريخ التعديل",
+  "Motion added to Retarget": "تمت إضافة الحركة إلى Retarget",
+  "needs the OpenUSD add-on": "يتطلب إضافة OpenUSD",
+  "Not yet verified in {target}": "لم يتم التحقق منه في {target} بعد",
+  "Passes FormRig's own checks": "يجتاز فحوصات FormRig الخاصة",
+  "This file already exists": "هذا الملف موجود بالفعل",
 };

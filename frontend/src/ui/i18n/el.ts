@@ -1960,4 +1960,9 @@ export const el: Record<string, string> = {
   "Sort": "Ταξινόμηση",
   "Sort by": "Ταξινόμηση κατά",
   "Modified": "Τροποποίηση",
+  "Motion added to Retarget": "Η κίνηση προστέθηκε στο Retarget",
+  "needs the OpenUSD add-on": "απαιτεί το πρόσθετο OpenUSD",
+  "Not yet verified in {target}": "Δεν έχει επαληθευτεί ακόμη στο {target}",
+  "Passes FormRig's own checks": "Περνά τους δικούς ελέγχους του FormRig",
+  "This file already exists": "Αυτό το αρχείο υπάρχει ήδη",
 };

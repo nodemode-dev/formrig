@@ -2040,4 +2040,9 @@ export const srLatn: Record<string, string> = {
   "Sort": "Sortiraj",
   "Sort by": "Sortiraj po",
   "Modified": "Izmenjeno",
+  "Motion added to Retarget": "Pokret dodat u Retarget",
+  "needs the OpenUSD add-on": "zahteva dodatak OpenUSD",
+  "Not yet verified in {target}": "Još nije provereno u {target}",
+  "Passes FormRig's own checks": "Prolazi sopstvene provere FormRig-a",
+  "This file already exists": "Ova datoteka već postoji",
 };

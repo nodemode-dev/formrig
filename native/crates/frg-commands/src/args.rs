@@ -25,6 +25,17 @@ pub(crate) fn file_path(args: &Value, key: &str, extension: Option<&str>) -> Res
     Ok(path.to_string())
 }
 
+pub(crate) fn overwrite_schema() -> Value {
+    json!({"type": "boolean", "description": "Replace the file when it already exists. Default false: an existing file is refused with code exists."})
+}
+
+pub(crate) fn may_replace(args: &Value, path: &str) -> Result<(), CommandError> {
+    if args.get("overwrite").and_then(Value::as_bool) == Some(true) || !std::path::Path::new(path).exists() {
+        return Ok(());
+    }
+    Err(CommandError::new("exists", format!("{path} already exists; send overwrite: true to replace it")))
+}
+
 pub(crate) fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), CommandError> {
     use std::io::Write;
     let io = |e: std::io::Error| CommandError::new("io", format!("could not write {path}: {e}"));

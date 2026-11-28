@@ -30,7 +30,8 @@ fn export_schema() -> Value {
             "weight_tolerance": {"type": "number", "description": "maya_xml and maya_json only: weights at or below this are not written. Default 0."},
             "layers": {"type": "string", "enum": ["evaluated", "all"], "description": "evaluated writes the composite; all keeps the base, every layer, its mask and blend channel. Default evaluated."},
             "file": {"type": "string", "description": "Absolute path to write; for formrig the text is returned when absent."},
-            "max_influences": {"type": "integer", "description": "gltf only, 1..8, default 4."}
+            "max_influences": {"type": "integer", "description": "gltf only, 1..8, default 4."},
+            "overwrite": args::overwrite_schema()
         },
         "required": [],
         "additionalProperties": false
@@ -48,6 +49,9 @@ fn export(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         None | Some(Value::Null) => None,
         Some(_) => Some(args::file_path(a, "file", None)?),
     };
+    if let Some(path) = &file {
+        args::may_replace(a, path)?;
+    }
     match a.get("format").and_then(Value::as_str).unwrap_or("formrig") {
         "formrig" => {
             let text = frg_weights::files::export_formrig(&s.doc, mi, all).map_err(conv)?;
@@ -189,7 +193,7 @@ fn import(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
 
 pub(super) fn commands() -> Vec<Command> {
     vec![
-        Command { id: "weights.export", mcp: "weights_export", group: Group::Skin, label: "Export Weights", description: "Write the skin weights of one mesh: a FormRig weights file (the evaluated weights, or the base with every layer, mask and blend mask) or a GLB with the evaluated weights. Read only on the model.", keys: &[], hints: DESTROY, schema: export_schema, run: export },
+        Command { id: "weights.export", mcp: "weights_export", group: Group::Skin, label: "Export Weights", description: "Write the skin weights of one mesh: a FormRig weights file (the evaluated weights, or the base with every layer, mask and blend mask) or a GLB with the evaluated weights. Read only on the model. An existing file is refused unless overwrite is true.", keys: &[], hints: DESTROY, schema: export_schema, run: export },
         Command { id: "weights.import", mcp: "weights_import", group: Group::Skin, label: "Import Weights", description: "Read skin weights from a FormRig weights file or a Maya deformerWeights XML or JSON file onto a mesh, matching vertices by index, position or uv and joints by name, path or order. Unmatched vertices keep their weights and are listed. One undo step.", keys: &[], hints: WRITE, schema: import_schema, run: import },
     ]
 }

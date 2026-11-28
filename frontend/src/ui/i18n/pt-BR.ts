@@ -1960,4 +1960,9 @@ export const ptBR: Record<string, string> = {
   "Sort": "Ordenar",
   "Sort by": "Ordenar por",
   "Modified": "Modificado",
+  "Motion added to Retarget": "Movimento adicionado ao Retarget",
+  "needs the OpenUSD add-on": "requer o complemento OpenUSD",
+  "Not yet verified in {target}": "Ainda não verificado em {target}",
+  "Passes FormRig's own checks": "Passa nas verificações do próprio FormRig",
+  "This file already exists": "Este arquivo já existe",
 };

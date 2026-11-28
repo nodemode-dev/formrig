@@ -1960,4 +1960,9 @@ export const th: Record<string, string> = {
   "Sort": "เรียง",
   "Sort by": "เรียงตาม",
   "Modified": "แก้ไขเมื่อ",
+  "Motion added to Retarget": "เพิ่มโมชันไปยัง Retarget แล้ว",
+  "needs the OpenUSD add-on": "ต้องใช้ส่วนเสริม OpenUSD",
+  "Not yet verified in {target}": "ยังไม่ได้ตรวจสอบใน {target}",
+  "Passes FormRig's own checks": "ผ่านการตรวจสอบของ FormRig เอง",
+  "This file already exists": "มีไฟล์นี้อยู่แล้ว",
 };

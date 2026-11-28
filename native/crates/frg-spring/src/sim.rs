@@ -4,7 +4,7 @@ use glam::{Mat3, Mat4, Quat, Vec3};
 
 use crate::model::{self, Shape};
 
-const FIXED_STEP: f32 = 1.0 / 60.0;
+pub(crate) const FIXED_STEP: f32 = 1.0 / 60.0;
 const MAX_STEP: f32 = 0.05;
 
 enum Hull {
