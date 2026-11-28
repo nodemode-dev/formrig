@@ -1,13 +1,14 @@
 import { serviceUrl } from '../engine/service';
 
-export type PathKind = 'project' | 'model' | 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd' | 'weights' | 'mayaxml' | 'mayajson';
+export type PathKind = 'project' | 'model' | 'glb' | 'gltf' | 'vrm' | 'bvh' | 'fbx' | 'usd' | 'weights' | 'mayaxml' | 'mayajson';
 
 const FILTERS: Record<PathKind, Array<{ name: string; extensions: string[] }>> = {
   project: [{ name: 'FormRig project', extensions: ['frig'] }],
-  model: [{ name: 'Character or mesh', extensions: ['glb', 'gltf', 'fbx', 'obj', 'vrm', 'ply', 'stl'] }],
+  model: [{ name: 'Character or mesh', extensions: ['glb', 'gltf', 'fbx', 'obj', 'vrm', 'ply', 'stl'] }, { name: 'BVH motion for Retarget', extensions: ['bvh'] }],
   glb: [{ name: 'GLB', extensions: ['glb'] }],
   gltf: [{ name: 'glTF', extensions: ['gltf'] }],
   vrm: [{ name: 'VRM', extensions: ['vrm'] }],
+  bvh: [{ name: 'BVH', extensions: ['bvh'] }],
   fbx: [{ name: 'FBX', extensions: ['fbx'] }],
   usd: [{ name: 'OpenUSD', extensions: ['usd', 'usdc', 'usda'] }],
   weights: [{ name: 'Weight file', extensions: ['json', 'xml'] }],
@@ -15,10 +16,11 @@ const FILTERS: Record<PathKind, Array<{ name: string; extensions: string[] }>> =
   mayajson: [{ name: 'Maya JSON weights', extensions: ['json'] }],
 };
 
-const SUFFIX: Partial<Record<PathKind, string>> = { project: '.frig', glb: '.glb', gltf: '.gltf', vrm: '.vrm', fbx: '.fbx', weights: '.frweights.json', mayaxml: '.xml', mayajson: '.json' };
+const SUFFIX: Partial<Record<PathKind, string>> = { project: '.frig', glb: '.glb', gltf: '.gltf', vrm: '.vrm', bvh: '.bvh', fbx: '.fbx', weights: '.frweights.json', mayaxml: '.xml', mayajson: '.json' };
 
 export const MODEL_EXT = /\.(glb|gltf|fbx|obj|vrm|ply|stl)$/i;
 export const PROJECT_EXT = /\.frig$/i;
+export const MOTION_EXT = /\.bvh$/i;
 export const nativeDialogs = (): boolean => '__TAURI_INTERNALS__' in window;
 
 async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T> {

@@ -2,6 +2,22 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.14.2 · 2026-11-28
+
+- FormRig is released. The README says so, carries the current description, and ends with a note that it is still being developed and tested.
+- Export: BVH is in the File menu, the command palette and the Export tab, beside GLB, glTF and VRM. Opening a `.bvh` adds it as a motion in Retarget and says so.
+- Export: where USD is listed, it says it needs the OpenUSD add-on while that add-on is not installed.
+- AI models: the "Stub rigger" test adapter is no longer listed. Developers get it back with `FORMRIG_DEV_ADAPTERS=1`.
+- Lip sync: Audio2Face-3D is no longer offered, because it cannot run yet. A project saved with it falls back to Basic.
+- Workspace: primary buttons and finished-step badges show black text on the accent, 7.49:1 where white was 2.80:1.
+- The desktop splash uses FormRig's own colours. The scrollbar styles load last.
+- Agents: Export Weights, Save Project, Export Model and Export With Profile are marked as tools that can replace a file. Export Model refuses a path whose extension does not match the format.
+- Agents: before the engine is built, the server lists one setup tool that says to run `./formrig install` and that the first run takes several minutes. Before, listing tools failed with an internal error.
+- Install: `./formrig install`, `build_app` and the desktop scripts install the frontend from the lockfile, so the working tree stays clean.
+- CI: `npm audit` stops the check on high and critical advisories only.
+- Docs: BVH, USD, springs, the engine export profiles and the 11 bundled motion clips are described as they are. LICENSES.md is recounted from the lock files.
+- Checked: clippy and 145 native tests, the engine rebuilt, 878 engine tests, type check, 853 frontend tests and the production build pass on Linux. Not run: the desktop build, an export opened in Unity, Unreal, Godot or Blender, and the window in a browser after these changes.
+
 ## 0.14.1 · 2026-11-25
 
 - Home: an open terminal dock is no longer covered by Home; Home ends above it.

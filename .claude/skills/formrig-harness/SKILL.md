@@ -9,7 +9,7 @@ metadata:
 
 # formrig-harness
 
-formrig is the Form family character rigging app: import a model, check and fix it, build a skeleton, bind skin, add controls, face and shapes, retarget motion, export to engines. Plan of record: DEV_PLAN.md in the planning sidecar zip. Read the code before trusting any claim here.
+formrig is the Form family character rigging app: import a model, check and fix it, build a skeleton, bind skin, add controls, face and shapes, retarget motion, export to engines. Planning documents are not in this repo. Read the code before trusting any claim here.
 
 ## Map
 

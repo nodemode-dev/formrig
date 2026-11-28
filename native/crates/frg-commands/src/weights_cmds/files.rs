@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 
 use super::{bad, conv, flag, need_doc, num, uint};
 use crate::doc_cmds::summary_of;
-use crate::{args, Command, CommandError, Group, Session, READ, WRITE};
+use crate::{args, Command, CommandError, Group, Session, DESTROY, WRITE};
 
 const MAX_FILE: u64 = 512 * 1024 * 1024;
 
@@ -189,7 +189,7 @@ fn import(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
 
 pub(super) fn commands() -> Vec<Command> {
     vec![
-        Command { id: "weights.export", mcp: "weights_export", group: Group::Skin, label: "Export Weights", description: "Write the skin weights of one mesh: a FormRig weights file (the evaluated weights, or the base with every layer, mask and blend mask) or a GLB with the evaluated weights. Read only on the model.", keys: &[], hints: READ, schema: export_schema, run: export },
+        Command { id: "weights.export", mcp: "weights_export", group: Group::Skin, label: "Export Weights", description: "Write the skin weights of one mesh: a FormRig weights file (the evaluated weights, or the base with every layer, mask and blend mask) or a GLB with the evaluated weights. Read only on the model.", keys: &[], hints: DESTROY, schema: export_schema, run: export },
         Command { id: "weights.import", mcp: "weights_import", group: Group::Skin, label: "Import Weights", description: "Read skin weights from a FormRig weights file or a Maya deformerWeights XML or JSON file onto a mesh, matching vertices by index, position or uv and joints by name, path or order. Unmatched vertices keep their weights and are listed. One undo step.", keys: &[], hints: WRITE, schema: import_schema, run: import },
     ]
 }

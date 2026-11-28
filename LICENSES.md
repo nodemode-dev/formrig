@@ -1,6 +1,6 @@
 # Licences
 
-FormRig is licensed under the Apache License 2.0 (`LICENSE`), Copyright 2026 NodeAgentc, Inc. This file lists every third-party item that ships with FormRig or builds it, as of v0.8.0, with its licence and what the licence asks of us. Licences were read from each package's own metadata (`cargo metadata --locked` for `native/Cargo.lock` and `src-tauri/Cargo.lock`, the `license` field of every entry in `frontend/package-lock.json`, and the installed Python distribution metadata in the backend venv) on 2026-11-02. Models and datasets are listed with their status further down.
+FormRig is licensed under the Apache License 2.0 (`LICENSE`), Copyright 2026 NodeAgentc, Inc. This file lists every third-party item that ships with FormRig or builds it, as of the current release, with its licence and what the licence asks of us. Licences were read from each package's own metadata (`cargo metadata --locked` for `native/Cargo.lock` and `src-tauri/Cargo.lock`, the `license` field of every entry in `frontend/package-lock.json`, and the installed Python distribution metadata in the backend venv) on 2026-11-02. Models and datasets are listed with their status further down.
 
 Policy: MIT, Apache-2.0, BSD, ISC, zlib, Unlicense, PSF-2.0 and OFL-1.1 everywhere; MPL-2.0 only for files distributed unmodified; no GPL, LGPL-only or AGPL code in anything distributed; no non-commercial or no-derivatives assets. A new dependency needs the owner's yes. For add-ons the user downloads into the data folder (not shipped, not linked), the owner accepted on 2026-11-03 (questions 19 and 20): WTFPL parts (Rhubarb's "Where Am I?" library, which the FSF lists as a lax permissive, GPL-compatible licence), and the GCC runtime libraries libgfortran and libquadmath (GPL-3.0-or-later WITH GCC-exception-3.1, as numpy's own wheel `LICENSE.txt` states) inside the add-on environments. Each add-on dialog lists every licence part. The base FormRig backend does not ship numpy (no numpy in `backend/requirements*.txt`; the backend venv has none), so the GCC runtime libraries exist only inside user-downloaded environments.
 
@@ -17,18 +17,18 @@ Policy: MIT, Apache-2.0, BSD, ISC, zlib, Unlicense, PSF-2.0 and OFL-1.1 everywhe
 
 | Package | Version | Licence | Obligation |
 | --- | --- | --- | --- |
-| three | 0.186.1 | MIT | keep the copyright and licence notice |
-| @tauri-apps/api | 2.11.1 | Apache-2.0 OR MIT | keep the notice |
+| three | 0.187.0 | MIT | keep the copyright and licence notice |
+| @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT | keep the notice |
 | @fontsource/inter (Inter font) | 5.3.0 | OFL-1.1 | fonts may be bundled; do not sell the fonts alone; keep the licence |
 | @fontsource/jetbrains-mono (JetBrains Mono font) | 5.3.0 | OFL-1.1 | same |
 | @xterm/xterm (the dock's terminal) | 6.0.0 | MIT | keep the copyright and licence notice |
 | @xterm/addon-fit | 0.11.0 | MIT | same |
 
-`frontend/package-lock.json` holds 115 packages: the 6 above ship, 80 are build only and 29 are test only (neither ships). Test only: vitest 5.0.5 and happy-dom 21.0.4 (both MIT) with their 27 dependencies, MIT (25), BSD-2-Clause (entities 7.0.1) and Apache-2.0 (expect-type 1.4.0). Build only, by licence: Apache-2.0 (23: typescript 7.0.2 with its 20 platform packages `@typescript/typescript-*`, detect-libc 2.1.2, @dimforge/rapier3d-compat 0.12.0), MIT (31: vite 8.3.5, rolldown 1.2.16 and its 15 platform bindings, @oxc-project/types 0.156.0, @rolldown/pluginutils 1.0.1, @types/three 0.186.0, @types/stats.js 0.17.4, @types/webxr 0.5.24, @tweenjs/tween.js 23.1.3, fdir 6.5.0, fflate 0.8.3, fsevents 2.3.3, meshoptimizer 1.1.1, nanoid 3.3.20, picomatch 4.0.7, postcss 8.5.32, tinyglobby 0.2.17), MPL-2.0 (12: lightningcss 1.33.0 and its 11 platform binaries, used by vite to build CSS and not part of the output), ISC (picocolors 1.1.1), BSD-3-Clause (source-map-js 1.2.2), Apache-2.0 OR MIT (12: @tauri-apps/cli 2.12.5 and its 11 platform binaries, the command line the desktop build calls). fflate, meshoptimizer, rapier and tween.js arrive as dependencies of @types/three and are not imported by FormRig's code. The loaders in `three/examples/jsm` that FormRig uses (GLTF, FBX) are part of the three package under its MIT licence, and the FBX loader uses the copy of fflate (MIT) that three vendors in `examples/jsm/libs`.
+`frontend/package-lock.json` holds 115 packages: the 6 above ship, 80 are build only and 29 are test only (neither ships). Test only: vitest 5.0.5 and happy-dom 21.0.4 (both MIT) with their 27 dependencies, MIT (25), BSD-2-Clause (entities 7.0.1) and Apache-2.0 (expect-type 1.4.0). Build only, by licence: Apache-2.0 (23: typescript 7.0.2 with its 20 platform packages `@typescript/typescript-*`, detect-libc 2.1.2, @dimforge/rapier3d-compat 0.12.0), MIT (31: vite 8.3.8, rolldown 1.2.18 and its 15 platform bindings, @oxc-project/types 0.156.0, @rolldown/pluginutils 1.1.0, @types/three 0.187.0, @types/stats.js 0.17.4, @types/webxr 0.5.24, @tweenjs/tween.js 23.1.3, fdir 6.5.0, fflate 0.8.3, fsevents 2.3.3, meshoptimizer 1.1.1, nanoid 3.3.20, picomatch 4.0.7, postcss 8.5.32, tinyglobby 0.2.17), MPL-2.0 (12: lightningcss 1.33.0 and its 11 platform binaries, used by vite to build CSS and not part of the output), ISC (picocolors 1.1.1), BSD-3-Clause (source-map-js 1.2.2), Apache-2.0 OR MIT (12: @tauri-apps/cli 2.12.5 and its 11 platform binaries, the command line the desktop build calls). fflate, meshoptimizer, rapier and tween.js arrive as dependencies of @types/three and are not imported by FormRig's code. The loaders in `three/examples/jsm` that FormRig uses (GLTF, FBX) are part of the three package under its MIT licence, and the FBX loader uses the copy of fflate (MIT) that three vendors in `examples/jsm/libs`.
 
 ## Engine (Rust, `native/`, ships inside the Python module)
 
-`native/Cargo.lock` holds 73 packages: the 24 FormRig crates (`frg-*`, Apache-2.0) and 49 third-party crates. The third-party crates are all permissive: 34 MIT OR Apache-2.0, 4 MIT, 3 Apache-2.0 OR MIT, 2 Unlicense OR MIT, 1 MIT OR Unlicense (ufbx), 1 Apache-2.0, 1 Apache-2.0 WITH LLVM-exception, 1 MIT OR Zlib OR Apache-2.0 (miniz_oxide), 1 0BSD OR MIT OR Apache-2.0 (adler2), 1 (MIT OR Apache-2.0) AND Unicode-3.0 (unicode-ident, which carries Unicode data under the Unicode licence, a permissive licence that asks to keep its notice). There is no GPL, LGPL or MPL crate in the engine. Direct dependencies: pyo3 0.29 (MIT OR Apache-2.0), gltf 1.4.1 (MIT OR Apache-2.0), ufbx 0.11.5 (MIT OR Unlicense), zip 2 (MIT), glam 0.34 (MIT OR Apache-2.0), serde and serde_json (MIT OR Apache-2.0). Full list: `cargo metadata --locked` in `native/`.
+`native/Cargo.lock` holds 86 packages: the 24 FormRig crates (`frg-*`, Apache-2.0) and 62 third-party crates. The third-party crates are all permissive: 42 MIT OR Apache-2.0, 6 MIT, 5 Apache-2.0 OR MIT, 2 Unlicense OR MIT, 1 MIT OR Unlicense (ufbx), 1 Apache-2.0 (zopfli), 1 Apache-2.0 WITH LLVM-exception, 1 Zlib (zlib-rs), 1 CC0-1.0 OR MIT-0 OR Apache-2.0 (constant_time_eq), 1 MIT OR Apache-2.0 OR LGPL-2.1-or-later (r-efi 6.0.0, used under MIT), 1 (MIT OR Apache-2.0) AND Unicode-3.0 (unicode-ident, which carries Unicode data under the Unicode licence, a permissive licence that asks to keep its notice). There is no GPL or MPL crate in the engine, and no crate used under an LGPL licence. Direct dependencies: pyo3 0.30 (MIT OR Apache-2.0), gltf 1.4.1 (MIT OR Apache-2.0), ufbx 0.11.5 (MIT OR Unlicense), zip 9 (MIT), glam 0.34 (MIT OR Apache-2.0), serde and serde_json (MIT OR Apache-2.0). Full list: `cargo metadata --locked` in `native/`.
 
 ## Desktop shell (Rust, `src-tauri/`, linked into the app binary)
 
@@ -45,14 +45,15 @@ Tauri 2, tauri-plugin-shell and tauri-plugin-dialog are MIT OR Apache-2.0.
 
 | Package | Version | Licence |
 | --- | --- | --- |
-| fastapi | 0.141.1 | MIT |
+| fastapi | 0.163.1 | MIT |
 | starlette | 1.10.0 | BSD-3-Clause |
-| pydantic, pydantic_core | 2.14.2, 2.50.2 | MIT |
-| uvicorn (standard extras: httptools, uvloop, watchfiles, websockets, python-dotenv, PyYAML) | 0.53.0 | BSD-3-Clause (extras MIT, BSD-3-Clause, MIT OR Apache-2.0) |
-| python-multipart | 0.0.32 | Apache-2.0 |
+| pydantic, pydantic_core | 2.14.4, 2.50.5 | MIT |
+| uvicorn (standard extras: httptools, uvloop, watchfiles, websockets, python-dotenv, PyYAML) | 0.54.0 | BSD-3-Clause (extras MIT, BSD-3-Clause, MIT OR Apache-2.0) |
+| python-multipart | 0.0.34 | Apache-2.0 |
 | anyio, h11, annotated-types, annotated-doc, typing-inspection | as locked | MIT |
 | idna, click | as locked | BSD-3-Clause |
 | typing_extensions | 4.16.0 | PSF-2.0 |
+| opentelemetry-api (a hard requirement of fastapi; the API only, no SDK or exporter) | as resolved | Apache-2.0 |
 | keyring | 25.7.0 (released 2025-11-16) | MIT |
 | keyring, all platforms: jaraco.classes 3.4.0, jaraco.functools 4.6.0, jaraco.context 6.1.2, more-itertools 11.2.1 | as resolved | MIT |
 | keyring, Linux (Secret Service): SecretStorage 3.5.0, jeepney 0.9.0, cryptography 50.0.2, cffi 2.1.1, pycparser 3.12 | as resolved | BSD-3-Clause, MIT, Apache-2.0 OR BSD-3-Clause, MIT-0, BSD-3-Clause |
@@ -61,9 +62,9 @@ Tauri 2, tauri-plugin-shell and tauri-plugin-dialog are MIT OR Apache-2.0.
 | ptyprocess (the dock's terminals, macOS and Linux) | 0.7.0 | ISC |
 | pywinpty (the dock's terminals, Windows) | 3.0.5 | MIT |
 
-keyring needs no package on macOS (Keychain through ctypes) beyond the all-platform row. Only keyring is pinned in `backend/requirements*.txt`; the rest resolve from its metadata.
+keyring needs no package on macOS (Keychain through ctypes) beyond the all-platform row. fastapi, uvicorn, python-multipart, keyring, ptyprocess and pywinpty are pinned in `backend/requirements*.txt`; the rest resolve from their metadata.
 
-Build only: maturin 1.11.5 (MIT OR Apache-2.0); PyInstaller 6.22.3 (GPL-2.0 with the bootloader exception, which allows the frozen app to be distributed under any licence; PyInstaller itself is a build tool and its GPL code does not ship).
+Build only: maturin 1.16.0 (MIT OR Apache-2.0); PyInstaller 6.22.3 (GPL-2.0 with the bootloader exception, which allows the frozen app to be distributed under any licence; PyInstaller itself is a build tool and its GPL code does not ship).
 
 Test only (`backend/requirements-test.txt`, not shipped): pytest 9.2.0 (MIT), httpx 0.28.1 and httpcore 1.0.9 (BSD-3-Clause), certifi 2026.11.20 (MPL-2.0, unmodified), iniconfig 2.3.1 and pluggy 1.7.0 (MIT), packaging (Apache-2.0 OR BSD-2-Clause) and pygments (BSD-2-Clause, through pytest).
 

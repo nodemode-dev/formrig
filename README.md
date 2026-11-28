@@ -5,17 +5,18 @@
 <h1 align="center">FormRig</h1>
 <p align="center">
   <b>Character rigging; a rigging studio for the Form family.</b><br>
-  Skeleton, skin, controls, face and retargeting from any mesh,<br>
-  on your own computer with a Rust engine. Agents rig over MCP.
+  Skeleton, skin, controls, face and retargeting from any mesh, on a Rust engine with a three.js viewport,<br>
+  from the FormAI family of apps; agents drive it over MCP. Runs locally, no account.<br>
+  Free and open-source under Apache-2.0.
 </p>
 
 <p align="center">
-  <img alt="version 0.14.1" src="https://img.shields.io/badge/version-0.14.1-eef0f4?style=flat-square">
+  <img alt="version 0.14.2" src="https://img.shields.io/badge/version-0.14.2-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-d69e2e?style=flat-square">
+  <img alt="Status: released" src="https://img.shields.io/badge/status-released-2f7bf5?style=flat-square">
 </p>
 
 <p align="center">
@@ -73,7 +74,7 @@
       <img src="docs/images/formrig-export.png" alt="The Export tab listing GLB, glTF, VRM, Unity Humanoid and Unreal Mannequin with axis, unit and pose options below" width="100%">
       <br><sub>Export profiles with axis, unit and pose options.</sub>
       <h3>Every target</h3>
-      Export GLB, glTF, FBX, VRM, USD and BVH, with a profile and a validator per engine and a T pose or A pose output.
+      Export GLB, glTF, FBX, VRM and BVH, plus USD with the optional OpenUSD add-on. Profiles for Unity, Unreal and Godot are provided and not yet verified inside each engine, with a T pose or A pose output.
     </td>
   </tr>
 </table>
@@ -88,11 +89,11 @@
     </td>
     <td width="33%" valign="top">
       <h4>Controls and motion</h4>
-      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains · Cloth grids · Lip sync · Retarget FBX, BVH and CMU clips
+      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains and bone grids for skirts (export to VRM today) · Lip sync · Retarget FBX and BVH motions; 11 clips are bundled and you bring your own motions
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>
-      Opens: GLB · glTF · FBX · OBJ · STL · PLY · VRM · BVH · Saves: GLB · glTF · FBX · VRM · BVH · Native: <code>.frig</code>
+      Opens: GLB · glTF · FBX · OBJ · STL · PLY · VRM · BVH as a motion in Retarget · Saves: GLB · glTF · FBX · VRM · BVH · USD with the OpenUSD add-on · Native: <code>.frig</code>
     </td>
   </tr>
 </table>
@@ -150,7 +151,7 @@ cd formrig
 | `FORMRIG_PORT` | the backend port (default 8270) |
 
 > [!IMPORTANT]
-> **Status:** early development. The Linux build has been run; the macOS and Windows bundles are configured but untested, local AI models were not run here, and real-GPU frame times are still open. See [`CHANGELOG.md`](CHANGELOG.md).
+> **Status:** released. The Linux build has been run; the macOS and Windows bundles are configured but have not been run yet, local AI models were not run here, and real-GPU frame times are still open. See [`CHANGELOG.md`](CHANGELOG.md).
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to formcompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`BRANCHING.md`](BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
 
@@ -180,3 +181,5 @@ Code owners are set in [`.github/CODEOWNERS`](.github/CODEOWNERS).
 FormRig is licensed under the Apache License 2.0 ([`LICENSE`](LICENSE), SPDX `Apache-2.0`). Copyright 2026 NodeAgentc, Inc. Third-party notices: [`NOTICE`](NOTICE), [`LICENSES.md`](LICENSES.md).
 
 <sub>Screenshot content: a CC0 model from Poly Haven.</sub>
+
+<sub>FormRig is still being actively developed and tested.</sub>

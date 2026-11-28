@@ -2,6 +2,13 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.14.2 · 2026-11-28 · command hints and the export extension check (frg-commands)
+
+- `weights.export`, `file.save`, `file.export` and `export.run` carry the registry's `DESTROY` hints (read only false, destructive true): each can replace an existing file.
+- `file.export` uses `args::file_path`, the extension check `export.run` already used, and refuses a path that does not end in the format's extension.
+- Not done: an `overwrite: true` argument. The registry cannot tell the window from MCP, both go through `dispatch`, and the window calls these four commands without it; Save As over a file and exporting again to the same default name would start failing. It needs `frontend/src/shell/file-commands.ts` and `frontend/src/workspace/skin/weight-files.ts` to send the argument after the person confirms.
+- Removed code: none.
+
 ## v0.1.0 · 2026-11-01
 
 ### Workspace

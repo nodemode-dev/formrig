@@ -2,7 +2,7 @@ import { readLicenceParts, type LicencePart } from '../face/licence-parts';
 
 export type Method = 'basic' | 'rhubarb' | 'audio2face';
 
-export const METHODS: Method[] = ['basic', 'rhubarb', 'audio2face'];
+export const METHODS: Method[] = ['basic', 'rhubarb'];
 
 export const METHOD_LABEL: Record<Method, string> = { basic: 'Basic', rhubarb: 'Rhubarb', audio2face: 'Audio2Face-3D' };
 

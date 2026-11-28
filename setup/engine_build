@@ -15,7 +15,7 @@ else
   say "backend/venv is missing; run ./formrig install first"
   exit 1
 fi
-command -v maturin >/dev/null 2>&1 || pip install maturin==1.11.5
+command -v maturin >/dev/null 2>&1 || pip install maturin==1.16.0
 cd "$ROOT/native"
 cargo build --workspace --release --exclude frg-py "$@"
 say "engine built in native/target/release"

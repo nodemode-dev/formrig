@@ -1,8 +1,8 @@
-export type Fmt = 'glb' | 'gltf' | 'vrm' | 'fbx' | 'usd';
+export type Fmt = 'glb' | 'gltf' | 'vrm' | 'bvh' | 'fbx' | 'usd';
 export type Severity = 'error' | 'warning' | 'info';
 
-export const FMT_ORDER: Fmt[] = ['glb', 'gltf', 'fbx', 'vrm', 'usd'];
-export const FMT_LABEL: Record<Fmt, string> = { glb: 'GLB', gltf: 'glTF', fbx: 'FBX', vrm: 'VRM', usd: 'USD' };
+export const FMT_ORDER: Fmt[] = ['glb', 'gltf', 'fbx', 'vrm', 'bvh', 'usd'];
+export const FMT_LABEL: Record<Fmt, string> = { glb: 'GLB', gltf: 'glTF', fbx: 'FBX', vrm: 'VRM', bvh: 'BVH', usd: 'USD' };
 
 export interface Axes { axis: string; unit: string }
 
@@ -62,6 +62,7 @@ export const PLAIN: Profile[] = [
   plain('glb', 'glb', 'One binary file with the mesh, skeleton, skin, morphs and clips. Best for games and viewers.'),
   plain('gltf', 'gltf', 'A text glTF with the buffers inside. Easy to inspect and diff.'),
   plain('vrm', 'vrm', 'VRM 1.0 avatar with humanoid bones, expressions, spring bones and the meta below.'),
+  plain('bvh', 'bvh', 'Biovision motion: the skeleton and the first clip, or the rest pose when there is no clip. No mesh.'),
 ];
 
 function fmt(v: unknown): Fmt | null {

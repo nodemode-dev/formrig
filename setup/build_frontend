@@ -2,6 +2,6 @@
 set -e
 source "$(dirname "$0")/lib.sh"
 cd "$FRG_ROOT/frontend"
-[ -d node_modules ] || npm install
+[ -d node_modules ] || npm ci
 npm run build
 frg_say "built frontend/dist"

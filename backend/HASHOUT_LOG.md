@@ -2,6 +2,14 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-11-28 · v0.14.2 (models/manifest.py, mcp_stdio.py, requirements)
+
+- The stub adapter is skipped when the built-in adapters are scanned unless `FORMRIG_DEV_ADAPTERS=1`. With the flag off it is also gone from `mf.get`, so it cannot be run through the service. Its tests in `tests/rb03` load `adapter.py` straight from the folder and pass unchanged.
+- `mcp_stdio.py`: before the engine module exists, `tools/list` returns one tool, `formrig_setup`, so clients do not mark the whole server as broken. The check sits at the top of `call_tool` because `tool_defs()` raises when the engine is missing, which had made the old in-result hint unreachable. `engine.UNAVAILABLE` in `services/engine.py` still says "engine build"; only the stderr line uses it now.
+- `/api/lipsync/audio2face` still answers 409; only the pane stopped offering it.
+- The macOS requirements files carry the same pins as the general ones. `opentelemetry-api` is in the tree because the pinned fastapi requires it: the API package only, no SDK and no exporter, so nothing is sent.
+- Removed code: none.
+
 ## 2026-11-25 · DOCK (routers/terminal.py, services/terminal.py, services/agent_programs.py, services/claude_code.py, services/agent_lookup.py, requirements)
 
 - The engine half of the family dock, contract module 2.2.1 (`frontend/src/dock/CONTRACT.md`). `GET /api/dock` answers `contract`, `pty` and `tabs` (`shell`, `claude`, `codex`, `cursor`, `antigravity`; none without a PTY package). No Chat route: the dock has no Chat tab in FormRig, and `agents/manifest.json` lists the dock tabs without it.

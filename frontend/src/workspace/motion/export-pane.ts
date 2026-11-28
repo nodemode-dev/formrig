@@ -481,12 +481,13 @@ export class ExportPane {
     const p = this.current();
     const plain = isPlain(p);
     const first = this.entries[PLAIN.length]?.id;
+    const fmtName = (f: Fmt): string => (f === 'usd' && this.usd && !this.usd.installed ? `${FMT_LABEL.usd} · ${t('needs the OpenUSD add-on')}` : FMT_LABEL[f]);
     patchList(this.targets, this.entries, {
       key: (e) => e.id,
       create: () => el('<button type="button" class="frg-ws-item frg-ws-exp-target" role="option"><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span></button>'),
       update: (node, e) => {
         setText(q(node, '.frg-ws-item-main'), e.label);
-        setText(q(node, '.frg-ws-item-meta'), e.formats.map((f) => FMT_LABEL[f]).join(' / '));
+        setText(q(node, '.frg-ws-item-meta'), e.formats.map(fmtName).join(' / '));
         setClass(node, 'is-on', e.id === this.sel);
         setClass(node, 'is-first', e.id === first);
         node.setAttribute('aria-selected', e.id === this.sel ? 'true' : 'false');
@@ -500,7 +501,7 @@ export class ExportPane {
     if (fmtPick) {
       setValue(fmtPick, this.fmt);
       setDisabled(fmtPick, p.formats.length < 2);
-      Array.from(fmtPick.options).forEach((o) => { const off = !p.formats.includes(o.value as Fmt); if (o.disabled !== off) o.disabled = off; });
+      Array.from(fmtPick.options).forEach((o) => { const off = !p.formats.includes(o.value as Fmt); if (o.disabled !== off) o.disabled = off; const name = fmtName(o.value as Fmt); if (o.text !== name) o.text = name; });
     }
     for (const [id, value, locked] of this.shown(p)) {
       const pick = this.picks.get(id);

@@ -35,7 +35,20 @@ HINTS = {
     "not_found": "A name or file was not found; check spelling or list the available names first.",
     "unknown_profile": "Profile ids come from export_profiles.",
     "internal": "The engine hit an internal fault; history_undo returns to the last good step. Report it.",
-    "engine_unavailable": "The engine module is not built; run ./formrig engine build.",
+    "engine_unavailable": "The engine module is not built; run ./formrig install in the FormRig repository.",
+}
+
+SETUP = (
+    "The FormRig engine is not built yet, so no rigging tools are available. Ask the person to run ./formrig install "
+    "in the FormRig repository. The first run builds the engine and takes several minutes. Then restart this MCP server."
+)
+
+SETUP_TOOL = {
+    "name": "formrig_setup",
+    "title": "FormRig setup needed",
+    "description": SETUP,
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    "annotations": {"title": "FormRig setup needed", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 }
 
 GUIDE = """# Rigging a character with FormRig tools
@@ -187,6 +200,9 @@ def tool_result(name: str, reply: dict, elapsed: int, long: bool) -> dict:
 
 
 def call_tool(req_id, params: dict) -> dict:
+    if not engine.available():
+        reply = {"ok": False, "error": {"code": "engine_unavailable", "message": SETUP}}
+        return success(req_id, tool_result(str(params.get("name")), reply, 0, False))
     tool_defs()
     name = params.get("name")
     if not isinstance(name, str) or name not in _index:
@@ -233,12 +249,14 @@ def call_tool(req_id, params: dict) -> dict:
 
 
 def read_resource(req_id, uri) -> dict:
+    if uri == "formrig://catalogue" and not engine.available():
+        return failure(req_id, -32603, SETUP)
     if uri == "formrig://catalogue":
         required = [{"name": t["name"], "group": t["_meta"]["formrig/group"], "title": t["title"], "readOnly": t["annotations"]["readOnlyHint"], "destructive": t["annotations"]["destructiveHint"], "idempotent": t["annotations"]["idempotentHint"], "long": t["_meta"]["formrig/long"], "required": t["inputSchema"].get("required", [])} for t in tool_defs()]
         body, mime = json.dumps({"engine": "formrig", "version": __version__, "tools": required}, separators=(",", ":")), "application/json"
     elif uri == "formrig://document/summary":
         if not engine.available():
-            return failure(req_id, -32603, engine.UNAVAILABLE)
+            return failure(req_id, -32603, SETUP)
         reply = engine.dispatch("doc_summary", {}, notify=False)
         if not reply.get("ok"):
             return failure(req_id, -32603, reply.get("error", {}).get("message", "doc_summary failed"))
@@ -297,7 +315,7 @@ def handle(msg) -> dict | None:
         if params.get("cursor") is not None:
             return failure(req_id, -32602, "Invalid cursor")
         if not engine.available():
-            return failure(req_id, -32603, engine.UNAVAILABLE)
+            return success(req_id, {"tools": [SETUP_TOOL]})
         return success(req_id, {"tools": tool_defs()})
     if method == "tools/call":
         return call_tool(req_id, params)
