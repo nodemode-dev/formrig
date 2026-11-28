@@ -51,7 +51,7 @@
 .frg-lip-cue[data-v="X"], .frg-lip-cue[data-v="A"] { background: var(--line-1); color: var(--text-muted); }
 .frg-lip-cue[data-v="B"] { background: color-mix(in srgb, var(--accent-color) 22%, var(--surface-2)); color: var(--accent-ink); }
 .frg-lip-cue[data-v="C"] { background: color-mix(in srgb, var(--accent-color) 42%, var(--surface-2)); color: var(--text-primary); }
-.frg-lip-cue[data-v="D"] { background: color-mix(in srgb, var(--accent-color) 66%, var(--surface-2)); color: var(--text-on-cta); }
+.frg-lip-cue[data-v="D"] { background: color-mix(in srgb, var(--accent-color) 66%, var(--surface-2)); color: var(--text-primary); }
 .frg-lip-cue[data-v="E"] { background: color-mix(in srgb, var(--warn) 45%, var(--surface-2)); color: var(--text-primary); }
 .frg-lip-cue[data-v="F"] { background: color-mix(in srgb, var(--ok) 45%, var(--surface-2)); color: var(--text-primary); }
 .frg-lip-cue[data-v="G"] { background: color-mix(in srgb, var(--danger-soft) 40%, var(--surface-2)); color: var(--text-primary); }
