@@ -59,7 +59,7 @@ Tauri 2, tauri-plugin-shell and tauri-plugin-dialog are MIT OR Apache-2.0. tauri
 | anyio, h11, annotated-types, annotated-doc, typing-inspection | as locked | MIT |
 | idna, click | as locked | BSD-3-Clause |
 | typing_extensions | 4.16.0 | PSF-2.0 |
-| opentelemetry-api (a hard requirement of fastapi; the API only, no SDK or exporter) | as resolved | Apache-2.0 |
+| opentelemetry-api (installed only because fastapi requires it; FormRig never imports or configures it, and no OpenTelemetry SDK or exporter is installed, so it records and sends nothing) | as resolved | Apache-2.0 |
 | keyring | 25.7.0 (released 2025-11-16) | MIT |
 | keyring, all platforms: jaraco.classes 3.4.0, jaraco.functools 4.6.0, jaraco.context 6.1.2, more-itertools 11.2.1 | as resolved | MIT |
 | keyring, Linux (Secret Service): SecretStorage 3.5.0, jeepney 0.9.0, cryptography 50.0.2, cffi 2.1.1, pycparser 3.12 | as resolved | BSD-3-Clause, MIT, Apache-2.0 OR BSD-3-Clause, MIT-0, BSD-3-Clause |
