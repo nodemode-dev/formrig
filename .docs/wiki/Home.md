@@ -2,7 +2,7 @@
 
 FormRig is a character rigging app of the Form family, by NodeMode. It opens a character mesh, checks it, places rig markers, builds a skeleton, binds the skin, adds controls, a face rig, shape keys and secondary motion, adopts rigs made elsewhere, retargets animation, and exports for game engines and DCC tools. Everything runs on your computer: the engine listens on 127.0.0.1 only, nothing is sent anywhere unless you turn Local only off, and there is no telemetry.
 
-This wiki covers version 0.8.0. The pages follow the order of a normal rigging session.
+This wiki covers the 0.14 line. The pages follow the order of a normal rigging session.
 
 ## The workflow
 
@@ -48,7 +48,7 @@ The engine has one command registry in `native/crates/frg-commands`. The menus, 
 
 - It does not ship or call Autodesk FBX SDK, Blender, Auto-Rig Pro, Rigify, Mixamo or AccuRIG code. It reads and writes their file formats and names, and works from published methods. See `NOTICE`.
 - It does not bundle AI rigging weights. Models are downloaded into their own folders after you accept their licences. See [AI models](AI-Models).
-- It does not store textures. Materials export their base colour only.
+- It keeps textures: base colour, normal, emissive, occlusion and metallic-roughness images are stored and exported where the format has a slot. See [Export profiles](Export-Profiles).
 - It does not run on a network. See [Cloud and Local only](Cloud-and-Local-Only).
 
 Licences of everything that ships are listed in `LICENSES.md`. The version history is in `CHANGELOG.md`.
