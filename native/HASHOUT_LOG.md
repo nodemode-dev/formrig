@@ -2,6 +2,13 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.14.3 · 2026-11-28 · overwrite, the VRM reader and the spring bake
+
+- Overwrite (frg-commands): `file.save`, `file.export`, `export.run` and `weights.export` refuse an existing path with code `exists` unless `overwrite` is true. `file.save` skips the check when the path is the document's own project path. The window sends true after a native dialog; in the browser it tries without, and on `exists` asks and sends again with true.
+- VRM reader (frg-io `vrm_in.rs`, declared from `gltf_in.rs` with `#[path]`; a plain `mod vrm_in;` in `lib.rs` would be the tidier form). Files exported by formrig already kept this data in their own extras block; files from other tools did not. The reader never overwrites what that block provides. The humanoid map lands where the rig mapping commands keep theirs. VRM 0.x springs are not read: 0.x sways every bone under a spring's root, and the spring model holds explicit chains only. VRM 1.0 springs are kept whole or not at all.
+- Spring bake (frg-spring `bake.rs`, `spring.bake`): a fresh simulation, not the live one, on the same pose path the viewport uses (clip, controls, drivers), sampled at the clip's frame rate and sub-stepped at 1/60 s or less so it stays inside the solver's step limits. `sim.rs` changed only in that `FIXED_STEP` is `pub(crate)`. The simulation has no loop support, so there is no loop option.
+- Removed code: none.
+
 ## v0.14.2 · 2026-11-28 · command hints and the export extension check (frg-commands)
 
 - `weights.export`, `file.save`, `file.export` and `export.run` carry the registry's `DESTROY` hints (read only false, destructive true): each can replace an existing file.

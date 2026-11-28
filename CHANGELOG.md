@@ -2,6 +2,18 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.14.3 · 2026-11-28
+
+- Translations: the two interface strings added in 0.14.2 and the three added here are in every language table, so the translation check passes again.
+- VRM: opening a VRM 1.0 file keeps its humanoid bone map, expressions, spring bones and colliders, and its meta, look at and first person settings, so exporting it again writes them back. Opening a VRM 0.x file keeps its humanoid bone map and blend shape groups. Anything that cannot be kept is listed as a warning when the file opens.
+- Springs: Bake Springs writes spring chain, grid and jiggle motion into a new clip, over a clip or a still hold, with an optional warm-up. FBX, glTF and the Unity, Unreal and Godot profiles carry that clip. The bake does not make a loop, and colliders and spring settings are not exported.
+- Agents: Save Project, Export Model, Export With Profile and Export Weights no longer replace an existing file unless the call sends `overwrite: true`. Saving a project back to its own file still works.
+- In the browser, Save As, Export and Export Weights ask before replacing a file. The desktop file dialog already asks.
+- Export: the Unity, Unreal, Godot, Mixamo, VRChat, Blender, Maya and USD profiles show "Not yet verified in" their target, and a clean check on one of them reads "Passes FormRig's own checks".
+- Every package carries the LGPL 2.1 text as `licenses/LGPL-2.1.txt`, for the WebKitGTK, GTK and libsoup libraries the AppImage includes. NOTICE and LICENSES.md say which package carries them.
+- The "engine not built" message says to run `./formrig install`.
+- Checked: clippy and the native tests, the engine rebuilt, the engine tests, the type check, the interface tests, the production build, the translation check, the shell syntax check and the text check pass on Linux. Not run: the desktop build, an export or a baked clip opened in Unity, Unreal, Godot or Blender, a grid bake, and the window in a browser.
+
 ## 0.14.2 · 2026-11-28
 
 - FormRig is released. The README says so, carries the current description, and ends with a note that it is still being developed and tested.

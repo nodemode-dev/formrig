@@ -2,6 +2,13 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-11-28 · v0.14.3 (routers/gof.py, services/engine.py)
+
+- `routers/gof.py` sends `overwrite: True` to `export.run`: a second send to the same sister app writes over the file the first send left in the send folder, which the engine now refuses without the argument.
+- `engine.UNAVAILABLE` says `./formrig install`. The note in the 0.14.2 entry below that it still said "engine build" is superseded.
+- Translations: `./formrig i18n check` is a CI step of its own (the `scripts` job). Any new English interface string needs an entry in every full table under `frontend/src/ui/i18n/` in the same change; the two regional tables hold overrides only.
+- Removed code: none.
+
 ## 2026-11-28 · v0.14.2 (models/manifest.py, mcp_stdio.py, requirements)
 
 - The stub adapter is skipped when the built-in adapters are scanned unless `FORMRIG_DEV_ADAPTERS=1`. With the flag off it is also gone from `mf.get`, so it cannot be run through the service. Its tests in `tests/rb03` load `adapter.py` straight from the folder and pass unchanged.

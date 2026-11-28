@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.14.2" src="https://img.shields.io/badge/version-0.14.2-eef0f4?style=flat-square">
+  <img alt="version 0.14.3" src="https://img.shields.io/badge/version-0.14.3-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
