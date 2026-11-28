@@ -2,7 +2,7 @@ use frg_core::Document;
 use serde_json::{json, Value};
 
 use crate::doc_cmds::summary_of;
-use crate::{args, no_args, Command, CommandError, Group, Session, DESTROY, EXTERNAL, WRITE};
+use crate::{args, no_args, Command, CommandError, Group, Session, DESTROY, EXTERNAL};
 
 fn path_schema(note: &'static str) -> Value {
     json!({
@@ -88,8 +88,8 @@ fn save(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
 }
 
 fn export(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
-    let path = args::file_path(a, "path", None)?;
     let format = args::string(a, "format")?;
+    let path = args::file_path(a, "path", Some(format))?;
     if s.doc.is_empty() {
         return Err(CommandError::new("empty", "there is nothing to export"));
     }
@@ -189,7 +189,7 @@ pub(crate) fn commands() -> Vec<Command> {
             label: "Save Project",
             description: "Write the document to a .frig project file (zip with manifest.json and scene.glb).",
             keys: &["Mod+S"],
-            hints: WRITE,
+            hints: DESTROY,
             schema: project_schema,
             run: save,
         },
@@ -200,7 +200,7 @@ pub(crate) fn commands() -> Vec<Command> {
             label: "Export Model",
             description: "Write the document as GLB 2.0, glTF with a .bin, or VRM 1.0, keeping the skeleton, skin weights, hierarchy and morph targets. VRM needs the required humanoid bones (see vrm.state) and writes VRMC_vrm with meta, humanoid, expressions and look-at, plus VRMC_springBone when springs exist; vrm_version 0 writes the VRM 0.x extension instead. Format bvh writes the skeleton and one clip (clip, unit, order, fps) as a Biovision file. Format fbx writes binary FBX 7.4 with the mesh, skin clusters, blend shapes, materials and every clip as an animation stack (axis y_up or z_up, unit m or cm, forward, embed_anim); the report lists counts and the axes written.",
             keys: &["Mod+Shift+E"],
-            hints: WRITE,
+            hints: DESTROY,
             schema: export_schema,
             run: export,
         },

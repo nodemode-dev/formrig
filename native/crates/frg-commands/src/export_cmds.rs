@@ -1,7 +1,7 @@
 use frg_export::{Profile, Resolved};
 use serde_json::{json, Value};
 
-use crate::{args, no_args, Command, CommandError, Group, Session, READ, WRITE};
+use crate::{args, no_args, Command, CommandError, Group, Session, DESTROY, READ};
 
 fn profile_ids() -> Vec<Value> {
     frg_export::list().iter().map(|p| json!(p.id)).collect()
@@ -296,7 +296,7 @@ pub(crate) fn commands() -> Vec<Command> {
             label: "Export With Profile",
             description: "Apply a profile to a copy of the document (influence cap and weight renormalisation, unit quaternions, root joint, viseme names) and write it with the profile's writer; the open document is never changed. Re-checks the result and returns the findings; error findings stop the write unless options.force. USD returns its backend route. A profile whose writer is missing answers not_available.",
             keys: &[],
-            hints: WRITE,
+            hints: DESTROY,
             schema: run_schema,
             run,
         },
