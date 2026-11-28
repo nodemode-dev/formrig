@@ -20,6 +20,7 @@ export interface Profile {
   available: boolean;
   reason: string;
   aPose: boolean;
+  unverified: string[];
 }
 
 export interface PoseBake {
@@ -56,7 +57,7 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const nums = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number' && Number.isFinite(n)) : []);
 
-const plain = (id: string, label: Fmt, note: string): Profile => ({ id: `plain:${id}`, label: FMT_LABEL[label], formats: [label], note, axis: 'y_up', unit: 'm', fbx: null, influences: null, allowed: [], free: [], available: true, reason: '', aPose: false });
+const plain = (id: string, label: Fmt, note: string): Profile => ({ id: `plain:${id}`, label: FMT_LABEL[label], formats: [label], note, axis: 'y_up', unit: 'm', fbx: null, influences: null, allowed: [], free: [], available: true, reason: '', aPose: false, unverified: [] });
 
 export const PLAIN: Profile[] = [
   plain('glb', 'glb', 'One binary file with the mesh, skeleton, skin, morphs and clips. Best for games and viewers.'),
@@ -96,6 +97,7 @@ export function readProfiles(raw: unknown): Profile[] {
       available: r.available !== false,
       reason: str(r.not_available ?? r.reason ?? r.message),
       aPose: r.a_pose === true,
+      unverified: Array.isArray(r.unverified) ? r.unverified.filter((x): x is string => typeof x === 'string' && x !== '') : [],
     });
   }
   return out;

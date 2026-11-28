@@ -4,6 +4,11 @@
 .frg-ws-exp-target.is-on { background: var(--accent-soft); color: var(--text-primary); }
 .frg-ws-exp-target:disabled { opacity: 0.45; cursor: default; }
 .frg-ws-exp-target.is-first { border-top: 1px solid var(--line-1); }
+.frg-ws-exp-target:has(.frg-ws-exp-unv) { flex-wrap: wrap; row-gap: 0; }
+.frg-ws-exp-target:has(.frg-ws-exp-unv) .frg-ws-item-main { flex-basis: 0; }
+.frg-ws-exp-unv { flex: 0 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frg-ws-exp-note-unv { display: block; margin-top: var(--space-1); }
+.frg-ws-exp-note-unv:empty { display: none; }
 .frg-ws-exp .frg-ws-exp-note { height: calc(var(--ctl-sm) * 2.5); min-height: 0; overflow-y: auto; }
 .frg-ws-exp .frg-ws-exp-issues { height: calc(var(--ctl-md) * 5); min-height: 0; }
 .frg-ws-exp .frg-ws-exp-issuelist { flex: 1 1 0; max-height: none; min-height: 0; }

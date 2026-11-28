@@ -91,6 +91,7 @@ function loadSel(): string {
 }
 
 const isPlain = (p: Profile): boolean => p.id.startsWith('plain:');
+const unverifiedLine = (p: Profile): string => t('Not yet verified in {target}').split('{target}').join(p.label);
 
 export class ExportPane {
   private sel = loadSel();
@@ -140,7 +141,7 @@ export class ExportPane {
       '<div class="frg-ws-exp">' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Export"></span></div>' +
       '<div class="frg-ws-list frg-ws-exp-targets" role="listbox"></div>' +
-      '<div class="frg-ws-exp-note"></div>' +
+      '<div class="frg-ws-exp-note"><span class="frg-ws-exp-note-text"></span><span class="frg-ws-exp-note-unv"></span></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="Options"></span></div>' +
       '<div class="frg-ws-block frg-ws-exp-opts">' +
       row('Format', `<select class="cv-input frg-ws-dsel" data-native data-pick="format" aria-label="Format">${FMT_ORDER.map((f) => `<option value="${f}">${FMT_LABEL[f]}</option>`).join('')}</select>`) +
@@ -484,10 +485,11 @@ export class ExportPane {
     const fmtName = (f: Fmt): string => (f === 'usd' && this.usd && !this.usd.installed ? `${FMT_LABEL.usd} · ${t('needs the OpenUSD add-on')}` : FMT_LABEL[f]);
     patchList(this.targets, this.entries, {
       key: (e) => e.id,
-      create: () => el('<button type="button" class="frg-ws-item frg-ws-exp-target" role="option"><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span></button>'),
+      create: (e) => el(`<button type="button" class="frg-ws-item frg-ws-exp-target" role="option"><span class="frg-ws-item-main"></span><span class="frg-ws-item-meta"></span>${e.unverified.length ? '<span class="frg-ws-exp-find-fix frg-ws-exp-unv"></span>' : ''}</button>`),
       update: (node, e) => {
         setText(q(node, '.frg-ws-item-main'), e.label);
         setText(q(node, '.frg-ws-item-meta'), e.formats.map(fmtName).join(' / '));
+        if (e.unverified.length) setText(q(node, '.frg-ws-exp-unv'), unverifiedLine(e));
         setClass(node, 'is-on', e.id === this.sel);
         setClass(node, 'is-first', e.id === first);
         node.setAttribute('aria-selected', e.id === this.sel ? 'true' : 'false');
@@ -495,7 +497,8 @@ export class ExportPane {
         node.title = e.available ? '' : e.reason || t('Not available in this engine');
       },
     });
-    setText(this.note, t(p.note));
+    setText(q(this.note, '.frg-ws-exp-note-text'), t(p.note));
+    setText(q(this.note, '.frg-ws-exp-note-unv'), p.unverified.length ? `${unverifiedLine(p)}: ${p.unverified.map((x) => t(x)).join(' ')}` : '');
     this.optsBox.dataset.off = plain ? '1' : '0';
     const fmtPick = this.picks.get('format');
     if (fmtPick) {
@@ -566,7 +569,7 @@ export class ExportPane {
     const errors = this.findings.filter((f) => f.severity === 'error' && !f.auto).length;
     const checkable = this.checkable();
     setHidden(this.issueNote, this.findings.length > 0);
-    setText(this.issueNote, !checkable ? (plain ? t('Pick a target to run checks') : t('Not available in this engine')) : this.checking ? t('Checking') : this.checked ? t('No problems found') : '');
+    setText(this.issueNote, !checkable ? (plain ? t('Pick a target to run checks') : t('Not available in this engine')) : this.checking ? t('Checking') : this.checked ? (p.unverified.length ? t("Passes FormRig's own checks") : t('No problems found')) : '');
     const parts = [
       count('error') > 0 ? tn(count('error'), '{n} error', '{n} errors') : '',
       count('warning') > 0 ? tn(count('warning'), '{n} warning', '{n} warnings') : '',
