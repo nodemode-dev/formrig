@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,7 @@ KINDS = ("local", "cloud", "byo")
 TASKS = ("skeleton", "skin", "skeleton+skin")
 SEVERITIES = ("info", "warn", "conflict")
 BYO_FOLDER = "byo"
+DEV_ONLY = ("stub",)
 RESERVED = (BYO_FOLDER, "jobs")
 PACKAGE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 PINNED = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==\S+$")
@@ -166,6 +168,8 @@ def _scan(root: Path, is_byo: bool, found: dict[str, Adapter], skipped: list[dic
         if not folder.is_dir() or folder.name.startswith(("_", ".")):
             continue
         if not is_byo and folder.name == BYO_FOLDER:
+            continue
+        if not is_byo and folder.name in DEV_ONLY and os.environ.get("FORMRIG_DEV_ADAPTERS") != "1":
             continue
         path = folder / "manifest.json"
         if not path.is_file():
