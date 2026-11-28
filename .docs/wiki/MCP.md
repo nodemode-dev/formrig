@@ -80,6 +80,9 @@ The `formrig-rigging` skill has the details, the arguments that matter and what 
 - `notifications/cancelled` drops a request that is still queued. A command that is already running finishes.
 - The configuration files start the Unix script `./formrig`. On Windows point the client at `formrig.bat mcp`.
 - There are no prompts, no logging capability and no resource subscriptions.
+- Before `./formrig install` has built the engine, the server still starts and lists one tool, `formrig_setup`, that tells the agent to ask you to run `./formrig install` (the first run builds the engine and takes several minutes) and then restart the server.
+
+Some work is window only and cannot be done over MCP today: USD export, AI rigging models and cloud services, MediaPipe face landmarks, Rhubarb lip sync, and sending to Unity or Unreal. `face_landmarks` over MCP is the geometric one. Do these in the window; an agent works on its own document, separate from the open window, so save a `.frig` from the agent and open it there.
 
 ## Safety
 
