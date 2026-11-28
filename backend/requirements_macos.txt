@@ -1,7 +1,7 @@
-fastapi
-uvicorn[standard]
-python-multipart
-maturin
+fastapi==0.163.1
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+maturin==1.16.0
 keyring==25.7.0
 ptyprocess==0.7.0
 pywinpty==3.0.5; sys_platform == "win32"

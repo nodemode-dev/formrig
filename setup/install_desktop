@@ -14,5 +14,5 @@ if [ "$(frg_os)" = linux ] && ! pkg-config --exists webkit2gtk-4.1 2>/dev/null; 
   frg_say "sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf"
   exit 1
 fi
-[ -x "$FRG_ROOT/frontend/node_modules/.bin/tauri" ] || ( cd "$FRG_ROOT/frontend" && npm install )
+[ -x "$FRG_ROOT/frontend/node_modules/.bin/tauri" ] || ( cd "$FRG_ROOT/frontend" && npm ci )
 frg_say "desktop toolchain ready: rustc $(rustc --version | awk '{print $2}')"

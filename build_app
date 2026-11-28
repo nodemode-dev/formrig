@@ -68,11 +68,11 @@ frg_say "python $("$py" -c 'import platform; print(platform.python_version())'),
 step "installing the service, the engine module and the window"
 if [ -f backend/venv/bin/activate ] && [ -d frontend/node_modules ]; then
   ( cd backend && ./oc_install ) >/dev/null
-  ( cd frontend && npm install --no-audit --no-fund )
+  ( cd frontend && npm ci --no-audit --no-fund )
 else
   setup/install_all
 fi
-[ -x frontend/node_modules/.bin/tauri ] || ( cd frontend && npm install --no-save --no-audit --no-fund @tauri-apps/cli@2.12.3 )
+[ -x frontend/node_modules/.bin/tauri ] || ( cd frontend && npm install --no-save --no-audit --no-fund @tauri-apps/cli@2.12.5 )
 step "installing the desktop packages (PyInstaller) and checking the Tauri toolchain"
 setup/install_desktop
 
