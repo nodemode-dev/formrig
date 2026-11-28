@@ -12,7 +12,7 @@ Lip sync turns a WAV file into a clip with viseme and jaw tracks on the face sha
 | --- | --- | --- |
 | Basic | nothing extra | 10 ms frames, 30 ms windows: loudness decides open or closed, high-band energy decides fricatives (B), the spectral peaks F1 and F2 decide the vowel shape. A silence up to 120 ms is a closure (A) |
 | Rhubarb | the Rhubarb Lip Sync add-on (MIT) | phoneme timing from Rhubarb; an optional dialogue text improves it |
-| Audio2Face-3D | NVIDIA's SDK | a slot only: FormRig never downloads the model; the button opens the licence page |
+| Audio2Face-3D | NVIDIA's SDK | not offered in the app yet: FormRig never downloads the model |
 
 Shape choice in Basic is rough by design; timing is accurate to about 20 ms on synthetic speech. Cues map to the viseme shapes through the mapping table (Meta visemes `sil PP FF TH DD kk CH SS nn RR aa E I O U`; the older names `ih`, `oh`, `ou` resolve to `I`, `O`, `U`). A viseme expression you have defined replaces the default mapping. The jaw loudness envelope scales `jawOpen` between 0.5 and 1.
 
