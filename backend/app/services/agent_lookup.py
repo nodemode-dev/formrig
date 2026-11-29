@@ -385,8 +385,9 @@ def _shim_target(words: list[str], env: dict) -> list[str] | None:
         return [str(target), *words[1:]]
     if target.suffix.lower() not in (".js", ".cjs", ".mjs"):
         return None
-    beside = shim.parent / "node.exe"
-    node = str(beside) if beside.is_file() else shutil.which("node", path=env.get("PATH", ""))
+    entries = [p.strip().strip('"') for p in env.get("PATH", "").split(";")]
+    places = [shim.parent, *(Path(p) for p in entries if p and Path(p).is_absolute())]
+    node = next((str(p / "node.exe") for p in places if (p / "node.exe").is_file()), None)
     return [node, str(target), *words[1:]] if node else None
 
 
@@ -413,7 +414,7 @@ def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) 
     words = [str(c) for c in cmd]
     env = os.environ if env is None else env
     if windows(platform):
-        if not words[0].lower().endswith((".cmd", ".bat")):
+        if not words[0].lower().rstrip(" .").endswith((".cmd", ".bat")):
             return words
         return _shim_target(words, env) or [env.get("COMSPEC") or "cmd.exe", "/c", *_cmd_words(words)]
     shell = login_shell(env, platform)

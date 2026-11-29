@@ -135,10 +135,27 @@ def test_start_argv_on_windows_runs_an_npm_shim_through_node_without_the_command
 
 def test_start_argv_on_windows_finds_node_on_path_for_an_npm_shim(tmp_path):
     shim, script = npm_install(tmp_path / "npm", node_beside=False)
-    node = program(tmp_path / "nodejs", "node")
-    argv = al.start_argv([str(shim), "--version"], {"PATH": str(node.parent)}, "win32")
-    assert argv[1:] == [str(script), "--version"]
-    assert Path(argv[0]).parent == node.parent
+    node = program(tmp_path / "nodejs", "node.exe")
+    argv = al.start_argv([str(shim), "--version"], {"PATH": f'"{node.parent}";{tmp_path / "other"}'}, "win32")
+    assert argv == [str(node), str(script), "--version"]
+
+
+def test_start_argv_on_windows_runs_node_only_as_a_program_from_a_full_path_folder(tmp_path, monkeypatch):
+    shim, _ = npm_install(tmp_path / "npm", node_beside=False)
+    program(tmp_path / "scripts", "node.cmd")
+    program(tmp_path / "scripts", "node.bat")
+    program(tmp_path / "here", "node.exe")
+    monkeypatch.chdir(tmp_path)
+    env = {"PATH": f"{tmp_path / 'scripts'};here"}
+    assert al.start_argv([str(shim), "--version"], env, "win32") == ["cmd.exe", "/c", str(shim), "--version"]
+    with pytest.raises(al.Unsafe):
+        al.start_argv([str(shim), "-p", "a&b"], env, "win32")
+
+
+@pytest.mark.parametrize("ending", [".cmd.", ".CMD ", ".Bat"])
+def test_start_argv_on_windows_treats_any_spelling_of_a_script_ending_as_a_script(ending):
+    with pytest.raises(al.Unsafe):
+        al.start_argv([f"C:/x/claude{ending}", "-p", "a&b"], {}, "win32")
 
 
 def test_start_argv_on_windows_runs_the_program_a_shim_names_directly(tmp_path):
