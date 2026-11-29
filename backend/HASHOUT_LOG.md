@@ -2,6 +2,13 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-11-29 · unreleased (services/agent_lookup.py 1.1.0, setup/agents.py)
+
+- `services/agent_lookup.py` is the family's 1.1.0, copied byte for byte from FormVis (sha256 `313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e`, recorded in `setup/agents.py` beside the older versions). It supersedes the 1.0.2 notes in the entry below: the refusal is `CommandLineRefused` (still an `OSError`, so `check` and the open routes behave as before); `plain_name` and `batch_file` read a script name the way Windows opens it, `::$DATA` included; `shim_target` follows npm, pnpm (NODE_PATH allowed and not carried over) and bun shims and gives up on a shim that sets any other variable or names more than one runner; `cmd_safe` also refuses a spaced program path holding `@`, or followed by an empty or spaced word.
+- Behaviour change against 1.0.2: when no `node.exe` sits beside the shim, the runner is found with `shutil.which` on the child PATH, not by checking `node.exe` in each full-path PATH folder. On Windows `which` applies PATHEXT and, depending on the Python version, the current folder, so a `node.cmd` or a relative PATH entry may now be chosen. Reported to the family file's owner; not changed here because the file is held to its hash.
+- FormRig keeps no wrapper of its own: `claude_code.tab_argv` and `agent_programs.open_tab` call `start_argv` and nothing else duplicated the hardening.
+- Removed code: the 1.0.2 internals `Unsafe`, `_shim_target`, `_cmd_words`, `CMD_SPECIAL`, `SHIM_WORD` and `SHIM_LIMIT`, replaced by the 1.1.0 file.
+
 ## 2026-11-29 · unreleased (services/agent_lookup.py 1.0.2, services/claude_code.py, services/agent_programs.py, setup/agents.py)
 
 - Windows start of a `.cmd` or `.bat` program: `start_argv` reads the script (64 KiB at most) and, when its last `%*` line names a file under `%dp0%` or `%~dp0`, runs that file directly: an `.exe` as itself, a `.js`, `.cjs` or `.mjs` with the `node.exe` beside the script or the first `node.exe` in a full-path folder of the child PATH (quotes around an entry are dropped, relative entries and the current folder are skipped, and a `node.cmd` or `node.bat` is never used, since Windows would start it through the command interpreter). This is the npm shim case and needs no command interpreter, so prompt words reach the program unchanged. A script ending is matched without case and with trailing dots and spaces dropped, as Windows does when it opens the file.

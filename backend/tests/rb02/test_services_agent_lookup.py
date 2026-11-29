@@ -133,29 +133,70 @@ def test_start_argv_on_windows_runs_an_npm_shim_through_node_without_the_command
     assert argv == [str(tmp_path / "node.exe"), str(script), "-p", f'rig it (FormRig window: character "{name}")']
 
 
-def test_start_argv_on_windows_finds_node_on_path_for_an_npm_shim(tmp_path):
+def test_start_argv_on_windows_finds_node_on_path_for_an_npm_shim(tmp_path, monkeypatch):
     shim, script = npm_install(tmp_path / "npm", node_beside=False)
-    node = program(tmp_path / "nodejs", "node.exe")
-    argv = al.start_argv([str(shim), "--version"], {"PATH": f'"{node.parent}";{tmp_path / "other"}'}, "win32")
-    assert argv == [str(node), str(script), "--version"]
+    node = str(tmp_path / "nodejs" / "node.exe")
+    asked = []
+    monkeypatch.setattr(al.shutil, "which", lambda name, path=None: asked.append((name, path)) or (node if name == "node" else None))
+    argv = al.start_argv([str(shim), "--version"], {"PATH": "C:/nodejs;C:/other"}, "win32")
+    assert argv == [node, str(script), "--version"]
+    assert asked == [("node", "C:/nodejs;C:/other")]
 
 
-def test_start_argv_on_windows_runs_node_only_as_a_program_from_a_full_path_folder(tmp_path, monkeypatch):
+def test_start_argv_on_windows_falls_back_to_the_checked_command_interpreter_without_node(tmp_path, monkeypatch):
     shim, _ = npm_install(tmp_path / "npm", node_beside=False)
-    program(tmp_path / "scripts", "node.cmd")
-    program(tmp_path / "scripts", "node.bat")
-    program(tmp_path / "here", "node.exe")
-    monkeypatch.chdir(tmp_path)
-    env = {"PATH": f"{tmp_path / 'scripts'};here"}
+    monkeypatch.setattr(al.shutil, "which", lambda name, path=None: None)
+    env = {"PATH": ""}
     assert al.start_argv([str(shim), "--version"], env, "win32") == ["cmd.exe", "/c", str(shim), "--version"]
-    with pytest.raises(al.Unsafe):
+    with pytest.raises(al.CommandLineRefused):
         al.start_argv([str(shim), "-p", "a&b"], env, "win32")
 
 
-@pytest.mark.parametrize("ending", [".cmd.", ".CMD ", ".Bat"])
+PNPM_SHIM = ('@SETLOCAL\r\n@IF NOT DEFINED NODE_PATH (\r\n  @SET "NODE_PATH=C:\\pnpm\\global\\5\\node_modules"\r\n) ELSE (\r\n'
+             '  @SET "NODE_PATH=%NODE_PATH%;C:\\pnpm\\global\\5\\node_modules"\r\n)\r\n@IF EXIST "%~dp0\\node.exe" (\r\n'
+             '  "%~dp0\\node.exe"  "%~dp0\\global\\5\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n) ELSE (\r\n'
+             '  @SET PATHEXT=%PATHEXT:;.JS;=;%\r\n  node  "%~dp0\\global\\5\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n)\r\n')
+
+
+def test_start_argv_on_windows_runs_a_pnpm_shim_through_node(tmp_path):
+    shim = tmp_path / "claude.CMD"
+    shim.write_text(PNPM_SHIM)
+    script = tmp_path / "global" / "5" / "node_modules" / "@anthropic-ai" / "claude-code" / "cli.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("")
+    (tmp_path / "node.exe").write_text("")
+    argv = al.start_argv([str(shim), "-p", 'rig "hero" & go'], {"PATH": ""}, "win32")
+    assert argv == [str(tmp_path / "node.exe"), str(script), "-p", 'rig "hero" & go']
+
+
+def test_start_argv_on_windows_runs_a_bun_shim_through_bun(tmp_path):
+    shim = tmp_path / "tool.cmd"
+    shim.write_text('@"%~dp0\\bun.exe" "%~dp0\\install\\global\\node_modules\\tool\\cli.js" %*\r\n')
+    script = tmp_path / "install" / "global" / "node_modules" / "tool" / "cli.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("")
+    (tmp_path / "bun.exe").write_text("")
+    assert al.start_argv([str(shim), "a (b)"], {}, "win32") == [str(tmp_path / "bun.exe"), str(script), "a (b)"]
+
+
+def test_a_shim_that_sets_its_own_variables_is_not_followed(tmp_path):
+    (tmp_path / "App.exe").write_text("")
+    shim = tmp_path / "bin" / "agy.cmd"
+    shim.parent.mkdir()
+    shim.write_text('@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"%~dp0..\\App.exe" %*\r\n')
+    assert al.shim_target(str(shim), {}) is None
+
+
+@pytest.mark.parametrize("ending", [".cmd.", ".CMD ", ".Bat", ".cmd::$DATA"])
 def test_start_argv_on_windows_treats_any_spelling_of_a_script_ending_as_a_script(ending):
-    with pytest.raises(al.Unsafe):
+    assert al.batch_file(f"C:/x/claude{ending}")
+    with pytest.raises(al.CommandLineRefused):
         al.start_argv([f"C:/x/claude{ending}", "-p", "a&b"], {}, "win32")
+
+
+@pytest.mark.parametrize("name", ["claude.exe", "claude.cmd.exe", "cmd"])
+def test_batch_file_is_false_for_other_programs(name):
+    assert not al.batch_file(f"C:/x/{name}")
 
 
 def test_start_argv_on_windows_runs_the_program_a_shim_names_directly(tmp_path):
@@ -169,36 +210,37 @@ def test_start_argv_on_windows_runs_the_program_a_shim_names_directly(tmp_path):
 
 @pytest.mark.parametrize("word", ["a&b", "x|y", "out>f", "in<f", "a^b", "(x)", "say!", "100%", "%PATH%", 'say "hi" & go', "line\nnext", "tab\tand\x07bell", "nul\x00", "del\x7f"])
 def test_start_argv_on_windows_refuses_words_the_command_interpreter_would_read(word):
-    with pytest.raises(al.Unsafe):
+    with pytest.raises(al.CommandLineRefused):
         al.start_argv(["C:/x/claude.cmd", "-p", word], {}, "win32")
 
 
 @pytest.mark.parametrize("word", ["rig a & b (now)", "a | b", "say ^ this", "keep 50 %", 'the "hero" rig', "wow !", "x < y"])
 def test_start_argv_on_windows_refuses_special_characters_for_a_script_even_with_spaces(word):
-    with pytest.raises(al.Unsafe, match="standard input or a file"):
+    with pytest.raises(al.CommandLineRefused, match="standard input or a file"):
         al.start_argv(["C:/x/claude.cmd", "-p", word], {}, "win32")
 
 
 @pytest.mark.parametrize("path", ["C:/a&b/claude.cmd", "C:/100%/claude.cmd", "C:/x!/claude.cmd"])
 def test_start_argv_on_windows_refuses_special_characters_in_the_script_path(path):
-    with pytest.raises(al.Unsafe):
+    with pytest.raises(al.CommandLineRefused, match="path of this program"):
         al.start_argv([path, "--version"], {}, "win32")
 
 
-def test_start_argv_on_windows_refuses_special_characters_when_an_npm_shim_has_no_node(tmp_path):
+def test_start_argv_on_windows_refuses_special_characters_when_an_npm_shim_has_no_node(tmp_path, monkeypatch):
     shim, _ = npm_install(tmp_path / "npm", node_beside=False)
+    monkeypatch.setattr(al.shutil, "which", lambda name, path=None: None)
     env = {"COMSPEC": "C:/cmd.exe", "PATH": ""}
     assert al.start_argv([str(shim), "-p", "plain"], env, "win32") == ["C:/cmd.exe", "/c", str(shim), "-p", "plain"]
-    with pytest.raises(al.Unsafe):
+    with pytest.raises(al.CommandLineRefused):
         al.start_argv([str(shim), "-p", "a (b)"], env, "win32")
 
 
 def test_start_argv_on_windows_refuses_a_quoted_script_path_with_more_quoted_words():
-    with pytest.raises(al.Unsafe):
-        al.start_argv(["C:/my apps/claude.cmd", "-p", "two words"], {}, "win32")
-    with pytest.raises(al.Unsafe):
-        al.start_argv(["C:/Program Files (x86)/claude.cmd"], {}, "win32")
+    for words in (["C:/my apps/claude.cmd", "-p", "two words"], ["C:/my apps/claude.cmd", ""], ["C:/Program Files (x86)/claude.cmd"], ["C:/a@b c/claude.cmd"]):
+        with pytest.raises(al.CommandLineRefused):
+            al.start_argv(words, {}, "win32")
     assert al.start_argv(["C:/my apps/claude.cmd", "--version"], {}, "win32") == ["cmd.exe", "/c", "C:/my apps/claude.cmd", "--version"]
+    assert al.start_argv(["C:/x/claude.cmd", "two words", ""], {}, "win32")[-2:] == ["two words", ""]
 
 
 def test_start_argv_on_windows_leaves_words_for_a_program_unchanged():
@@ -206,9 +248,13 @@ def test_start_argv_on_windows_leaves_words_for_a_program_unchanged():
     assert al.start_argv(words, {}, "win32") == words
 
 
+def test_the_refusal_is_an_os_error():
+    assert issubclass(al.CommandLineRefused, OSError)
+
+
 def test_check_reports_a_refused_script_as_broken(tmp_path, monkeypatch):
     def refuse(cmd, env, timeout=15.0, platform=None):
-        raise al.Unsafe("claude.cmd cannot be started safely")
+        raise al.CommandLineRefused("claude.cmd cannot be started safely")
     monkeypatch.setattr(al, "run", refuse)
     found = al.check(al.Found("claude", "Claude Code", path=str(tmp_path / "claude.cmd"), state="found"), env={}, fresh=True)
     assert found.state == "broken" and "safely" in found.error
