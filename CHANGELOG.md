@@ -2,6 +2,16 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.14.5 · 2026-11-29
+
+- Agents on Windows: Claude Code, Codex and the other agent tabs that npm installs as `.cmd` or `.bat` files now start their program directly, so prompt text reaches it unchanged. A script that still has to run through the command interpreter refuses words holding characters the interpreter would treat as part of the command, and says to pass long text through standard input or a file instead.
+- Agents on Windows: the node program used for such a tab is only taken from a `node.exe` in a full folder path, never from a relative or current folder entry.
+- Agent link: another app opening a `.frig` project without the window token is refused while the open project has unsaved changes, so that work is not lost. Imports are unchanged and can still be undone.
+- Agents: the MCP server of the installed app lists the bundled motion clips, the same list the window shows.
+- Engine: when the app closes, the engine tidies up before it exits, removing its engine file and closing terminals.
+- Unreal and Unity: a left-over engine file from a closed FormRig no longer stops them from starting the app.
+- Checked: clippy and 145 native tests, the type check, 853 interface tests, the production build, 927 engine tests, the translation check, the agents sync check, the shell syntax check and the text check pass on macOS. Not run: the desktop build, the Unity and Unreal plug-ins in their editors, and the agent tabs on Windows.
+
 ## 0.14.4 · 2026-11-28
 
 - Workspace: primary buttons, the Import call to action and finished-step badges show white text on a darker orange, 5.31:1 at rest and 5.80:1 on hover. The accent colour and the theme profiles are unchanged. With a very light custom accent chosen in Preferences the text can fall below 4.5:1.
