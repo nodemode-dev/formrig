@@ -110,6 +110,78 @@ def test_start_argv_on_windows_wraps_only_cmd_and_bat_files():
     assert al.start_argv(["C:/x/claude.exe", "-v"], {}, "win32") == ["C:/x/claude.exe", "-v"]
 
 
+NPM_SHIM = ('@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n'
+            'IF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\n'
+            'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n')
+
+
+def npm_install(folder: Path, node_beside: bool = True) -> tuple[Path, Path]:
+    script = folder / "node_modules" / "@anthropic-ai" / "claude-code" / "cli.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("")
+    if node_beside:
+        (folder / "node.exe").write_text("")
+    shim = folder / "claude.cmd"
+    shim.write_text(NPM_SHIM)
+    return shim, script
+
+
+def test_start_argv_on_windows_runs_an_npm_shim_through_node_without_the_command_interpreter(tmp_path):
+    shim, script = npm_install(tmp_path)
+    name = 'x & calc & y'
+    argv = al.start_argv([str(shim), "-p", f'rig it (FormRig window: character "{name}")'], {"COMSPEC": "C:/cmd.exe", "PATH": ""}, "win32")
+    assert argv == [str(tmp_path / "node.exe"), str(script), "-p", f'rig it (FormRig window: character "{name}")']
+
+
+def test_start_argv_on_windows_finds_node_on_path_for_an_npm_shim(tmp_path):
+    shim, script = npm_install(tmp_path / "npm", node_beside=False)
+    node = program(tmp_path / "nodejs", "node")
+    argv = al.start_argv([str(shim), "--version"], {"PATH": str(node.parent)}, "win32")
+    assert argv[1:] == [str(script), "--version"]
+    assert Path(argv[0]).parent == node.parent
+
+
+def test_start_argv_on_windows_runs_the_program_a_shim_names_directly(tmp_path):
+    exe = tmp_path / "bin" / "agent.exe"
+    exe.parent.mkdir()
+    exe.write_text("")
+    shim = tmp_path / "agent.cmd"
+    shim.write_text('@ECHO off\r\n"%~dp0\\bin\\agent.exe"   %*\r\n')
+    assert al.start_argv([str(shim), "a & b"], {}, "win32") == [str(exe), "a & b"]
+
+
+@pytest.mark.parametrize("word", ["a&b", "x|y", "out>f", "in<f", "a^b", "(x)", "say!", "100%", "%PATH%", 'say "hi" & go', "line\nnext", "tab\tand\x07bell", "nul\x00", "del\x7f"])
+def test_start_argv_on_windows_refuses_words_the_command_interpreter_would_read(word):
+    with pytest.raises(al.Unsafe):
+        al.start_argv(["C:/x/claude.cmd", "-p", word], {}, "win32")
+
+
+def test_start_argv_on_windows_passes_quoted_special_characters_to_a_script():
+    argv = al.start_argv(["C:/x/claude.cmd", "-p", "rig a & b (now)"], {}, "win32")
+    assert argv == ["cmd.exe", "/c", "C:/x/claude.cmd", "-p", "rig a & b (now)"]
+
+
+def test_start_argv_on_windows_refuses_a_quoted_script_path_with_more_quoted_words():
+    with pytest.raises(al.Unsafe):
+        al.start_argv(["C:/my apps/claude.cmd", "-p", "two words"], {}, "win32")
+    with pytest.raises(al.Unsafe):
+        al.start_argv(["C:/Program Files (x86)/claude.cmd"], {}, "win32")
+    assert al.start_argv(["C:/my apps/claude.cmd", "--version"], {}, "win32") == ["cmd.exe", "/c", "C:/my apps/claude.cmd", "--version"]
+
+
+def test_start_argv_on_windows_leaves_words_for_a_program_unchanged():
+    words = ["C:/x/claude.exe", "-p", 'a & "b" %PATH%\nnext']
+    assert al.start_argv(words, {}, "win32") == words
+
+
+def test_check_reports_a_refused_script_as_broken(tmp_path, monkeypatch):
+    def refuse(cmd, env, timeout=15.0, platform=None):
+        raise al.Unsafe("claude.cmd cannot be started safely")
+    monkeypatch.setattr(al, "run", refuse)
+    found = al.check(al.Found("claude", "Claude Code", path=str(tmp_path / "claude.cmd"), state="found"), env={}, fresh=True)
+    assert found.state == "broken" and "safely" in found.error
+
+
 def test_login_shell_uses_the_shell_variable_first():
     assert al.login_shell({"SHELL": "/usr/bin/fish"}, "linux") == "/usr/bin/fish"
 

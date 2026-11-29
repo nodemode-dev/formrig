@@ -43,7 +43,7 @@ def fake_pty(monkeypatch, data_dir):
     monkeypatch.setattr(terminal, "PtyProcess", object())
     monkeypatch.setattr(terminal, "_spawn", spawn)
     monkeypatch.setattr(claude_code, "child_env", lambda path=None, extra=None: {"FAKE": "1"})
-    monkeypatch.setattr(agent_lookup, "start_argv", lambda argv: list(argv))
+    monkeypatch.setattr(agent_lookup, "start_argv", lambda argv, env=None, platform=None: list(argv))
     runs = lambda kind, fresh=False: agent_lookup.Found(program=kind, title=kind, path=f"/opt/{kind}", how="path", state="runs", version="1.2.3")
     monkeypatch.setattr(claude_code, "located", runs)
     monkeypatch.setattr(claude_code, "usable", lambda kind: runs(kind))

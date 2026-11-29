@@ -2,6 +2,14 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-11-29 · unreleased (services/agent_lookup.py 1.0.2, services/claude_code.py, services/agent_programs.py, setup/agents.py)
+
+- Windows start of a `.cmd` or `.bat` program: `start_argv` reads the script (64 KiB at most) and, when its last `%*` line names a file under `%dp0%` or `%~dp0`, runs that file directly: an `.exe` as itself, a `.js`, `.cjs` or `.mjs` with the `node.exe` beside the script or the first `node` on the child PATH. This is the npm shim case and needs no command interpreter, so prompt words reach the program unchanged.
+- Any other script still goes through `COMSPEC /c`, and `_cmd_words` raises `Unsafe` (an `OSError`, so `check` reports broken and the open routes answer 500 with the text) for a word with a control character, `%` or `"`; for `&|<>^()!` in a word `list2cmdline` leaves unquoted; and for a script path that gets quoted while another word is quoted too or while the path holds one of those characters, because `cmd /c` then drops the first and last quote of the line.
+- `claude_code.tab_argv` and `agent_programs.open_tab` hand the child environment to `start_argv`, so the node lookup sees the same PATH the tab runs with.
+- The finder is 1.0.2 with its hash in `setup/agents.py`; other Form engines carrying 1.0.1 need the same file and hash.
+- Removed code: none.
+
 ## 2026-11-28 · v0.14.3 (routers/gof.py, services/engine.py)
 
 - `routers/gof.py` sends `overwrite: True` to `export.run`: a second send to the same sister app writes over the file the first send left in the send folder, which the engine now refuses without the argument.

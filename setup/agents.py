@@ -17,7 +17,7 @@ SERVER = ROOT / "backend" / "app" / "mcp_stdio.py"
 DOCK = {"present": True, "positions": ["right", "bottom"], "tabs": ["terminal", "claude", "codex", "cursor", "antigravity"]}
 DOCK_MODULE = ROOT / "frontend" / "src" / "dock"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
-LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51"}
+LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "1ee96d61ef47474af1551a5ce08d75c435e6249bafca586f7701ebbbce7394ec"}
 PORT = int(os.environ.get("FORMRIG_PORT") or 8270)
 USAGE = """usage: ./formrig agents install [--dry-run]   set up Claude Code, Codex, Cursor and Antigravity here and in the folder you ran it from
        ./formrig agents sync [--check]       mirror .claude/skills to .agents/skills and write agents/manifest.json"""

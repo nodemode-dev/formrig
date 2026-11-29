@@ -142,7 +142,8 @@ def open_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
         if own:
             write_tab_entry(own, mark)
         wrote = True if own else write_config(kind, folder)
-        session = terminal.open_session(str(folder), cols, rows, program["title"], agent_lookup.start_argv([found.path]), claude_code.child_env(found.path), kind)
+        env = claude_code.child_env(found.path)
+        session = terminal.open_session(str(folder), cols, rows, program["title"], agent_lookup.start_argv([found.path], env), env, kind)
     except BaseException:
         if own:
             remove_tab_entry(own, mark)
