@@ -9,7 +9,8 @@ Living context for the FastAPI engine service. What would be comments in `backen
 - `claude_code.tab_argv` and `agent_programs.open_tab` hand the child environment to `start_argv`, so the node lookup sees the same PATH the tab runs with.
 - The finder is 1.0.2 with its hash in `setup/agents.py`; other Form engines carrying 1.0.1 need the same file and hash.
 - `routers/agent.py`: a `load_rig` of a `.frig` without the window token asks `doc.summary` first and answers 409 `UNSAVED` while `dirty` is true (or the summary fails), since `file.open` runs `Session::reset` and clears history. The window keeps its own `mayReplace()` prompt and is not checked here. `file.import` goes through `Session::replace`, which records an undo step, so it is left as it was.
-- Removed code: none.
+- `services/clip_library.py` holds the clip folder lookup (`FORMRIG_CLIPS`, then `_MEIPASS/clips` in a frozen engine, then `assets/clips`) and the checked listing that `/api/library/clips` used. The MCP resource `formrig://library/clips` now returns that same listing (`name`, `path`, `licence`, `credit`, `skeleton` for a paired `.amc`), so the installed app's MCP server finds the bundled clips. The resource no longer carries the raw `file` field.
+- Removed code: `routers/library.py` `_clips_dir` and its loop, moved whole into `services/clip_library.py`; the MCP resource's own read of `config.REPO/assets/clips/index.json`.
 
 ## 2026-11-28 · v0.14.3 (routers/gof.py, services/engine.py)
 
