@@ -26,7 +26,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 PROGRAMS: dict = {
     "claude": {"title": "Claude Code", "names": ("claude",), "setting": "claudeBin",
                "install": "curl -fsSL https://claude.ai/install.sh | bash", "install_windows": "irm https://claude.ai/install.ps1 | iex",
@@ -45,6 +45,9 @@ WINDOWS_ENDINGS = (".exe", ".cmd", ".bat")
 MARK = "__FORM_AGENT_LOOKUP__"
 HOW = {"setting": "your setting", "override": "the development override", "path": "the engine's PATH", "folder": "a known install folder", "shell": "your shell's PATH"}
 RETRY_SECONDS = 60.0
+CMD_SPECIAL = frozenset('&|<>^()!%"')
+SHIM_WORD = re.compile(r'"%(?:~dp0|dp0%)\\?([^"%]+)"')
+SHIM_LIMIT = 65536
 
 _lock = threading.RLock()
 _shell: dict = {}
@@ -359,13 +362,60 @@ def _quote(word: str, fish: bool) -> str:
     return "'" + word.replace("'", "'\"'\"'") + "'"
 
 
+class Unsafe(OSError):
+    """A word that the Windows command interpreter would read as part of a command instead of passing it on."""
+
+
+def _shim_target(words: list[str], env: dict) -> list[str] | None:
+    shim = Path(words[0])
+    try:
+        if shim.stat().st_size > SHIM_LIMIT:
+            return None
+        text = shim.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    line = next((one for one in reversed(text.splitlines()) if "%*" in one), "")
+    named = SHIM_WORD.findall(line)
+    if not named:
+        return None
+    target = Path(os.path.normpath(shim.parent.joinpath(*[p for p in re.split(r"[\\/]", named[-1]) if p])))
+    if not target.is_file():
+        return None
+    if target.suffix.lower() == ".exe":
+        return [str(target), *words[1:]]
+    if target.suffix.lower() not in (".js", ".cjs", ".mjs"):
+        return None
+    entries = [p.strip().strip('"') for p in env.get("PATH", "").split(";")]
+    places = [shim.parent, *(Path(p) for p in entries if p and Path(p).is_absolute())]
+    node = next((str(p / "node.exe") for p in places if (p / "node.exe").is_file()), None)
+    return [node, str(target), *words[1:]] if node else None
+
+
+def _cmd_words(words: list[str]) -> list[str]:
+    name = Path(words[0]).name
+    hint = "; pass long text through standard input or a file if the program supports it"
+    for word in words:
+        if re.search(r"[\x00-\x1f\x7f]", word):
+            raise Unsafe(f"{name} is a command script and a word for it holds a control character, such as a line break{hint}")
+        if CMD_SPECIAL & set(word):
+            raise Unsafe(f"{name} is a command script and a word for it holds one of {''.join(sorted(CMD_SPECIAL))}, which the command interpreter reads even inside quotes{hint}")
+    quoted = [not w or " " in w for w in words]
+    if quoted[0] and any(quoted[1:]):
+        raise Unsafe(f"{name} is a command script in a folder whose path the command interpreter cannot keep quoted together with these words")
+    return words
+
+
 def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) -> list[str]:
     """How a program is started, the same for a tab, Chat and a check: through the person's login shell on macOS and Linux
-    (exec, so the process is the program), directly on Windows with the command interpreter in front of a .cmd or .bat."""
+    (exec, so the process is the program), directly on Windows. A .cmd or .bat that only starts a program (an npm shim) is
+    replaced by that program; any other goes through the command interpreter, and words it would read as commands are
+    refused with Unsafe."""
     words = [str(c) for c in cmd]
     env = os.environ if env is None else env
     if windows(platform):
-        return [env.get("COMSPEC") or "cmd.exe", "/c", *words] if words[0].lower().endswith((".cmd", ".bat")) else words
+        if not words[0].lower().rstrip(" .").endswith((".cmd", ".bat")):
+            return words
+        return _shim_target(words, env) or [env.get("COMSPEC") or "cmd.exe", "/c", *_cmd_words(words)]
     shell = login_shell(env, platform)
     fish = Path(shell).name == "fish"
     return [shell, "-l", "-c", "exec " + " ".join(_quote(w, fish) for w in words)]

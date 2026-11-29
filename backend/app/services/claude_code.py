@@ -110,13 +110,13 @@ def workdir() -> Path:
     return folder
 
 
-def tab_argv(path: str, mcp_file: str, prompt: str | None, resume: str | None = None) -> list[str]:
+def tab_argv(path: str, mcp_file: str, prompt: str | None, resume: str | None = None, env: dict | None = None) -> list[str]:
     cmd = [path, "--mcp-config", mcp_file, "--allowedTools", f"mcp__{TAB_ENTRY}", "--append-system-prompt", NOTE]
     if resume:
         cmd += ["--resume", resume]
     if prompt:
         cmd.append(prompt)
-    return agent_lookup.start_argv(cmd)
+    return agent_lookup.start_argv(cmd, env)
 
 
 def status() -> dict:
@@ -140,7 +140,8 @@ def open_tab(prompt: str | None = None, cols: int = 100, rows: int = 30, fresh: 
         raise LookupError(said(found))
     mcp_file = issue()
     try:
-        session = terminal.open_session(str(workdir()), cols, rows, "Claude Code",tab_argv(found.path, mcp_file, prompt, resume), child_env(found.path), "claude")
+        env = child_env(found.path)
+        session = terminal.open_session(str(workdir()), cols, rows, "Claude Code", tab_argv(found.path, mcp_file, prompt, resume, env), env, "claude")
     except BaseException:
         revoke(mcp_file)
         raise

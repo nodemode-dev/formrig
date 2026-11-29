@@ -580,12 +580,16 @@ public static class FormRigReturn
                 using (Stream s = request.GetRequestStream()) s.Write(body, 0, body.Length);
                 using (request.GetResponse()) { }
                 Debug.Log("FormRig return: FormRig is open and has the return");
+                return;
             }
-            catch (WebException)
+            catch (WebException e)
             {
-                Debug.Log("FormRig return: FormRig is open and will show the return in a moment (turn on Agent link in FormRig to hand it over at once)");
+                if (e.Status != WebExceptionStatus.ConnectFailure)
+                {
+                    Debug.Log("FormRig return: FormRig is open and will show the return in a moment (turn on Agent link in FormRig to hand it over at once)");
+                    return;
+                }
             }
-            return;
         }
         string app = EditorPrefs.GetString(AppKey, "");
         if (!string.IsNullOrEmpty(app) && File.Exists(app))

@@ -11,7 +11,7 @@ _out = None
 
 from app import __version__
 from app.core import config
-from app.services import engine
+from app.services import clip_library, engine
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 TEXT_LIMIT = 60000
@@ -262,14 +262,7 @@ def read_resource(req_id, uri) -> dict:
             return failure(req_id, -32603, reply.get("error", {}).get("message", "doc_summary failed"))
         body, mime = json.dumps(slim(reply["result"]), separators=(",", ":")), "application/json"
     elif uri == "formrig://library/clips":
-        folder = config.REPO / "assets" / "clips"
-        try:
-            entries = json.loads((folder / "index.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            entries = []
-        for entry in entries:
-            entry["path"] = str(folder / entry.get("file", ""))
-        body, mime = json.dumps(entries, separators=(",", ":")), "application/json"
+        body, mime = json.dumps(clip_library.listing(), separators=(",", ":")), "application/json"
     elif uri == "formrig://guide/rigging":
         body, mime = GUIDE, "text/markdown"
     else:

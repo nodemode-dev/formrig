@@ -212,9 +212,11 @@ def _hop(manifest, info):
         try:
             urllib.request.urlopen(request, timeout=2).close()
             unreal.log("FormRig return: FormRig is open and has the return")
-        except (urllib.error.URLError, OSError):
-            unreal.log("FormRig return: FormRig is open and will show the return in a moment (turn on Agent link in FormRig to hand it over at once)")
-        return
+            return
+        except (urllib.error.URLError, OSError) as exc:
+            if not isinstance(getattr(exc, "reason", exc), ConnectionRefusedError):
+                unreal.log("FormRig return: FormRig is open and will show the return in a moment (turn on Agent link in FormRig to hand it over at once)")
+                return
     app = os.environ.get("FORMRIG_APP", "").strip()
     if app and os.path.isfile(app):
         import subprocess
