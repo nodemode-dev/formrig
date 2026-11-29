@@ -1965,4 +1965,6 @@ export const it: Record<string, string> = {
   "Not yet verified in {target}": "Non ancora verificato in {target}",
   "Passes FormRig's own checks": "Supera i controlli interni di FormRig",
   "This file already exists": "Questo file esiste già",
+  "Third-party notices": "Avvisi di terze parti",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Impossibile caricare gli avvisi. THIRD-PARTY-NOTICES.txt accanto all'app contiene lo stesso testo.",
 };

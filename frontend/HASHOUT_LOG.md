@@ -453,3 +453,9 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 - History: `--text-on-cta` was undeclared before 0.14.2 (white at 2.80:1), black on the accent in 0.14.2 and 0.14.3 (7.49:1), and is white on the darker fill from 0.14.4 by the owner's choice.
 - These buttons have no pressed state. `public/splash.html` uses the accent only for its loading bar and is unchanged. Only the rules that use `--text-on-cta` in `styles/workspace.css` point at the new fill; focus rings, links, sliders and selection keep the accent.
 - Translations: a new English interface string needs an entry in every full table under `ui/i18n/` in the same change; `./formrig i18n check` is its own CI step.
+
+## unreleased · third-party notices in Preferences
+
+- `ui/notices.ts` (new) builds a closed `<details>` "Third-party notices" once; Preferences, General ends with an "About FormRig" group holding it. The first opening fetches `/api/notices` (about 1.1 MB, so not with the dialog) and sets the text in place; a failure says so in the same box and the next opening asks again. The box is 320 px high from the start and scrolls inside itself, so the text arriving moves nothing. Styles `.cv-notices` and `.cv-notices-text` in `styles/dialogs.css` use tokens.
+- The two new strings are translated in every full table; "Loading..." reuses the existing "Loading" key. The About dialog in `app.ts` is unchanged.
+- Removed code: none.

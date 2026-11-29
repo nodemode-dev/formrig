@@ -2045,4 +2045,6 @@ export const cs: Record<string, string> = {
   "Not yet verified in {target}": "Zatím neověřeno v {target}",
   "Passes FormRig's own checks": "Projde vlastními kontrolami FormRig",
   "This file already exists": "Tento soubor již existuje",
+  "Third-party notices": "Oznámení třetích stran",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Oznámení se nepodařilo načíst. Stejný text obsahuje soubor THIRD-PARTY-NOTICES.txt vedle aplikace.",
 };

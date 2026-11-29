@@ -1965,4 +1965,6 @@ export const el: Record<string, string> = {
   "Not yet verified in {target}": "Δεν έχει επαληθευτεί ακόμη στο {target}",
   "Passes FormRig's own checks": "Περνά τους δικούς ελέγχους του FormRig",
   "This file already exists": "Αυτό το αρχείο υπάρχει ήδη",
+  "Third-party notices": "Σημειώσεις τρίτων",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Δεν ήταν δυνατή η φόρτωση των σημειώσεων. Το THIRD-PARTY-NOTICES.txt δίπλα στην εφαρμογή περιέχει το ίδιο κείμενο.",
 };

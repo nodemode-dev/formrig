@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 from app import __version__
@@ -9,6 +10,12 @@ _frontend_raw = os.environ.get("FORMRIG_FRONTEND_PORT", "").strip()
 FRONTEND_PORT = int(_frontend_raw) if _frontend_raw.isdigit() and 0 < int(_frontend_raw) < 65534 else 5270
 BACKEND_PORT = 8270
 REPO = Path(__file__).resolve().parents[3]
+NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
+
+
+def notices_path() -> Path:
+    bundle = getattr(sys, "_MEIPASS", None)
+    return Path(bundle) / NOTICES_NAME if getattr(sys, "frozen", False) and bundle else REPO / NOTICES_NAME
 
 
 def dist_dir() -> Path | None:

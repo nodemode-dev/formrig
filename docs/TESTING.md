@@ -29,7 +29,7 @@ cd native && cargo test --workspace --locked             # every native test
 cd native && cargo test -p frg-rig                       # one crate
 ```
 
-CI runs all three in the `tests` job of `.github/workflows/ci.yml` on every push and pull request.
+CI runs all three in the `tests` job of `.github/workflows/ci.yml` on every push and pull request. The same job first runs `python setup/notices.py --check`, which fails when `THIRD-PARTY-NOTICES.txt` misses a package, crate or add-on that ships; regenerate it with `python3 setup/notices.py` after any dependency change.
 
 ## Layout
 

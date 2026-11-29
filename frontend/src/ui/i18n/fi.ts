@@ -1965,4 +1965,6 @@ export const fi: Record<string, string> = {
   "Not yet verified in {target}": "Ei vielä vahvistettu kohteessa {target}",
   "Passes FormRig's own checks": "Läpäisee FormRigin omat tarkistukset",
   "This file already exists": "Tämä tiedosto on jo olemassa",
+  "Third-party notices": "Kolmansien osapuolten ilmoitukset",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Ilmoituksia ei voitu ladata. Sovelluksen vieressä oleva THIRD-PARTY-NOTICES.txt sisältää saman tekstin.",
 };

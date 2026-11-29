@@ -1965,4 +1965,6 @@ export const zhCN: Record<string, string> = {
   "Not yet verified in {target}": "尚未在 {target} 中验证",
   "Passes FormRig's own checks": "通过 FormRig 自带检查",
   "This file already exists": "此文件已存在",
+  "Third-party notices": "第三方声明",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "无法加载声明。应用旁边的 THIRD-PARTY-NOTICES.txt 包含相同的文本。",
 };

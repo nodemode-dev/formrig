@@ -2045,4 +2045,6 @@ export const srLatn: Record<string, string> = {
   "Not yet verified in {target}": "Još nije provereno u {target}",
   "Passes FormRig's own checks": "Prolazi sopstvene provere FormRig-a",
   "This file already exists": "Ova datoteka već postoji",
+  "Third-party notices": "Obaveštenja trećih strana",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Obaveštenja nije moguće učitati. Datoteka THIRD-PARTY-NOTICES.txt pored aplikacije sadrži isti tekst.",
 };

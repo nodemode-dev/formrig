@@ -1965,4 +1965,6 @@ export const nl: Record<string, string> = {
   "Not yet verified in {target}": "Nog niet geverifieerd in {target}",
   "Passes FormRig's own checks": "Slaagt voor de eigen controles van FormRig",
   "This file already exists": "Dit bestand bestaat al",
+  "Third-party notices": "Kennisgevingen van derden",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "De kennisgevingen konden niet worden geladen. THIRD-PARTY-NOTICES.txt naast de app bevat dezelfde tekst.",
 };

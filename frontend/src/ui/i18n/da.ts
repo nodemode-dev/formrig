@@ -1965,4 +1965,6 @@ export const da: Record<string, string> = {
   "Not yet verified in {target}": "Endnu ikke verificeret i {target}",
   "Passes FormRig's own checks": "Består FormRigs egne kontroller",
   "This file already exists": "Denne fil findes allerede",
+  "Third-party notices": "Tredjepartsmeddelelser",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Meddelelserne kunne ikke indlæses. THIRD-PARTY-NOTICES.txt ved siden af appen indeholder den samme tekst.",
 };

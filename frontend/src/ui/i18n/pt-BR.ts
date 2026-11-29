@@ -1965,4 +1965,6 @@ export const ptBR: Record<string, string> = {
   "Not yet verified in {target}": "Ainda não verificado em {target}",
   "Passes FormRig's own checks": "Passa nas verificações do próprio FormRig",
   "This file already exists": "Este arquivo já existe",
+  "Third-party notices": "Avisos de terceiros",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Não foi possível carregar os avisos. O THIRD-PARTY-NOTICES.txt ao lado do app contém o mesmo texto.",
 };
