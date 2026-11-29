@@ -45,7 +45,7 @@ WINDOWS_ENDINGS = (".exe", ".cmd", ".bat")
 MARK = "__FORM_AGENT_LOOKUP__"
 HOW = {"setting": "your setting", "override": "the development override", "path": "the engine's PATH", "folder": "a known install folder", "shell": "your shell's PATH"}
 RETRY_SECONDS = 60.0
-CMD_SPECIAL = frozenset("&|<>^()!")
+CMD_SPECIAL = frozenset('&|<>^()!%"')
 SHIM_WORD = re.compile(r'"%(?:~dp0|dp0%)\\?([^"%]+)"')
 SHIM_LIMIT = 65536
 
@@ -393,15 +393,14 @@ def _shim_target(words: list[str], env: dict) -> list[str] | None:
 
 def _cmd_words(words: list[str]) -> list[str]:
     name = Path(words[0]).name
-    quoted = [not w or " " in w or "\t" in w for w in words]
-    for word, inside in zip(words, quoted):
+    hint = "; pass long text through standard input or a file if the program supports it"
+    for word in words:
         if re.search(r"[\x00-\x1f\x7f]", word):
-            raise Unsafe(f"{name} is a command script and a word for it holds a control character, such as a line break")
-        if "%" in word or '"' in word:
-            raise Unsafe(f"{name} is a command script and a word for it holds % or a double quote, which the command interpreter would change")
-        if not inside and CMD_SPECIAL & set(word):
-            raise Unsafe(f"{name} is a command script and a word for it holds one of {''.join(sorted(CMD_SPECIAL))} outside quotes")
-    if quoted[0] and (any(quoted[1:]) or CMD_SPECIAL & set(words[0])):
+            raise Unsafe(f"{name} is a command script and a word for it holds a control character, such as a line break{hint}")
+        if CMD_SPECIAL & set(word):
+            raise Unsafe(f"{name} is a command script and a word for it holds one of {''.join(sorted(CMD_SPECIAL))}, which the command interpreter reads even inside quotes{hint}")
+    quoted = [not w or " " in w for w in words]
+    if quoted[0] and any(quoted[1:]):
         raise Unsafe(f"{name} is a command script in a folder whose path the command interpreter cannot keep quoted together with these words")
     return words
 

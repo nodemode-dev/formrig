@@ -173,9 +173,24 @@ def test_start_argv_on_windows_refuses_words_the_command_interpreter_would_read(
         al.start_argv(["C:/x/claude.cmd", "-p", word], {}, "win32")
 
 
-def test_start_argv_on_windows_passes_quoted_special_characters_to_a_script():
-    argv = al.start_argv(["C:/x/claude.cmd", "-p", "rig a & b (now)"], {}, "win32")
-    assert argv == ["cmd.exe", "/c", "C:/x/claude.cmd", "-p", "rig a & b (now)"]
+@pytest.mark.parametrize("word", ["rig a & b (now)", "a | b", "say ^ this", "keep 50 %", 'the "hero" rig', "wow !", "x < y"])
+def test_start_argv_on_windows_refuses_special_characters_for_a_script_even_with_spaces(word):
+    with pytest.raises(al.Unsafe, match="standard input or a file"):
+        al.start_argv(["C:/x/claude.cmd", "-p", word], {}, "win32")
+
+
+@pytest.mark.parametrize("path", ["C:/a&b/claude.cmd", "C:/100%/claude.cmd", "C:/x!/claude.cmd"])
+def test_start_argv_on_windows_refuses_special_characters_in_the_script_path(path):
+    with pytest.raises(al.Unsafe):
+        al.start_argv([path, "--version"], {}, "win32")
+
+
+def test_start_argv_on_windows_refuses_special_characters_when_an_npm_shim_has_no_node(tmp_path):
+    shim, _ = npm_install(tmp_path / "npm", node_beside=False)
+    env = {"COMSPEC": "C:/cmd.exe", "PATH": ""}
+    assert al.start_argv([str(shim), "-p", "plain"], env, "win32") == ["C:/cmd.exe", "/c", str(shim), "-p", "plain"]
+    with pytest.raises(al.Unsafe):
+        al.start_argv([str(shim), "-p", "a (b)"], env, "win32")
 
 
 def test_start_argv_on_windows_refuses_a_quoted_script_path_with_more_quoted_words():
