@@ -570,6 +570,26 @@ def test_send_back_tells_the_user_when_the_engine_does_not_answer(sender, tmp_pa
     assert any("turn on Agent link" in line for line in sender.fake.logs)
 
 
+@pytest.mark.parametrize("closed", [lambda e: e.URLError(ConnectionRefusedError(61, "refused")), lambda e: ConnectionRefusedError(61, "refused")])
+def test_send_back_starts_the_app_when_a_left_over_engine_file_names_a_closed_port(sender, tmp_path, monkeypatch, closed):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "engine.json").write_text(json.dumps({"port": 8270, "pid": 999999}), encoding="utf-8")
+    app = tmp_path / "formrig-app"
+    app.write_text("x", encoding="utf-8")
+    monkeypatch.setenv("FORMRIG_APP", str(app))
+
+    def refuse(request, timeout):
+        raise closed(sender.urllib.error)
+
+    launched = []
+    monkeypatch.setattr(sender.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(subprocess, "Popen", lambda argv: launched.append(argv))
+    manifest = sender.send_back("/Game/hero_unreal")
+    assert launched == [[str(app), manifest]]
+    assert not any("FormRig is open" in line for line in sender.fake.logs)
+
+
 def test_send_back_says_formrig_is_closed_when_no_engine_and_no_app(sender):
     sender.send_back("/Game/hero_unreal")
     assert any("FormRig is not open" in line for line in sender.fake.logs)
