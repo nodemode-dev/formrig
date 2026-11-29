@@ -128,7 +128,7 @@ def npm_install(folder: Path, node_beside: bool = True) -> tuple[Path, Path]:
 
 def test_start_argv_on_windows_runs_an_npm_shim_through_node_without_the_command_interpreter(tmp_path):
     shim, script = npm_install(tmp_path)
-    name = 'x & calc & y'
+    name = 'hero & sidekick (copy)'
     argv = al.start_argv([str(shim), "-p", f'rig it (FormRig window: character "{name}")'], {"COMSPEC": "C:/cmd.exe", "PATH": ""}, "win32")
     assert argv == [str(tmp_path / "node.exe"), str(script), "-p", f'rig it (FormRig window: character "{name}")']
 
