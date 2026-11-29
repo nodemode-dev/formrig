@@ -59,20 +59,31 @@ def parent_alive(pid: int) -> bool:
     return True
 
 
+def tidy() -> None:
+    service = sys.modules.get("app.main")
+    try:
+        if service is not None:
+            service.shutdown()
+    except Exception:
+        pass
+
+
+def wait_for_parent(pid: int) -> None:
+    import time
+
+    while parent_alive(pid):
+        time.sleep(1.5)
+    tidy()
+    os._exit(0)
+
+
 def watch_parent() -> None:
     raw = os.environ.get("FORMRIG_PARENT_PID", "")
     if not raw.isdigit():
         return
-    pid = int(raw)
     import threading
-    import time
 
-    def loop() -> None:
-        while parent_alive(pid):
-            time.sleep(1.5)
-        os._exit(0)
-
-    threading.Thread(target=loop, name="parent-watch", daemon=True).start()
+    threading.Thread(target=wait_for_parent, args=(int(raw),), name="parent-watch", daemon=True).start()
 
 
 def free_port() -> int:

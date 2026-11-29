@@ -30,6 +30,10 @@ async def lifespan(_: FastAPI):
     claude_code.sweep()
     terminals.bind(asyncio.get_running_loop())
     yield
+    shutdown()
+
+
+def shutdown() -> None:
     gof_return.stop()
     terminals.close_all()
     claude_code.revoke_all()
