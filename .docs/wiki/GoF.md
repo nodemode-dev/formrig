@@ -67,7 +67,7 @@ An agent can do the same with `POST /api/agent {"command":"apply_return","path":
 
 ## Agent link
 
-Another app can push a file into an open FormRig with `POST /api/agent {"command":"load_rig","path":...}`. It is accepted when the request carries the window token, or when Agent link is on (a switch stored in `<data>/agent_link.json`). Only `load_rig` exists; a `.frig` opens as a project and anything else imports.
+Another app can push a file into an open FormRig with `POST /api/agent {"command":"load_rig","path":...}`. It is accepted when the request carries the window token, or when Agent link is on (a switch stored in `<data>/agent_link.json`). Only `load_rig` exists; a `.frig` opens as a project and anything else imports. Without the window token, a `.frig` is refused with 409 while the open project has unsaved changes, because opening a project clears the undo history; an import is kept in undo and is not refused.
 
 ## Limits
 

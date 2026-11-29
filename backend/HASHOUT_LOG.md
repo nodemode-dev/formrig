@@ -8,6 +8,7 @@ Living context for the FastAPI engine service. What would be comments in `backen
 - Any other script still goes through `COMSPEC /c`, and `_cmd_words` raises `Unsafe` (an `OSError`, so `check` reports broken and the open routes answer 500 with the text) for a word with a control character, `%` or `"`; for `&|<>^()!` in a word `list2cmdline` leaves unquoted; and for a script path that gets quoted while another word is quoted too or while the path holds one of those characters, because `cmd /c` then drops the first and last quote of the line.
 - `claude_code.tab_argv` and `agent_programs.open_tab` hand the child environment to `start_argv`, so the node lookup sees the same PATH the tab runs with.
 - The finder is 1.0.2 with its hash in `setup/agents.py`; other Form engines carrying 1.0.1 need the same file and hash.
+- `routers/agent.py`: a `load_rig` of a `.frig` without the window token asks `doc.summary` first and answers 409 `UNSAVED` while `dirty` is true (or the summary fails), since `file.open` runs `Session::reset` and clears history. The window keeps its own `mayReplace()` prompt and is not checked here. `file.import` goes through `Session::replace`, which records an undo step, so it is left as it was.
 - Removed code: none.
 
 ## 2026-11-28 · v0.14.3 (routers/gof.py, services/engine.py)

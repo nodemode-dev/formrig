@@ -13,6 +13,7 @@ router = APIRouter()
 
 RIGS = {".glb", ".gltf", ".fbx", ".vrm", ".frig"}
 REFUSAL = "turn on Agent link in FormRig, or send the window token, to push a file to an open FormRig"
+UNSAVED = "FormRig has unsaved changes; save or close the open project in the window before opening another .frig"
 
 
 def _link_path() -> Path:
@@ -44,7 +45,12 @@ def link_set(body: Link) -> dict:
     return {"link": body.on}
 
 
-def _load_rig(args: dict) -> dict:
+def _unsaved() -> bool:
+    reply = engine.dispatch("doc.summary", {}, notify=False)
+    return not reply.get("ok") or bool((reply.get("result") or {}).get("dirty"))
+
+
+def _load_rig(args: dict, window: bool = False) -> dict:
     raw = args.get("path")
     if not isinstance(raw, str) or not raw:
         raise HTTPException(status_code=400, detail="load_rig needs a path")
@@ -58,6 +64,8 @@ def _load_rig(args: dict) -> dict:
     if not engine.available():
         raise HTTPException(status_code=503, detail=engine.UNAVAILABLE)
     command = "file.open" if path.suffix.lower() == ".frig" else "file.import"
+    if command == "file.open" and not window and _unsaved():
+        raise HTTPException(status_code=409, detail=UNSAVED)
     reply = engine.dispatch(command, {"path": str(path)})
     if not reply.get("ok"):
         error = reply.get("error") or {}
@@ -76,7 +84,8 @@ def _apply_return(args: dict) -> dict:
 
 @router.post("/agent")
 async def agent(request: Request) -> dict:
-    if not (from_window(request.headers) or link_on()):
+    window = from_window(request.headers)
+    if not (window or link_on()):
         raise HTTPException(status_code=403, detail=REFUSAL)
     try:
         body = await request.json()
@@ -90,4 +99,4 @@ async def agent(request: Request) -> dict:
         return {"command": command, "result": await run_in_threadpool(_apply_return, args)}
     if command != "load_rig":
         raise HTTPException(status_code=400, detail="the command must be load_rig or apply_return")
-    return {"command": command, "result": await run_in_threadpool(_load_rig, args)}
+    return {"command": command, "result": await run_in_threadpool(_load_rig, args, window)}
