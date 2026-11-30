@@ -1965,4 +1965,6 @@ export const ja: Record<string, string> = {
   "Not yet verified in {target}": "{target} では未検証",
   "Passes FormRig's own checks": "FormRig 独自のチェックに合格",
   "This file already exists": "このファイルは既に存在します",
+  "Third-party notices": "サードパーティの通知",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "通知を読み込めませんでした。アプリの横にある THIRD-PARTY-NOTICES.txt に同じ内容があります。",
 };

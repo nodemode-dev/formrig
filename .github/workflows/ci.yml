@@ -97,6 +97,8 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements-test.txt
       - run: python -m pip install -r backend/requirements-test.txt
+      - name: Third-party notices cover what ships
+        run: python setup/notices.py --check
       - name: Engine tests
         run: python -m pytest
         working-directory: backend

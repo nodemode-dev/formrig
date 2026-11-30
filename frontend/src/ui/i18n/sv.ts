@@ -1965,4 +1965,6 @@ export const sv: Record<string, string> = {
   "Not yet verified in {target}": "Inte verifierad i {target} än",
   "Passes FormRig's own checks": "Klarar FormRigs egna kontroller",
   "This file already exists": "Den här filen finns redan",
+  "Third-party notices": "Meddelanden från tredje part",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Meddelandena kunde inte läsas in. THIRD-PARTY-NOTICES.txt bredvid appen innehåller samma text.",
 };

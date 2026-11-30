@@ -7,6 +7,7 @@ import { BIND_METHODS, DEFAULT_PREFS, EXPORT_FORMATS, EXPORT_PROFILES, FINGER_DE
 import { THEMES, readChoice, setAccent, setIntensity, setTheme } from './themes';
 import { checkOf, selectRow, sliderRow, toggleRow, type Row } from './controls';
 import { buildKeysForm } from '../workspace/ai/keys';
+import { thirdPartyNotices } from './notices';
 
 export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models'] as const;
 export type PrefSection = (typeof PREF_SECTIONS)[number];
@@ -122,7 +123,8 @@ export class SettingsDialog extends Dialog {
     add('General',
       grp('Startup', toggle('autoShowHome', 'Show Home at start').el, toggle('homeOnLastClose', 'Show Home when the last document closes').el),
       grp('Settings Storage', dataRow.root, note('Preferences and the theme live in this window; projects, imports and engine files live in the data folder.')),
-      grp('Reset', reset));
+      grp('Reset', reset),
+      grp('About FormRig', thirdPartyNotices()));
 
     for (const [id, th] of Object.entries(THEMES)) {
       const sw = document.createElement('button');

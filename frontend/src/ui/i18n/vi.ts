@@ -1965,4 +1965,6 @@ export const vi: Record<string, string> = {
   "Not yet verified in {target}": "Chưa được xác minh trong {target}",
   "Passes FormRig's own checks": "Đạt các kiểm tra riêng của FormRig",
   "This file already exists": "Tệp này đã tồn tại",
+  "Third-party notices": "Thông báo của bên thứ ba",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Không thể tải thông báo. Tệp THIRD-PARTY-NOTICES.txt bên cạnh ứng dụng có cùng nội dung.",
 };

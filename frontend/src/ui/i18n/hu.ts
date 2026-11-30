@@ -1965,4 +1965,6 @@ export const hu: Record<string, string> = {
   "Not yet verified in {target}": "Még nem ellenőrizve itt: {target}",
   "Passes FormRig's own checks": "Megfelel a FormRig saját ellenőrzéseinek",
   "This file already exists": "Ez a fájl már létezik",
+  "Third-party notices": "Harmadik féltől származó közlemények",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "A közleményeket nem sikerült betölteni. Az alkalmazás mellett lévő THIRD-PARTY-NOTICES.txt ugyanezt a szöveget tartalmazza.",
 };

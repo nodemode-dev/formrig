@@ -1965,4 +1965,6 @@ export const id: Record<string, string> = {
   "Not yet verified in {target}": "Belum diverifikasi di {target}",
   "Passes FormRig's own checks": "Lolos pemeriksaan FormRig sendiri",
   "This file already exists": "File ini sudah ada",
+  "Third-party notices": "Pemberitahuan pihak ketiga",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Pemberitahuan tidak dapat dimuat. THIRD-PARTY-NOTICES.txt di samping aplikasi berisi teks yang sama.",
 };

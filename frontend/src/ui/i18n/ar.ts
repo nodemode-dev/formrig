@@ -2165,4 +2165,6 @@ export const ar: Record<string, string> = {
   "Not yet verified in {target}": "لم يتم التحقق منه في {target} بعد",
   "Passes FormRig's own checks": "يجتاز فحوصات FormRig الخاصة",
   "This file already exists": "هذا الملف موجود بالفعل",
+  "Third-party notices": "إشعارات الجهات الخارجية",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "تعذر تحميل الإشعارات. يحتوي الملف THIRD-PARTY-NOTICES.txt بجانب التطبيق على النص نفسه.",
 };

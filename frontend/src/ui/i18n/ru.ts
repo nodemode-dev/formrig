@@ -2045,4 +2045,6 @@ export const ru: Record<string, string> = {
   "Not yet verified in {target}": "Пока не проверено в {target}",
   "Passes FormRig's own checks": "Проходит собственные проверки FormRig",
   "This file already exists": "Этот файл уже существует",
+  "Third-party notices": "Уведомления о стороннем ПО",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Не удалось загрузить уведомления. Тот же текст есть в файле THIRD-PARTY-NOTICES.txt рядом с приложением.",
 };

@@ -1965,4 +1965,6 @@ export const tr: Record<string, string> = {
   "Not yet verified in {target}": "{target} içinde henüz doğrulanmadı",
   "Passes FormRig's own checks": "FormRig'in kendi kontrollerinden geçer",
   "This file already exists": "Bu dosya zaten var",
+  "Third-party notices": "Üçüncü taraf bildirimleri",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Bildirimler yüklenemedi. Uygulamanın yanındaki THIRD-PARTY-NOTICES.txt aynı metni içerir.",
 };

@@ -69,6 +69,7 @@ pyinstaller --noconfirm --clean "$mode" --console --name formrig-engine \
   --add-data "$src/assets/clips${sep}clips" \
   --add-data "$src/backend/app/usd${sep}app/usd" \
   --add-data "$src/backend/adapters${sep}adapters" \
+  --add-data "$src/THIRD-PARTY-NOTICES.txt${sep}." \
   --collect-submodules app --collect-submodules uvicorn --collect-all frg_engine \
   --collect-submodules keyring --copy-metadata keyring \
   --hidden-import keyring.backends.macOS --hidden-import keyring.backends.Windows \

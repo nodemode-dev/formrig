@@ -1965,4 +1965,6 @@ export const hi: Record<string, string> = {
   "Not yet verified in {target}": "{target} में अभी सत्यापित नहीं",
   "Passes FormRig's own checks": "FormRig की अपनी जाँचों में सफल",
   "This file already exists": "यह फ़ाइल पहले से मौजूद है",
+  "Third-party notices": "तृतीय-पक्ष सूचनाएँ",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "सूचनाएँ लोड नहीं हो सकीं। ऐप के पास मौजूद THIRD-PARTY-NOTICES.txt में यही पाठ है।",
 };

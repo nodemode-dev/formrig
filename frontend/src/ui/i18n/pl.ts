@@ -2045,4 +2045,6 @@ export const pl: Record<string, string> = {
   "Not yet verified in {target}": "Jeszcze nie zweryfikowano w {target}",
   "Passes FormRig's own checks": "Przechodzi własne kontrole FormRig",
   "This file already exists": "Ten plik już istnieje",
+  "Third-party notices": "Informacje o oprogramowaniu innych firm",
+  "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Nie udało się wczytać informacji. Plik THIRD-PARTY-NOTICES.txt obok aplikacji zawiera ten sam tekst.",
 };
