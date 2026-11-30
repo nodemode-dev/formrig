@@ -2,6 +2,16 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.15.0 · 2026-11-30
+
+- Menus: a menu from the menu bar always opens just under its name and is at most three quarters of the window tall; the rest scrolls. Before, a menu taller than the room under the bar, such as View in a short window, opened at the top of the window and covered the menu bar.
+- Menus: submenus such as Send to stay under the menu bar and take the same height limit, and still open beside their row.
+- Menus: a menu that is cut off fades out at its bottom and shows a small pill with a down arrow while more rows are below. At the last row the hint fades away, and it comes back when you scroll up. A menu that fits shows nothing.
+- Menus: a menu opened at the pointer keeps opening there, also stays under the menu bar and takes the same height limit and hint.
+- Preferences, General, About FormRig shows the full third-party licence texts, and every package carries them in THIRD-PARTY-NOTICES.txt beside LICENSES.md.
+- Agents on Windows: pnpm and bun shims start their program directly, and script names are read the way Windows opens them.
+- Checked: the type check, 853 interface tests and the production build pass on Linux; the bar menus and a submenu were measured in headless Chrome with the CPU slowed 4 times at 1280x800, 1000x480 and 800x320. Not run: the desktop build, the macOS window with Menus in Window, and the engine and native tests (no engine code changed).
+
 ## 0.14.5 · 2026-11-29
 
 - Agents on Windows: Claude Code, Codex and the other agent tabs that npm installs as `.cmd` or `.bat` files now start their program directly, so prompt text reaches it unchanged. A script that still has to run through the command interpreter refuses words holding characters the interpreter would treat as part of the command, and says to pass long text through standard input or a file instead.

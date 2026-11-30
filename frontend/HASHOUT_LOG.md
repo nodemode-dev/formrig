@@ -459,3 +459,59 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 - `ui/notices.ts` (new) builds a closed `<details>` "Third-party notices" once; Preferences, General ends with an "About FormRig" group holding it. The first opening fetches `/api/notices` (about 1.1 MB, so not with the dialog) and sets the text in place; a failure says so in the same box and the next opening asks again. The box is 320 px high from the start and scrolls inside itself, so the text arriving moves nothing. Styles `.cv-notices` and `.cv-notices-text` in `styles/dialogs.css` use tokens.
 - The two new strings are translated in every full table; "Loading..." reuses the existing "Loading" key. The About dialog in `app.ts` is unchanged.
 - Removed code: none.
+
+## v0.15.0 · menus under the bar (FORM-MENU-OVERLAP-FIX 1.2.0)
+
+- refers-to: src/ui/menu.ts :: `MENU_SHARE`, `MENU_PAD`, `menuCap` (top of file), `PopupMenu.floor`, `PopupMenu.openUnder` (new), `PopupMenu.openBeside`, `MenuBar.open`
+- kind: removed-code, rationale
+- logged: v0.15.0 · 2026-11-30
+
+Cause: `MenuBar.open` placed bar dropdowns with `openAt`, the routine meant for a point. When a menu did not fit below its point, `openAt` put it above the point and clamped it to 4 px from the window top, so a menu longer than the room under the bar covered the bar. The stylesheet cap `calc(100vh - 8px)` is taller than that room. `openBeside` clamped submenus to the window top in the same way.
+
+Fix: `openUnder(x, y)` keeps the top at `y` (bar bottom plus 4), sets `floor = y`, and sets the inline `max-height` to `menuCap(y)` (the smaller of 75% of `innerHeight` and `innerHeight - y - 4`) while the panel is `visibility: hidden`, before it is measured. `openBeside` reads the floor of its root menu, takes the same cap before measuring and never places a submenu above the floor. The bar closes its menu on `resize`, so a stale cap is never seen.
+
+```ts
+    b.menu.openAt(r.left, r.bottom + 4);
+```
+
+```ts
+    this.panel.scrollTop = 0;
+    const w = this.panel.offsetWidth, h = this.panel.offsetHeight, pad = 4;
+    const right = row.right - 2, left = row.left - w + 2;
+    const x = right + w <= window.innerWidth - pad ? right : Math.max(pad, left);
+    const y = Math.max(pad, Math.min(row.top - pad, window.innerHeight - h - pad));
+```
+
+## v0.15.0 · the more-below hint
+
+- refers-to: src/ui/menu.ts :: `PopupMenu` constructor, `list`, `setItems`, `items`, `showSub`, `openUnder`, `openBeside`, `showMore` (new); src/styles/shell.css :: `.cv-menu-list`, `.cv-menu-more`, `@property --menu-more` (after `.cv-menu-sep`)
+- kind: removed-code, rationale
+- logged: v0.15.0 · 2026-11-30
+
+The panel is now a card that does not scroll, holding `.cv-menu-list` (the rows, which scroll) and `.cv-menu-more` (the pill). The mask goes on the list, so the rows fade into the card's own glass; a gradient over the rows would show as a band on the glass, and a mask on the card would fade its border and shadow too. `max-height` stays on the panel. Rows, `items()`, `subTop` and every scroll reset use the list. Nothing outside `ui/menu.ts` reads the panel's children or `scrollTop` (searched `src` and `tests`).
+
+`showMore(true)` runs while the panel is still `visibility: hidden`, with `no-fade` set across a style read, so a long menu paints its first frame with the hint already in place and never fades it in. The list's `scroll` calls `showMore()`: the transition of the state being entered runs, 160 ms out at the last row and 490 ms back in. `scroll-padding-block-end` keeps a row focused with the arrow keys out of the fade. Glass tokens `--glass-bg` and `--glass-border` are the ones the card uses.
+
+```ts
+    this.panel = el<HTMLElement>('<div class="cv-menu" role="menu" hidden></div>');
+    this.panel.addEventListener('scroll', () => { if (this.panel.scrollTop !== this.subTop) this.closeSub(); }, { passive: true });
+    this.panel.replaceChildren();
+    this.panel.appendChild(sep);
+    this.panel.appendChild(node);
+  items(): HTMLButtonElement[] { return Array.from(this.panel.children).filter((n): n is HTMLButtonElement => n instanceof HTMLButtonElement && !n.disabled); }
+    this.subTop = this.panel.scrollTop;
+    this.panel.scrollTop = 0;
+```
+
+## v0.15.0 · menus opened at a point
+
+- refers-to: src/ui/menu.ts :: `barFloor` (top of file), `PopupMenu.openAt`
+- kind: removed-code, rationale
+- logged: v0.15.0 · 2026-11-30
+
+`openAt` is the point-anchored routine (right-click and other menus made with `new PopupMenu(commands, null, true)`). It still opens at the pointer, below and right of it or flipped above or left, and gains three things: its floor is `barFloor()` (the bottom of `.cv-menubar` plus 4, or 4 when the bar is not drawn, as with the macOS system menu, where `r.height` is 0), the cap `menuCap(floor)` is set before measuring, and the hint is in place before it paints. Its submenus take the floor and the cap through `root().floor` in `openBeside`. A search of `src` for `openAt(`, `contextmenu`, `ContextMenu`, `place(` and `popover` found no caller of `openAt` after the bar moved to `openUnder`, and no other right-click menu: the `contextmenu` listener in `ui/settings.ts` toggles a favourite theme and opens nothing; `ui/dropdown.ts`, the retarget popover and the dock menu are anchored to a button, not a point, and are left as they are.
+
+```ts
+    this.panel.scrollTop = 0;
+    const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
+```
