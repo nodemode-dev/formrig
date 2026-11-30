@@ -459,3 +459,25 @@ Decisions and removed code for the `frontend/` area. Newest section last.
 - `ui/notices.ts` (new) builds a closed `<details>` "Third-party notices" once; Preferences, General ends with an "About FormRig" group holding it. The first opening fetches `/api/notices` (about 1.1 MB, so not with the dialog) and sets the text in place; a failure says so in the same box and the next opening asks again. The box is 320 px high from the start and scrolls inside itself, so the text arriving moves nothing. Styles `.cv-notices` and `.cv-notices-text` in `styles/dialogs.css` use tokens.
 - The two new strings are translated in every full table; "Loading..." reuses the existing "Loading" key. The About dialog in `app.ts` is unchanged.
 - Removed code: none.
+
+## v0.15.0 · menus under the bar (FORM-MENU-OVERLAP-FIX 1.2.0)
+
+- refers-to: src/ui/menu.ts :: `MENU_SHARE`, `MENU_PAD`, `menuCap` (top of file), `PopupMenu.floor`, `PopupMenu.openUnder` (new), `PopupMenu.openBeside`, `MenuBar.open`
+- kind: removed-code, rationale
+- logged: v0.15.0 · 2026-11-30
+
+Cause: `MenuBar.open` placed bar dropdowns with `openAt`, the routine meant for a point. When a menu did not fit below its point, `openAt` put it above the point and clamped it to 4 px from the window top, so a menu longer than the room under the bar covered the bar. The stylesheet cap `calc(100vh - 8px)` is taller than that room. `openBeside` clamped submenus to the window top in the same way.
+
+Fix: `openUnder(x, y)` keeps the top at `y` (bar bottom plus 4), sets `floor = y`, and sets the inline `max-height` to `menuCap(y)` (the smaller of 75% of `innerHeight` and `innerHeight - y - 4`) while the panel is `visibility: hidden`, before it is measured. `openBeside` reads the floor of its root menu, takes the same cap before measuring and never places a submenu above the floor. The bar closes its menu on `resize`, so a stale cap is never seen.
+
+```ts
+    b.menu.openAt(r.left, r.bottom + 4);
+```
+
+```ts
+    this.panel.scrollTop = 0;
+    const w = this.panel.offsetWidth, h = this.panel.offsetHeight, pad = 4;
+    const right = row.right - 2, left = row.left - w + 2;
+    const x = right + w <= window.innerWidth - pad ? right : Math.max(pad, left);
+    const y = Math.max(pad, Math.min(row.top - pad, window.innerHeight - h - pad));
+```
