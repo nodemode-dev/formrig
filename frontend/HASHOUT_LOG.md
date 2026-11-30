@@ -481,3 +481,24 @@ Fix: `openUnder(x, y)` keeps the top at `y` (bar bottom plus 4), sets `floor = y
     const x = right + w <= window.innerWidth - pad ? right : Math.max(pad, left);
     const y = Math.max(pad, Math.min(row.top - pad, window.innerHeight - h - pad));
 ```
+
+## v0.15.0 · the more-below hint
+
+- refers-to: src/ui/menu.ts :: `PopupMenu` constructor, `list`, `setItems`, `items`, `showSub`, `openUnder`, `openBeside`, `showMore` (new); src/styles/shell.css :: `.cv-menu-list`, `.cv-menu-more`, `@property --menu-more` (after `.cv-menu-sep`)
+- kind: removed-code, rationale
+- logged: v0.15.0 · 2026-11-30
+
+The panel is now a card that does not scroll, holding `.cv-menu-list` (the rows, which scroll) and `.cv-menu-more` (the pill). The mask goes on the list, so the rows fade into the card's own glass; a gradient over the rows would show as a band on the glass, and a mask on the card would fade its border and shadow too. `max-height` stays on the panel. Rows, `items()`, `subTop` and every scroll reset use the list. Nothing outside `ui/menu.ts` reads the panel's children or `scrollTop` (searched `src` and `tests`).
+
+`showMore(true)` runs while the panel is still `visibility: hidden`, with `no-fade` set across a style read, so a long menu paints its first frame with the hint already in place and never fades it in. The list's `scroll` calls `showMore()`: the transition of the state being entered runs, 160 ms out at the last row and 490 ms back in. `scroll-padding-block-end` keeps a row focused with the arrow keys out of the fade. Glass tokens `--glass-bg` and `--glass-border` are the ones the card uses.
+
+```ts
+    this.panel = el<HTMLElement>('<div class="cv-menu" role="menu" hidden></div>');
+    this.panel.addEventListener('scroll', () => { if (this.panel.scrollTop !== this.subTop) this.closeSub(); }, { passive: true });
+    this.panel.replaceChildren();
+    this.panel.appendChild(sep);
+    this.panel.appendChild(node);
+  items(): HTMLButtonElement[] { return Array.from(this.panel.children).filter((n): n is HTMLButtonElement => n instanceof HTMLButtonElement && !n.disabled); }
+    this.subTop = this.panel.scrollTop;
+    this.panel.scrollTop = 0;
+```
