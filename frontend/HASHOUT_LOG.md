@@ -502,3 +502,16 @@ The panel is now a card that does not scroll, holding `.cv-menu-list` (the rows,
     this.subTop = this.panel.scrollTop;
     this.panel.scrollTop = 0;
 ```
+
+## v0.15.0 · menus opened at a point
+
+- refers-to: src/ui/menu.ts :: `barFloor` (top of file), `PopupMenu.openAt`
+- kind: removed-code, rationale
+- logged: v0.15.0 · 2026-11-30
+
+`openAt` is the point-anchored routine (right-click and other menus made with `new PopupMenu(commands, null, true)`). It still opens at the pointer, below and right of it or flipped above or left, and gains three things: its floor is `barFloor()` (the bottom of `.cv-menubar` plus 4, or 4 when the bar is not drawn, as with the macOS system menu, where `r.height` is 0), the cap `menuCap(floor)` is set before measuring, and the hint is in place before it paints. Its submenus take the floor and the cap through `root().floor` in `openBeside`. A search of `src` for `openAt(`, `contextmenu`, `ContextMenu`, `place(` and `popover` found no caller of `openAt` after the bar moved to `openUnder`, and no other right-click menu: the `contextmenu` listener in `ui/settings.ts` toggles a favourite theme and opens nothing; `ui/dropdown.ts`, the retarget popover and the dock menu are anchored to a button, not a point, and are left as they are.
+
+```ts
+    this.panel.scrollTop = 0;
+    const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
+```
