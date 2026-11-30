@@ -1047,7 +1047,7 @@ dependencies = [
 
 [[package]]
 name = "formrig"
-version = "0.14.4"
+version = "0.14.5"
 dependencies = [
  "objc2",
  "objc2-app-kit",
