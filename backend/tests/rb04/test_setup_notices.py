@@ -115,3 +115,34 @@ def test_addons_are_listed_with_the_versions_the_app_installs():
     assert found["usd"].version == "26.11"
     assert found["rhubarb"].version == "latest-release"
     assert all("Not bundled" in s.note and not s.files for s in found.values())
+
+
+def test_a_crate_without_licence_files_takes_the_vendored_text(tmp_path):
+    published = tmp_path / "registry" / "bare-1.0.0"
+    published.mkdir(parents=True)
+    (published / "Cargo.toml").write_text('[package]\nname = "bare"\nversion = "1.0.0"\nlicense = "MIT"\n', encoding="utf-8")
+    vendored = tmp_path / "vendored" / "bare-1.0.0"
+    vendored.mkdir(parents=True)
+    (vendored / "LICENSE").write_text("MIT text\n", encoding="utf-8")
+    (vendored / "SOURCE.txt").write_text(
+        "Upstream licence files for this package, fetched from its source repository.\nRef: abc\nFiles:\n"
+        "  LICENSE: https://github.com/o/bare/blob/abc/LICENSE\n", encoding="utf-8")
+    metadata = {("bare", "1.0.0"): {"license": "MIT", "manifest_path": str(published / "Cargo.toml")}}
+    info = crates.describe(("bare", "1.0.0"), metadata, str(tmp_path / "vendored"))
+    assert info["state"] == "vendored" and info["files"] == [("LICENSE", "MIT text\n")]
+    assert info["origin"] == "Upstream licence files: LICENSE from https://github.com/o/bare/blob/abc/LICENSE"
+    assert crates.describe(("bare", "1.0.0"), metadata, str(tmp_path / "none"))["state"] == "no-files"
+
+
+def test_a_reconstructed_text_says_so():
+    origin = crates._origin("reconstructed from SPDX MIT, holders from authors in the crate's Cargo.toml\n\n"
+                            "  LICENSE: https://github.com/spdx/license-list-data/blob/v3.29.0/text/MIT.txt\n")
+    assert origin.startswith("No licence file exists upstream; the text is reconstructed from SPDX MIT")
+
+
+def test_every_crate_in_the_shipped_notices_carries_a_licence_text():
+    listed = notices.parse((REPO / "THIRD-PARTY-NOTICES.txt").read_text(encoding="utf-8"))
+    bare = [s.name for s in listed if s.kind == "crate" and not s.files]
+    assert bare == []
+    selectors = next(s for s in listed if s.kind == "crate" and s.name == "selectors")
+    assert "licenses/crates/selectors-0.38.0" in selectors.note and "reconstructed" in selectors.note

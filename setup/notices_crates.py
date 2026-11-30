@@ -2,11 +2,14 @@ import glob
 import json
 import os
 import subprocess
+import re
 import tomllib
 from typing import Dict, List, Optional, Tuple
 
 LICENCE_PREFIXES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT", "UNLICENSE", "AUTHORS")
 Crate = Tuple[str, str]
+SOURCE_FILE = "SOURCE.txt"
+SOURCE_URL = re.compile(r"^  (\S+): (https://\S+)$")
 
 
 def locked_crates(workspace: str, root_crate: str) -> List[Crate]:
@@ -58,19 +61,52 @@ def _from_manifest(path: str) -> dict:
             "repository": package.get("repository"), "manifest_path": path}
 
 
-def describe(crate: Crate, metadata: Dict[Crate, dict]) -> dict:
+def describe(crate: Crate, metadata: Dict[Crate, dict], vendored_root: Optional[str] = None) -> dict:
     meta = metadata.get(crate)
     if meta is None:
         manifest = _registry_manifest(crate)
         meta = _from_manifest(manifest) if manifest else {}
     folder = os.path.dirname(meta["manifest_path"]) if meta.get("manifest_path") else None
     files = _licence_files(folder, meta.get("license_file")) if folder and os.path.isdir(folder) else []
+    state = "files" if files else ("no-files" if folder and os.path.isdir(folder) else "missing")
+    found = vendored(crate, vendored_root) if state == "no-files" and vendored_root else None
     return {
         "licence": meta.get("license") or ("see licence file" if meta.get("license_file") else "unknown here"),
         "source": meta.get("repository") or f"https://crates.io/crates/{crate[0]}/{crate[1]}",
-        "files": files,
-        "state": "files" if files else ("no-files" if folder and os.path.isdir(folder) else "missing"),
+        "files": found["files"] if found else files,
+        "state": "vendored" if found else state,
+        "origin": found["origin"] if found else "",
     }
+
+
+def vendored(crate: Crate, root: str) -> Optional[dict]:
+    """Licence texts kept in the repo for a crate whose published package carries none.
+
+    The folder is <root>/<name>-<version>/ with the licence files and a SOURCE.txt
+    that names the upstream file and ref, or the SPDX text it was reconstructed from.
+    """
+    folder = os.path.join(root, f"{crate[0]}-{crate[1]}")
+    source_path = os.path.join(folder, SOURCE_FILE)
+    if not os.path.isfile(source_path):
+        return None
+    with open(source_path, "r", encoding="utf-8") as handle:
+        source = handle.read()
+    names = sorted(name for name in os.listdir(folder) if name != SOURCE_FILE and os.path.isfile(os.path.join(folder, name)))
+    if not names:
+        return None
+    files = []
+    for name in names:
+        with open(os.path.join(folder, name), "r", encoding="utf-8", errors="replace") as handle:
+            files.append((name, handle.read()))
+    return {"files": files, "origin": _origin(source)}
+
+
+def _origin(source: str) -> str:
+    lines = source.split("\n")
+    urls = [f"{m.group(1)} from {m.group(2)}" for m in (SOURCE_URL.match(line) for line in lines) if m]
+    if lines and lines[0].startswith("reconstructed"):
+        return f"No licence file exists upstream; the text is {lines[0]} ({'; '.join(urls)})"
+    return f"Upstream licence files: {'; '.join(urls)}"
 
 
 def _licence_files(folder: str, named: Optional[str]) -> List[Tuple[str, str]]:
