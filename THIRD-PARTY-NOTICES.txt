@@ -829,15 +829,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 [[ end file click-8.5.1.dist-info/licenses/LICENSE.txt ]]
 
 ==============================================================================
-python: cryptography 50.0.2
+python: cryptography 51.0.0
 Licence: Apache-2.0 OR BSD-3-Clause
 Source: https://cryptography.io/en/latest/changelog/
-[[ begin file cryptography-50.0.2.dist-info/licenses/LICENSE ]]
+[[ begin file cryptography-51.0.0.dist-info/licenses/LICENSE ]]
 This software is made available under the terms of *either* of the licenses
 found in LICENSE.APACHE or LICENSE.BSD. Contributions to cryptography are made
 under the terms of *both* these licenses.
-[[ end file cryptography-50.0.2.dist-info/licenses/LICENSE ]]
-[[ begin file cryptography-50.0.2.dist-info/licenses/LICENSE.APACHE ]]
+[[ end file cryptography-51.0.0.dist-info/licenses/LICENSE ]]
+[[ begin file cryptography-51.0.0.dist-info/licenses/LICENSE.APACHE ]]
 
                                  Apache License
                            Version 2.0, January 2004
@@ -1040,8 +1040,8 @@ under the terms of *both* these licenses.
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-[[ end file cryptography-50.0.2.dist-info/licenses/LICENSE.APACHE ]]
-[[ begin file cryptography-50.0.2.dist-info/licenses/LICENSE.BSD ]]
+[[ end file cryptography-51.0.0.dist-info/licenses/LICENSE.APACHE ]]
+[[ begin file cryptography-51.0.0.dist-info/licenses/LICENSE.BSD ]]
 Copyright (c) Individual contributors.
 All rights reserved.
 
@@ -1069,13 +1069,13 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-[[ end file cryptography-50.0.2.dist-info/licenses/LICENSE.BSD ]]
+[[ end file cryptography-51.0.0.dist-info/licenses/LICENSE.BSD ]]
 
 ==============================================================================
-python: fastapi 0.163.1
+python: fastapi 0.165.0
 Licence: MIT
 Source: https://github.com/fastapi/fastapi
-[[ begin file fastapi-0.163.1.dist-info/licenses/LICENSE ]]
+[[ begin file fastapi-0.165.0.dist-info/licenses/LICENSE ]]
 The MIT License (MIT)
 
 Copyright (c) 2018 Sebastián Ramírez
@@ -1097,7 +1097,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-[[ end file fastapi-0.163.1.dist-info/licenses/LICENSE ]]
+[[ end file fastapi-0.165.0.dist-info/licenses/LICENSE ]]
 
 ==============================================================================
 python: h11 0.16.0
@@ -1355,10 +1355,10 @@ SOFTWARE.
 [[ end file more_itertools-11.2.1.dist-info/licenses/LICENSE ]]
 
 ==============================================================================
-python: opentelemetry-api 1.45.2
+python: opentelemetry-api 1.45.3
 Licence: Apache-2.0
 Source: https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api
-[[ file opentelemetry_api-1.45.2.dist-info/licenses/LICENSE: shared text T3 ]]
+[[ file opentelemetry_api-1.45.3.dist-info/licenses/LICENSE: shared text T3 ]]
 
 ==============================================================================
 python: ptyprocess 0.7.0
@@ -1548,10 +1548,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 [[ end file pywin32_ctypes-0.2.3.dist-info/LICENSE.txt ]]
 
 ==============================================================================
-python: pywinpty 3.0.5
+python: pywinpty 3.1.2
 Licence: MIT License
 Source: https://github.com/andfoy/pywinpty/blob/main/CHANGELOG.md
-[[ begin file pywinpty-3.0.5.dist-info/licenses/LICENSE.txt ]]
+[[ begin file pywinpty-3.1.2.dist-info/licenses/LICENSE.txt ]]
 MIT License
 
 Copyright (c) 2017 Spyder IDE
@@ -1573,7 +1573,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-[[ end file pywinpty-3.0.5.dist-info/licenses/LICENSE.txt ]]
+[[ end file pywinpty-3.1.2.dist-info/licenses/LICENSE.txt ]]
 
 ==============================================================================
 python: pyyaml 6.0.4
@@ -14127,7 +14127,7 @@ Source: https://github.com/unicode-org/icu4x
 [[ file LICENSE: shared text T58 ]]
 
 ==============================================================================
-crate: zip 9.6.1
+crate: zip 9.8.2
 Licence: MIT
 Source: https://github.com/zip-rs/zip2
 [[ begin file LICENSE ]]
