@@ -2,6 +2,16 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.15.2 · 2026-12-03
+
+Dependency updates, with the licence notices that ship in every package brought up to date.
+
+- Engine: fastapi 0.163.1 to 0.165.0, and on Windows pywinpty 3.0.5 to 3.1.2 (the dock's terminals). The test-only packaging pin moved from 26.3 to 26.4.
+- Engine module: the zip crate 9.6.1 to 9.8.2.
+- Interface build tools (not shipped): @tauri-apps/cli 2.12.5 to 2.12.6 and vitest 5.0.5 to 5.1.1.
+- Licences: THIRD-PARTY-NOTICES.txt was regenerated with `python3 setup/notices.py` and carries the upstream licence texts of the new fastapi, pywinpty and zip versions, plus the versions a fresh install now resolves for opentelemetry-api (1.45.3) and, on Linux, cryptography (51.0.0). LICENSES.md lists the same versions.
+- Checked: the notices check, the type check, 853 interface tests, the production build, npm audit, clippy, 145 native tests, the engine module built with maturin and its self check, 955 engine tests, the translation check, the shell syntax check, the text check and the desktop shell cargo check pass on macOS. Not run: the desktop build and the apps on Windows and Linux.
+
 ## 0.15.1 · 2026-11-30
 
 A small fix release for Windows. 0.15.0 was never published, so this release also carries everything listed under 0.15.0 below.
