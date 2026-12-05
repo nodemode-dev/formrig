@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://formai.studio/"><b>Download FormRig on formai.studio</b></a> ·
+  <a href="https://formai.tools/"><b>Download FormRig on formai.tools</b></a> ·
   <a href="#run-it-from-source">Run it from source</a>
 </p>
 
@@ -119,9 +119,9 @@
 
 | Platform | Download | Release |
 |---|---|---|
-| macOS | [Download FormRig for macOS](https://formai.studio/get/formrig/macos) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
-| Windows | [Download FormRig for Windows](https://formai.studio/get/formrig/windows) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
-| Linux | [Download FormRig for Linux](https://formai.studio/get/formrig/linux) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
+| macOS | [Download FormRig for macOS](https://formai.tools/get/formrig/macos) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
+| Windows | [Download FormRig for Windows](https://formai.tools/get/formrig/windows) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
+| Linux | [Download FormRig for Linux](https://formai.tools/get/formrig/linux) | [FormRig releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formrig-v&expanded=true) |
 
 All FormRig builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
 
