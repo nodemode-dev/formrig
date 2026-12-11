@@ -10,7 +10,7 @@ from app.core.window_guard import exact, host_ok, require_window, require_window
 from app.services import agent_programs, claude_code, terminal
 
 router = APIRouter(prefix="/api", tags=["terminal"])
-CONTRACT = "2.2.1"
+CONTRACT = "2.3.0"
 TABS = ["shell", "claude", "codex", "cursor", "antigravity"]
 TICKET_LIFE = 30.0
 TICKETS: dict[str, float] = {}

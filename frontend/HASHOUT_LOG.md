@@ -515,3 +515,11 @@ The panel is now a card that does not scroll, holding `.cv-menu-list` (the rows,
     this.panel.scrollTop = 0;
     const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
 ```
+
+## v0.16.0 · shared dock 2.3.0
+
+- refers-to: src/dock/ (whole folder), backend/app/routers/terminal.py :: `CONTRACT`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+`src/dock/` is the family's module 2.3.0, copied whole with its `MANIFEST.json` (`./formrig agents sync --check` holds every file to its hash). New in it: Grok in `agents.ts`, the adapter's optional `install(kind, { cols, rows })` with an Install button in More agents and in Claude Code's not-installed note, and Claude Code as the tab the dock opens on when it is installed. The engine's `GET /api/dock` reports contract 2.3.0. The module's sentences stay English in FormRig, as before: the adapter's `t()` looks the English up in the app's tables, which hold only the few that the rest of the window also uses.
