@@ -2,6 +2,12 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-11 · v0.16.0 (services/agent_lookup.py 1.2.0, setup/agents.py)
+
+- `services/agent_lookup.py` is the family's 1.2.0, byte for byte (sha256 `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, recorded in `setup/agents.py` beside 1.0.0 to 1.1.0). New in it: Grok (`grok`, folders `~/.grok/bin`, Windows `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`, x.ai's install lines), Cursor's Windows install line, `install_argv` (PowerShell on Windows, the login shell elsewhere) and `short_name`, which `start_argv` uses for every spaced word that names a file when the program path and another word both have a space, before it refuses.
+- The finder's Windows tests in `tests/rb02/test_services_agent_lookup.py` pass with the sprint's stand-in for short names as well as without it: the spaced script paths they refuse do not exist, so their short name is the path itself on Windows too, and no case changed.
+- Removed code: none.
+
 ## 2026-11-29 · unreleased (third-party notices: setup/notices.py, core/config.py, routers/system.py)
 
 - `THIRD-PARTY-NOTICES.txt` at the repository root holds the full licence texts of what ships, written by `setup/notices.py` (with `setup/notices_crates.py`) on FormDAM's model. Python: the closure of `requirements.txt` and `requirements_macos.txt` read from `importlib.metadata`, following markers for macOS, Linux and Windows and the `uvicorn[standard]` extra, without the build-only `maturin` and `pyinstaller`; the Python runtime's `LICENSE.txt`; the PyInstaller bootloader with its `COPYING.txt` at the pin in `requirements_desktop.txt`. npm: production entries of `frontend/package-lock.json`. Crates: the lock closure of `frg-py` in `native/` (the engine module) and of `formrig` in `src-tauri/`, with licence files from `cargo metadata` or the registry cache; a crate that ships none is recorded by SPDX id and repository with a note. Also the LGPL 2.1 for the AppImage system libraries, the clip and face template credits, and the MediaPipe, Rhubarb and OpenUSD add-ons (not bundled; their versions read from the add-on modules). An em dash in an upstream text is written as two hyphens (one ICU4X separator line).
