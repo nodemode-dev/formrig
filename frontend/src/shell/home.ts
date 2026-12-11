@@ -63,7 +63,7 @@ export class HomeScreen {
     const formats = FORMATS.map((f) => `<span class="cv-home-format">${f}</span>`).join('');
     const tiles = TEMPLATES.map((tpl, i) => `<button class="cv-home-size" type="button" data-tpl="${i}"><span class="cv-home-size-box">${tpl.art}</span><span class="cv-home-size-body"><span class="cv-home-size-name">${tpl.name}</span><span class="cv-home-size-meta">Empty rig</span></span></button>`).join('');
     this.root.innerHTML = `<nav class="cv-home-nav" aria-label="Home">
-      <div class="cv-home-brand">${brandMark(26)}FormRig <span translate="no">by NodeMode</span></div>
+      <div class="cv-home-brand">${brandMark(26)}FormRig <span translate="no">by nodemode.ai</span></div>
       ${navItem('start', 'image', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Projects')}${navItem('outputs', 'download', 'Outputs')}
       <div class="cv-home-open" hidden><div class="cv-home-nav-sep"></div><div class="cv-home-nav-title">Open rig</div><button class="cv-home-nav-item" type="button" data-back title="Back to Workspace">${icon('skeleton', 16)}<span class="cv-home-open-name" translate="no" data-no-i18n></span></button></div>
       <div class="cv-home-nav-sep"></div>
@@ -71,7 +71,7 @@ export class HomeScreen {
       ${cmdItem('file.new', 'newFile', 'New rig')}${cmdItem('file.import', 'import', 'Import character')}${cmdItem('file.open', 'folderOpen', 'Open project')}
       <div class="cv-home-nav-sep"></div>
       <div class="cv-home-nav-title">Agents</div>
-      <button class="cv-home-nav-item" type="button" data-a="agents">${icon('agent', 16)}<span translate="no">Claude Code, Codex, Cursor, Antigravity</span></button>
+      <button class="cv-home-nav-item" type="button" data-a="agents">${icon('agent', 16)}<span translate="no">Claude Code, Codex, Cursor, Antigravity, Grok</span></button>
       <div class="cv-home-nav-foot">
         <button class="cv-home-nav-item" type="button" data-a="local" title="Your rigs stay on this computer">${icon('cloudOff', 16)}<span>Local only</span></button>
         ${cmdItem('app.settings', 'settings', 'Preferences')}${cmdItem('app.about', 'info', 'About')}

@@ -87,7 +87,7 @@ def test_check_names_a_section_with_neither_text_nor_reason(copy_out):
 def test_build_only_requirements_are_not_listed_as_shipping():
     roots = notices.requirement_roots()
     assert "maturin" not in roots and "pyinstaller" not in roots
-    assert roots["fastapi"] == "0.165.0" and roots["uvicorn"] == "0.54.0"
+    assert roots["fastapi"] == "0.165.0" and roots["uvicorn"] == "0.55.0"
 
 
 def test_extra_requirements_keep_their_platform_marker():

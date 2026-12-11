@@ -27,7 +27,7 @@ cd formrig
 2. Builds the Rust engine and installs it into that venv as the module `frg_engine` (`./formrig engine build`).
 3. Installs the pinned frontend packages in `frontend/` with `npm ci`.
 
-`./formrig` then starts the service on `127.0.0.1:8270` and the window on `http://localhost:5270` and stops both on Ctrl+C. Open the window address in a browser. On Windows use `formrig.bat` and `formrig_oc_install.bat`.
+`./formrig` then starts the service on `127.0.0.1:8370` and the window on `http://localhost:5370` and stops both on Ctrl+C. Open the window address in a browser. On Windows use `formrig.bat` and `formrig_oc_install.bat`.
 
 `./formrig doctor` checks the toolchain, the installs and the two ports. It prints `ready` when nothing needs fixing.
 
@@ -35,8 +35,8 @@ cd formrig
 
 | Setting | Default | Variable |
 | --- | --- | --- |
-| Service | 127.0.0.1:8270 | `FORMRIG_PORT` |
-| Window (dev) | localhost:5270, HMR 5271 | `FORMRIG_FRONTEND_PORT` |
+| Service | 127.0.0.1:8370 | `FORMRIG_PORT` |
+| Window (dev) | localhost:5370, HMR 5371 | `FORMRIG_FRONTEND_PORT` |
 | Data folder | `~/Formrig` | `FORMRIG_DATA_DIR` |
 
 The data folder holds imported uploads (`imports/`), lip sync audio (`audio/`), add-ons (`addons/`), AI model environments (`models/`, with your own recipes in `models/byo/<id>/`), the send folder for other apps (`GoF/`, with `.sends/` records and the `Return/` folder), `engine.json` while the service runs, the recent list and, only where the system has no password store, your cloud keys (`keys/`).
@@ -52,10 +52,10 @@ Both servers answer this computer only. Vite runs with `host: false` and `strict
 | `./formrig engine build` | cargo and maturin into `backend/venv` |
 | `./formrig engine check` | cargo check and clippy |
 | `./formrig build` | production window into `frontend/dist` |
-| `./formrig serve` | the built window served by the service on 8270 |
+| `./formrig serve` | the built window served by the service on 8370 |
 | `./formrig i18n extract`, `./formrig i18n check` | collect the English strings, check every language table |
 | `./formrig mcp` | the agent server on stdio, see [MCP](MCP) |
-| `./formrig agents install`, `./formrig agents sync` | set up Claude Code, Codex, Cursor and Antigravity (`--dry-run` shows what), or refresh the skills and `agents/manifest.json` (`--check` only reports drift) |
+| `./formrig agents install`, `./formrig agents sync` | set up Claude Code, Codex, Cursor, Antigravity and Grok (`--dry-run` shows what), or refresh the skills and `agents/manifest.json` (`--check` only reports drift) |
 | `./formrig doctor` | check the installation |
 | `./formrig clean`, `./formrig clean --all` | remove build output, with `--all` also the venv and `node_modules` |
 
@@ -86,7 +86,7 @@ On macOS the freeze is a one-folder build. When `APPLE_SIGNING_IDENTITY` is set,
 | `windows` | windows-latest | msi and NSIS exe |
 | `linux` | ubuntu-22.04 | AppImage and deb |
 
-Each upload carries a `SHA256SUMS` file. No secret is needed. Without a certificate the macOS app is ad-hoc signed; with an `APPLE_CERTIFICATE` secret it is signed with that identity, and with `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` as well it is notarised. The Windows bundles are unsigned. The workflow parses and passes `actionlint`, and its plan step was run for every target, a list and an unknown name, but it has not been run on GitHub: the first run is yours.
+Each upload carries a `SHA256SUMS` file. No secret is needed. Without a certificate the macOS app is ad-hoc signed; with an `APPLE_CERTIFICATE` secret it is signed with that identity, and with `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` as well it is notarised. The Windows bundles are unsigned. Published releases are built by formcompiler, as [BRANCHING.md](https://github.com/nodemode-dev/formrig/blob/main/BRANCHING.md) describes.
 
 ## Optional add-ons
 

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The window shows the page the engine serves on 127.0.0.1, a remote origin to Tauri, so the capability lists that address and every app command has an allow permission (build.rs).",
+  "description": "The window shows the page the engine serves on 127.0.0.1, a remote origin to Tauri, so the capability lists that address and every app command has an allow permission (build.rs), on Linux whether the AppImage keeps its entry in the applications menu included, and the interface size (the window's page zoom, kept by the shell).",
   "windows": ["splash", "main"],
   "remote": { "urls": ["http://127.0.0.1:*"] },
   "permissions": [
@@ -26,6 +26,11 @@
     "allow-ui-zoom",
     "allow-set-window-title",
     "allow-app-ready",
-    "allow-text-edit"
+    "allow-text-edit",
+    "allow-desktop-entry-status",
+    "allow-desktop-entry-set",
+    "allow-ui-scale-get",
+    "allow-ui-scale-set",
+    "core:webview:allow-set-webview-zoom"
   ]
 }

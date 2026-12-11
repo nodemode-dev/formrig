@@ -42,3 +42,21 @@ Decisions and removed code for the desktop shell, newest last.
 
 - First real build: `cargo build` in `src-tauri` (debug, WebKitGTK 4.1) compiled with no warnings. Hop proved under Xvfb with a session bus, the engine on 8960 (a scratch launcher script in the gitignored `binaries/` stood in for the sidecar and pinned port and data dir; removed afterwards): time from launch to the `gof.return` event was about 1.5 s cold (argv at start, includes engine boot), 0.55 to 0.68 s through a second instance, and the same through `gio open` with a scratch desktop entry for `application/x-formrig-return`. One shell and one engine remained.
 - Fixed: a `.frgreturn` given as a relative path on the first launch was never posted, because the engine requires an absolute path and `setup` passed no working directory to `paths_from_args`. `setup` now passes the process working directory, as the single-instance callback already did with the cwd it receives.
+
+## v0.16.0 · the Windows installer ends a running engine
+
+- `windows/hooks.nsh`, wired through `bundle.windows.nsis.installerHooks`, runs `"$SYSDIR\taskkill.exe" /F /T /IM formrig-engine.exe` before install and before uninstall, then waits 800 ms. An engine left running (a window that did not quit cleanly, or the hard kill on Windows quit that leaves no time for the engine's own teardown) held `formrig-engine.exe` and its folder open, so the installer stopped with a file-in-use error. `formrig-engine.exe` is the one engine name on Windows (`externalBin` and `packaged::ENGINE`). The MSI is unchanged.
+
+## v0.16.0 · the AppImage on Wayland desktops
+
+- `src/system_wayland.rs` is the family's module from FormVis 2.10.1 with `FORMRIG_BUNDLED_WAYLAND` and the `formrig:` message. On Linux, `main()` calls `system_wayland::use_system_wayland()` right after `packaged::command_line()` (the `formrig engine` and `formrig mcp` subcommands exit there and never open a window), before the builder. In an AppImage it starts the window once more with the system's `libwayland-*` in `LD_PRELOAD`, so a newer Mesa EGL no longer stops WebKitGTK with `EGL_BAD_PARAMETER`; `FORMRIG_BUNDLED_WAYLAND=1` keeps the AppImage's own copies. deb, rpm and Flatpak builds are not AppImages and are untouched.
+
+## v0.16.0 · the AppImage's entry in the applications menu
+
+- `src/desktop_entry.rs` is the family's module, unchanged. `DESKTOP` names `ai.nodemode.formrig` (the bundle identifier, also the icon name), FormRig, the catalogue summary as the comment and `Graphics;3DGraphics;`. The builder manages `DesktopEntry` on Linux and `setup` calls `desktop_entry::sync` first, which runs after the Wayland restart in `main()`. Only an AppImage (`APPIMAGE` set) writes `~/.local/share/applications/ai.nodemode.formrig.desktop` and copies its hicolor icons; deb and rpm installs have their own entry.
+- `desktop_entry_status` and `desktop_entry_set(on)` are in `invoke_handler` on every system: on Linux they answer the module's status, elsewhere `{ "outcome": "none", "appimage": false, "enabled": false, "path": "" }`. Both are in `build.rs` and allowed in `capabilities/default.json`, since the window is the engine's remote origin.
+
+## v0.16.0 · the interface size
+
+- `src/ui_scale.rs` is the family's module, unchanged: the scale is the web view's own page zoom (sharp text, the monitor's scaling still applies on top), kept in `ui-scale.json` in the app's config folder, clamped to 50 to 200%. `ui_scale::apply` runs at `PageLoadEvent::Started` in the main window's `on_page_load`, before the existing `Finished` branch, so a reload paints at the kept size. `ui_scale_get` and `ui_scale_set` are in `invoke_handler` and `build.rs`, and the capability allows them and `core:webview:allow-set-webview-zoom`.
+- `window_state::ui_zoom` and the zoom kept in the window place stay as they are: no page calls `ui_zoom`, so `place.zoom` stays 0 and `restore` never zooms. The family scale is the one the window uses.

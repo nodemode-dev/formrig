@@ -2,6 +2,7 @@ import json
 import os
 import secrets
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -13,7 +14,10 @@ PROGRAMS = {
     "codex": {"title": "Codex", "install": agent_lookup.install("codex"), "config": (".codex", "config.toml")},
     "cursor": {"title": "Cursor", "install": agent_lookup.install("cursor"), "config": (".cursor", "mcp.json")},
     "antigravity": {"title": "Antigravity", "install": agent_lookup.install("antigravity"), "config": (".agents", "mcp_config.json")},
+    "grok": {"title": "Grok", "install": agent_lookup.install("grok"), "config": ("", ".mcp.json")},
 }
+OWN_FOLDER = ("antigravity", "grok")
+TITLES = {"claude": "Claude Code", **{kind: program["title"] for kind, program in PROGRAMS.items()}}
 TAB_ENTRY = claude_code.TAB_ENTRY
 TAB_MARK = "FORMRIG_TAB"
 _cache: dict = {"at": 0.0, "value": None}
@@ -49,8 +53,8 @@ def tab_folder(kind: str) -> Path:
     return folder
 
 
-def _mcp_file(folder: Path) -> Path:
-    sub, name = PROGRAMS["antigravity"]["config"]
+def _mcp_file(folder: Path, kind: str = "antigravity") -> Path:
+    sub, name = PROGRAMS[kind]["config"]
     return folder / sub / name
 
 
@@ -69,17 +73,18 @@ def _replace(path: Path, data: dict) -> None:
     os.replace(part, path)
 
 
-def write_tab_entry(folder: Path, mark: str) -> None:
-    path = _mcp_file(folder)
+def write_tab_entry(folder: Path, mark: str, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     data = _servers(path)
     entry = claude_code.mcp_entry({"env": {TAB_MARK: mark}})
-    entry.pop("type", None)
+    if kind == "antigravity":
+        entry.pop("type", None)
     data.setdefault("mcpServers", {})[TAB_ENTRY] = entry
     _replace(path, data)
 
 
-def remove_tab_entry(folder: Path, mark: str) -> None:
-    path = _mcp_file(folder)
+def remove_tab_entry(folder: Path, mark: str, kind: str = "antigravity") -> None:
+    path = _mcp_file(folder, kind)
     try:
         data = _servers(path)
         entry = data.get("mcpServers", {}).get(TAB_ENTRY)
@@ -135,19 +140,48 @@ def open_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
     found = claude_code.usable(kind)
     if found.state != "runs":
         raise LookupError(claude_code.said(found))
-    own = tab_folder(kind) if kind == "antigravity" else None
+    own = tab_folder(kind) if kind in OWN_FOLDER else None
     folder = own or claude_code.workdir()
     mark = secrets.token_hex(8)
     try:
         if own:
-            write_tab_entry(own, mark)
+            write_tab_entry(own, mark, kind)
         wrote = True if own else write_config(kind, folder)
         env = claude_code.child_env(found.path)
         session = terminal.open_session(str(folder), cols, rows, program["title"], agent_lookup.start_argv([found.path], env), env, kind)
     except BaseException:
         if own:
-            remove_tab_entry(own, mark)
+            remove_tab_entry(own, mark, kind)
         raise
     if own:
-        session.on_close.append(lambda: remove_tab_entry(own, mark))
+        session.on_close.append(lambda: remove_tab_entry(own, mark, kind))
     return session.describe() | {"mcpConfig": wrote}
+
+
+def reset() -> None:
+    agent_lookup.forget()
+    _cache["value"] = None
+    claude_code._cache["value"] = None
+
+
+def _forget_when_done(session: terminal.Session) -> None:
+    def wait() -> None:
+        while session.alive and session.id in terminal.SESSIONS:
+            time.sleep(1.0)
+        reset()
+    threading.Thread(target=wait, name=f"install-{session.id}", daemon=True).start()
+
+
+def install_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
+    title = f"Install {TITLES[kind]}"
+    line = agent_lookup.install(kind)
+    running = next((s for s in terminal.SESSIONS.values() if s.kind == "shell" and s.alive and s.title == title), None)
+    if running is not None:
+        return running.describe() | {"install": line}
+    words = agent_lookup.install_argv(kind)
+    if not words:
+        raise LookupError(f"FormRig has no install command for {TITLES[kind]} on this computer.")
+    session = terminal.open_session(str(Path.home()), cols, rows, title, words, terminal.base_env(), "shell")
+    terminal.show(session.id, f"$ {line}\r\n")
+    _forget_when_done(session)
+    return session.describe() | {"install": line}

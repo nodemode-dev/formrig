@@ -19,8 +19,8 @@ real contributions.
 Clone the repository and run `./formrig_oc_install`, then `./formrig` (or
 `formrig_oc_install.bat` and `formrig.bat` on Windows). The first creates the
 service's Python environment, builds the engine and installs the interface's
-packages; the second starts the service on 127.0.0.1:8270 and the app on
-http://localhost:5270. You need Node 22, Python 3.12+ and Rust 1.99.1 (pinned in
+packages; the second starts the service on 127.0.0.1:8370 and the app on
+http://localhost:5370. You need Node 22, Python 3.12+ and Rust 1.99.1 (pinned in
 `rust-toolchain.toml`); `./formrig doctor` checks all of it. The README's "Run it
 from source" section has the details.
 

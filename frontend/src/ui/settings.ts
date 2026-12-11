@@ -4,10 +4,12 @@ import { el, q, setClass, setHidden, setText, setValue } from './dom';
 import { icon } from './icons';
 import { language, languages, onLanguage, setLanguage, t, type Lang } from './i18n';
 import { BIND_METHODS, DEFAULT_PREFS, EXPORT_FORMATS, EXPORT_PROFILES, FINGER_DETAILS, FONT_SIZES, VIEW_MODES, loadPrefs, resetPrefs, updatePrefs, type Prefs } from './prefs';
-import { THEMES, readChoice, setAccent, setIntensity, setTheme } from './themes';
-import { checkOf, selectRow, sliderRow, toggleRow, type Row } from './controls';
+import { THEMES, menuThemes, readChoice, setAccent, setIntensity, setTheme } from './themes';
+import { checkOf, numberRow, selectRow, sliderRow, toggleRow, type Row } from './controls';
+import { UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS, readScale, setScale, syncScale } from './ui-scale';
 import { buildKeysForm } from '../workspace/ai/keys';
 import { thirdPartyNotices } from './notices';
+import { desktopEntryRow } from '../shell/desktop-entry';
 
 export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models'] as const;
 export type PrefSection = (typeof PREF_SECTIONS)[number];
@@ -106,7 +108,7 @@ export class SettingsDialog extends Dialog {
       void confirmAction('Reset all preferences?', 'Every preference and the theme go back to how FormRig comes; your projects are kept. FormRig reloads.', 'Reset', true).then((ok) => {
         if (!ok) return;
         resetPrefs();
-        location.reload();
+        void setScale(1).finally(() => location.reload());
       });
     });
 
@@ -121,12 +123,12 @@ export class SettingsDialog extends Dialog {
     this.gofDir = gofRow.input;
 
     add('General',
-      grp('Startup', toggle('autoShowHome', 'Show Home at start').el, toggle('homeOnLastClose', 'Show Home when the last document closes').el),
+      grp('Startup', toggle('autoShowHome', 'Show Home at start').el, toggle('homeOnLastClose', 'Show Home when the last document closes').el, desktopEntryRow()),
       grp('Settings Storage', dataRow.root, note('Preferences and the theme live in this window; projects, imports and engine files live in the data folder.')),
       grp('Reset', reset),
       grp('About FormRig', thirdPartyNotices()));
 
-    for (const [id, th] of Object.entries(THEMES)) {
+    for (const [id, th] of menuThemes(readChoice().theme)) {
       const sw = document.createElement('button');
       sw.className = 'nm-theme-swatch';
       sw.type = 'button';
@@ -139,13 +141,22 @@ export class SettingsDialog extends Dialog {
     const accentRow = el('<label class="cv-field"><span>Accent</span></label>');
     accentRow.appendChild(this.accent);
     this.intensity = sliderRow('Accent intensity (%)', 0, 150, 5, (v) => setIntensity(v / 100), 100);
-    const lights = Object.entries(THEMES).filter(([, th]) => th.light).map(([k, th]) => [k, th.label] as const);
-    const darks = Object.entries(THEMES).filter(([, th]) => !th.light).map(([k, th]) => [k, th.label] as const);
+    const listed = menuThemes(readChoice().theme, this.prefs.themeLight, this.prefs.themeDark);
+    const presets: readonly number[] = UI_SCALE_PRESETS;
+    const sizePick = selectRow('Interface size', [...presets.map((s) => [String(s), `${Math.round(s * 100)}%`] as const), ['custom', 'Custom']], (v) => { if (v !== 'custom') void setScale(Number(v)); });
+    const sizeCustom = numberRow('Custom size (%)', UI_SCALE_MIN * 100, UI_SCALE_MAX * 100, 5, (v) => void setScale(v / 100));
+    const paintSize = (scale: number): void => { sizePick.set(presets.includes(scale) ? String(scale) : 'custom'); sizeCustom.set(Math.round(scale * 100)); };
+    paintSize(readScale());
+    document.addEventListener(UI_SCALE_EVENT, (e) => paintSize((e as CustomEvent<{ scale: number }>).detail.scale));
+    void syncScale().then(paintSize);
+    const lights = listed.filter(([, th]) => th.light).map(([k, th]) => [k, th.label] as const);
+    const darks = listed.filter(([, th]) => !th.light).map(([k, th]) => [k, th.label] as const);
     add('Interface',
       grp('Theme', this.grid, accentRow, this.intensity.el, toggle('themeAuto', 'Match system appearance').el, cols(pickRow('themeLight', 'Light theme', lights).el, pickRow('themeDark', 'Dark theme', darks).el),
         note('Right-click a theme to favorite it. Theme and accent are shared with the other NodeMode apps on this device.')),
       grp('Language and Text', pickRow('language', 'Language', languages() as ReadonlyArray<readonly [string, string]>, (v) => { void setLanguage(v as Lang); return v; }).el,
         pickRow('uiFontSize', 'Interface text size', FONT_SIZES.map((s) => [s, cap(s)] as const)).el),
+      grp('Interface size', cols(sizePick.el, sizeCustom.el)),
       grp('Motion and Notices', toggle('animations', 'Enable animations').el, slider('noticeSeconds', 'Notice stays (seconds, 0 is automatic)', 0, 30, 1).el));
 
     add('Workspace',

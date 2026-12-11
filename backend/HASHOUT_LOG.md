@@ -2,6 +2,48 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-11 · v0.16.0 (small fixes: services/claude_code.py, THIRD-PARTY-NOTICES.txt, LICENSES.md)
+
+- A prompt sent to a running Claude Code tab was written as raw text plus `\r`, so a prompt of several lines was sent line by line. It now arrives as one bracketed paste followed by Enter, like the first prompt typed by `type_when_ready`.
+- The uvicorn 0.55.0, `@tauri-apps/api` 2.13.0 and zip 9.9.0 updates (and the vite, vitest and Tauri CLI updates) merged without new notices, so `setup/notices.py --check` and three engine tests failed on main. `THIRD-PARTY-NOTICES.txt` is regenerated with `setup/notices.py` under Python 3.12 (CI's version) from the installed packages, the lock files and the cargo registry; the runtime line keeps 3.12.13, the Python the release is frozen with, since the local 3.12 here is a different patch release. `LICENSES.md` names the new versions and the window lock's 117 packages (82 build only: rolldown's new wasm32 binding and vite's `napi-windows-process-start-time`, both MIT), and the notices test names the uvicorn pin.
+- Removed code: none.
+
+## 2026-12-11 · v0.16.0 (ports: core/config.py, formrig_engine.py, boot_backend, setup/lib.sh, frontend/vite.config.ts)
+
+- FormRig's development ports collided with FormEncoder's (window 5270, engine 8270), so the two could not run from source at the same time. FormRig moves, by the family's port table: the engine to 8370 (`config.BACKEND_PORT`, the default of `FORMRIG_PORT` in `formrig_engine.py`, `boot_backend` and `.bat`, `setup/lib.sh` and `setup/agents.py`), the window to 5370 (`config.FRONTEND_PORT`, the default of `FORMRIG_FRONTEND_PORT` in `vite.config.ts` and `setup/lib.sh`, Tauri `build.devUrl`) and with it the HMR socket to 5371, which Vite derives from the window port. Both variables still override.
+- The installed app is not affected: the desktop shell starts the engine with `FORMRIG_PORT=0` and takes the port it reports. The MCP entries FormRig writes start `./formrig mcp` over stdio and name no port, and the Unity and Unreal receivers read the engine's port from `engine.json`, so no saved setting holds the old port.
+- Removed code: none.
+
+## 2026-12-11 · v0.16.0 (Install buttons: routers/terminal.py, services/agent_programs.py, services/terminal.py)
+
+- `POST /api/agents/install {kind, cols, rows}` (window key, like every dock route) opens a shell tab titled "Install <Program>" in the home folder running `agent_lookup.install_argv(kind)`: PowerShell with the maker's line on Windows, the login shell with `-l -c` elsewhere. The tab shows `$ <line>` first (`terminal.show`, which keeps it in the scrollback too). A kind outside the five is a 404, a kind with no line for this system a 404 with the reason, and a start failure a 500. A running install tab for the same program is returned instead of a second one.
+- When the install tab's program ends (or the tab is closed), `agent_programs.reset` makes the finder and both status caches forget what they found, so the dock's next `agentStatus()` looks again and opens the program it now finds.
+- Removed code: none.
+
+## 2026-12-11 · v0.16.0 (the shell tab on Windows: services/terminal.py)
+
+- The shell tab on Windows started `COMSPEC` as it stood, so a quoted value (`"C:\Windows\system32\cmd.exe"`) or one naming a missing file failed to start. `windows_shell()` gives the person's shell as a list of words: `COMSPEC` with surrounding quotes taken off when it names a file, else Windows PowerShell under `SystemRoot`, else the system's `cmd.exe`. The tab's folder, spaced or not, is pywinpty's own `cwd` argument; the app adds no words for cmd.exe to read.
+- Removed code: `login_shell`'s Windows branch `[os.environ.get("COMSPEC", "cmd.exe")]`.
+
+## 2026-12-11 · v0.16.0 (Windows starts: services/claude_code.py)
+
+- A Claude Code tab used to fail with `CommandLineRefused` (a 500) whenever Windows' command interpreter would have changed its words: a `claude.cmd` the finder cannot run directly, a spaced program path with the spaced note, or a first prompt with `&`, `%`, quotes or a line break. `claude_code.launch` now follows formpdf: the plain words first; on Windows only, the note goes in a 0600 `note-*.txt` beside the MCP settings file (`--append-system-prompt-file`), the program and both files take their short names (`agent_lookup.short_name`), files whose names still have a space are copied into `.formrig-tab/` in the agent folder and named relatively; a first prompt that still cannot pass is left off the line and typed into the tab as one bracketed paste once its output has been still for 1.5 s (`type_when_ready`, 45 s at most). A refusal is raised only when no route is left.
+- The MCP settings were already a 0600 file; the note and its copies are tied to it in `EXTRA` and go with `revoke` (the tab's close), and `sweep` also clears `note-*.txt` at start. Codex, Cursor, Antigravity and Grok start with the program path alone and need no other route.
+- Removed code: none.
+
+## 2026-12-11 · v0.16.0 (Grok: services/agent_programs.py, services/claude_code.py, routers/terminal.py, setup/agents.py)
+
+- Grok (xAI's `grok`, Grok Build) is the fifth agent program: `agent_programs.PROGRAMS["grok"]`, `FORMRIG_GROK_BIN` in `claude_code.OVERRIDES`, `grok` in `GET /api/dock` tabs and in `GET /api/agent/status`, and `POST /api/agent/grok/open` through the same route as Codex, Cursor and Antigravity.
+- Grok reads project `.mcp.json` files in Claude Code's format, so a Grok tab runs in `<data>/agent-tabs/grok/` like Antigravity's, with the `formrig_tab` stdio entry (`type` kept, the tab's `FORMRIG_TAB` mark in its `env`) written into that folder's `.mcp.json` at mode 0600, other entries kept, and taken out when the tab closes if the mark is still its own. `OWN_FOLDER` names the kinds that get a folder of their own; `_mcp_file`, `write_tab_entry` and `remove_tab_entry` take the kind, Antigravity by default.
+- `setup/agents.py`: the dock's tab list in `agents/manifest.json` names `grok`; `./formrig agents install` already writes the project `.mcp.json` Grok reads, so it gained no file, only the five names in its usage and its closing lines.
+- Removed code: none.
+
+## 2026-12-11 · v0.16.0 (services/agent_lookup.py 1.2.0, setup/agents.py)
+
+- `services/agent_lookup.py` is the family's 1.2.0, byte for byte (sha256 `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, recorded in `setup/agents.py` beside 1.0.0 to 1.1.0). New in it: Grok (`grok`, folders `~/.grok/bin`, Windows `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`, x.ai's install lines), Cursor's Windows install line, `install_argv` (PowerShell on Windows, the login shell elsewhere) and `short_name`, which `start_argv` uses for every spaced word that names a file when the program path and another word both have a space, before it refuses.
+- The finder's Windows tests in `tests/rb02/test_services_agent_lookup.py` pass with the sprint's stand-in for short names as well as without it: the spaced script paths they refuse do not exist, so their short name is the path itself on Windows too, and no case changed.
+- Removed code: none.
+
 ## 2026-11-29 · unreleased (third-party notices: setup/notices.py, core/config.py, routers/system.py)
 
 - `THIRD-PARTY-NOTICES.txt` at the repository root holds the full licence texts of what ships, written by `setup/notices.py` (with `setup/notices_crates.py`) on FormDAM's model. Python: the closure of `requirements.txt` and `requirements_macos.txt` read from `importlib.metadata`, following markers for macOS, Linux and Windows and the `uvicorn[standard]` extra, without the build-only `maturin` and `pyinstaller`; the Python runtime's `LICENSE.txt`; the PyInstaller bootloader with its `COPYING.txt` at the pin in `requirements_desktop.txt`. npm: production entries of `frontend/package-lock.json`. Crates: the lock closure of `frg-py` in `native/` (the engine module) and of `formrig` in `src-tauri/`, with licence files from `cargo metadata` or the registry cache; a crate that ships none is recorded by SPDX id and repository with a note. Also the LGPL 2.1 for the AppImage system libraries, the clip and face template credits, and the MediaPipe, Rhubarb and OpenUSD add-ons (not bundled; their versions read from the add-on modules). An em dash in an upstream text is written as two hyphens (one ICU4X separator line).

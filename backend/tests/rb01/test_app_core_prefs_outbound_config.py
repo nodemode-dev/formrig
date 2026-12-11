@@ -81,7 +81,7 @@ def test_outbound_treats_a_cleared_preference_as_local_only(data_dir):
     assert outbound.local_only()
 
 
-@pytest.mark.parametrize(("raw", "expected"), [("", 8270), ("9000", 9000), (" 9001 ", 9001), ("0", 8270), ("-5", 8270), ("abc", 8270)])
+@pytest.mark.parametrize(("raw", "expected"), [("", 8370), ("9000", 9000), (" 9001 ", 9001), ("0", 8370), ("-5", 8370), ("abc", 8370)])
 def test_config_engine_port_reads_only_positive_numbers(monkeypatch, raw, expected):
     monkeypatch.setenv("FORMRIG_PORT", raw)
     assert config.engine_port() == expected

@@ -30,7 +30,8 @@ import { StatusBar } from './shell/statusbar';
 import { TitleBar } from './shell/titlebar';
 import { registerWindowCommands } from './shell/window-commands';
 import { Dock } from './dock/dock';
-import { dockAvailability, formrigDock, reserveDock } from './dock-adapter';
+import { dockAvailability, formrigDock, reserveDock, type OwnKind } from './dock-adapter';
+import { startDesktopEntry } from './shell/desktop-entry';
 
 const SHELL = '<div class="cv-app"><header class="cv-titlebar"></header><main class="cv-main"><div class="cv-stage" data-region="workspace"></div></main><footer class="cv-status"></footer></div>';
 const FONT_BASE = [9, 10, 11, 12, 13, 14, 16, 18];
@@ -171,7 +172,7 @@ export function startApp(): void {
   );
 
   reserveDock();
-  const dock: Dock<'antigravity'> = new Dock(formrigDock({
+  const dock: Dock<OwnKind> = new Dock(formrigDock({
     context: () => (summary && (summary.meshes.length > 0 || summary.path) ? `FormRig window: character "${summary.name || session.name()}"${summary.path ? ` (${summary.path})` : ''}, ${summary.skeleton?.joints.length ?? 0} joints` : 'FormRig window: no character open'),
     openSettings: () => settings.show('Plugins'),
     layerOpen: () => anyDialogOpen(),
@@ -184,6 +185,11 @@ export function startApp(): void {
     { id: 'view.terminal', label: 'Terminal', icon: 'terminal', keys: ['Mod+`'], checked: () => dock.isOpen(), run: () => dock.toggle() },
     { id: 'view.new_terminal', label: 'New Terminal', icon: 'terminal', run: () => void dock.newTerminal() },
     { id: 'view.claude_code', label: 'Claude Code', icon: 'agent', keys: ['Mod+Shift+`'], run: () => void dock.show('claude') },
+    { id: 'view.install_claude', label: 'Install Claude Code', icon: 'agent', run: () => void dock.install('claude') },
+    { id: 'view.install_codex', label: 'Install Codex', icon: 'agent', run: () => void dock.install('codex') },
+    { id: 'view.install_cursor', label: 'Install Cursor', icon: 'agent', run: () => void dock.install('cursor') },
+    { id: 'view.install_antigravity', label: 'Install Antigravity', icon: 'agent', run: () => void dock.install('antigravity') },
+    { id: 'view.install_grok', label: 'Install Grok', icon: 'agent', run: () => void dock.install('grok') },
   );
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || anyDialogOpen() || e.code !== 'Backquote' || !e.shiftKey || e.altKey || !(isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
@@ -293,5 +299,5 @@ export function startApp(): void {
   });
 
   const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
-  void Promise.race([fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 2500))]).then(() => revealApp());
+  void Promise.race([fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 2500))]).then(() => { revealApp(); startDesktopEntry(); });
 }

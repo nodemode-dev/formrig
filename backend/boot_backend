@@ -4,5 +4,5 @@ cd "$(dirname "$0")"
 [ -f venv/bin/activate ] || { echo "[formrig] backend venv missing, run backend/oc_install" >&2; exit 1; }
 # shellcheck disable=SC1091
 source venv/bin/activate
-export FORMRIG_PORT="${FORMRIG_PORT:-8270}"
+export FORMRIG_PORT="${FORMRIG_PORT:-8370}"
 exec python formrig_engine.py

@@ -16,8 +16,8 @@ formrig is the Form family character rigging app: import a model, check and fix 
 | Area | Location |
 | --- | --- |
 | Engine crates | `native/crates/frg-core`, `frg-io`, `frg-commands` (the one command registry), `frg-py` (PyO3 module `frg_engine`) |
-| Service | `backend/app/`, 127.0.0.1:8270, entry `backend/formrig_engine.py` |
-| Frontend | `frontend/src/` (`engine/` client, `workspace/` viewport and inspector, `shell/` and `ui/` chrome, `styles/tokens.css`), port 5270, HMR 5271 |
+| Service | `backend/app/`, 127.0.0.1:8370, entry `backend/formrig_engine.py` |
+| Frontend | `frontend/src/` (`engine/` client, `workspace/` viewport and inspector, `shell/` and `ui/` chrome, `styles/tokens.css`), port 5370, HMR 5371 |
 | Desktop | `src-tauri/`, id `ai.nodemode.formrig`, sidecar port 0 |
 | Scripts | `./formrig` and `setup/` |
 | MCP | `backend/app/mcp_stdio.py` (stdio, protocol 2025-11-25 down to 2024-11-05), one tool per registry command, annotations from the command hints; client files `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` |

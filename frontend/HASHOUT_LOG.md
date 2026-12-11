@@ -515,3 +515,65 @@ The panel is now a card that does not scroll, holding `.cv-menu-list` (the rows,
     this.panel.scrollTop = 0;
     const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
 ```
+
+## v0.16.0 · shared dock 2.3.0
+
+- refers-to: src/dock/ (whole folder), backend/app/routers/terminal.py :: `CONTRACT`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+`src/dock/` is the family's module 2.3.0, copied whole with its `MANIFEST.json` (`./formrig agents sync --check` holds every file to its hash). New in it: Grok in `agents.ts`, the adapter's optional `install(kind, { cols, rows })` with an Install button in More agents and in Claude Code's not-installed note, and Claude Code as the tab the dock opens on when it is installed. The engine's `GET /api/dock` reports contract 2.3.0. The module's sentences stay English in FormRig, as before: the adapter's `t()` looks the English up in the app's tables, which hold only the few that the rest of the window also uses.
+
+## v0.16.0 · Install buttons and Install commands
+
+- refers-to: src/dock-adapter.ts :: `install`, src/app.ts :: `view.install_*`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+The adapter's `install(kind, { cols, rows })` posts to `/api/agents/install` and returns the tab record, so the dock module shows its Install buttons (More agents rows and Claude Code's not-installed note) and opens the program when the install tab ends. The command palette has "Install Claude Code", "Install Codex", "Install Cursor", "Install Antigravity" and "Install Grok" (`view.install_*`, window commands like `view.claude_code`), each calling `dock.install(kind)`, which opens the dock when it is closed. They stay out of the View menu, which already lists the dock's three entries. The five labels are in every full language table.
+
+## v0.16.0 · the AppImage's menu entry notice and switch
+
+- refers-to: src/shell/desktop-entry.ts, src/ui/settings.ts (General > Startup), src/app.ts :: `startDesktopEntry`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+After the window is revealed, `startDesktopEntry()` asks the shell for `desktop_entry_status`; when the outcome is `added` (the first start of an AppImage, or the first after the entry was turned back on) it shows one notice through the app's own `toast` with a Remove button that calls `desktop_entry_set(false)`. The notice names Preferences, FormRig's word for its settings. Preferences > General > Startup has the switch "Add to the applications menu (AppImage)", hidden unless the shell says the app is an AppImage; the switch and the notice share the last status, so Remove also turns the switch off. Outside Tauri none of this runs.
+
+## v0.16.0 · 26 themes, FORM-DARK and the FormRig accent
+
+- refers-to: src/ui/themes.ts :: `THEMES`, `MENU_THEMES`, `menuThemes`, `DEFAULT_THEME`, `DEFAULT_ACCENT`, `accentInk`, `applyTheme`; src/ui/settings.ts (Interface > Theme); index.html (the pre-paint script); src/styles/tokens.css :: `--accent-contrast`, `:root.theme-oled`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+The family set adds FORM-DARK (FormPortal's AMOLED theme under that name) and AMOLED Black to `THEMES`, both marked `oled`. The picker (swatch grid and the light and dark theme lists) offers exactly the 26 in `MENU_THEMES`: FormRig's 13 own themes (90s, Duck, the four Pro themes, Classic, Solarized Dark, Adwaita Light and Dark, Breeze Dark, Soft Light and Dark) and 13 of the family set, FORM-DARK and AMOLED Black included; 9 of the 26 are light. Deep Ocean, Rose Noir, Terminal Green and High Contrast, family dark themes at the end of the old list, leave the picker but stay in `THEMES`, so a saved one still applies and still shows in the picker for that person (`menuThemes` keeps the saved theme and the saved light and dark choices). `themeSwatchesHtml` still lists every theme; nothing in the window uses it.
+
+New people get FORM-DARK and FormRig's catalogue hue `#de72ba` (`design/app-hues.json` in formportal). A saved choice is read exactly as before: `APPEARANCE` stays 3 and nothing is migrated, so only people with nothing saved see the new defaults. The Light and Dark choices used by Match system appearance keep their defaults (Light, Studio Dark).
+
+AMOLED Black is true black: its `--bg-tertiary` is `#000000` too, and `:root.theme-oled` (set by `applyTheme` and before first paint) makes every derived surface black (`--surface-0` to `--surface-2`, `--surface-raised`, `--group-head`, `--line-0`, `--glass-bg`); borders give the edges. FORM-DARK shares the class and keeps its own `#141414` fields.
+
+Text on the accent: `accentInk()` picks black or white by contrast and `applyTheme` writes it to `--accent-contrast` (the app already uses `--accent-ink` for accent-coloured text), used by primary buttons and the active Preferences tab, the dock's Install buttons included. `--text-on-cta` is set the same way for the darkened accent of the workspace call-to-action buttons. The pre-paint script in `index.html` knows the two new themes, sets both variables and the `theme-oled` class before the first frame, and uses the new defaults.
+
+## v0.16.0 · the interface size, engine
+
+- refers-to: src/ui/ui-scale.ts (the family file), src/main.ts :: `bootScale()`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+`ui/ui-scale.ts` is the family's file, unchanged. `bootScale()` is the first statement `main.ts` runs, before the language and the app start, while `#app` is still hidden. In the desktop window it does nothing (the shell zooms the page as it loads); in a browser tab it sets CSS `zoom` on the root from `formai.uiScale`.
+
+## v0.16.0 · the interface size, Preferences and View
+
+- refers-to: src/ui/settings.ts (Interface > Interface size, Reset All Preferences), src/shell/window-commands.ts :: `view.zoom_in`, `view.zoom_out`, `view.zoom_reset`, src/shell/menus.ts (View)
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+Preferences > Interface > Interface size has the presets 75, 90, 100, 110, 125 and 150% and a custom value from 50 to 200% side by side, both always shown so nothing moves when Custom is picked; they follow `UI_SCALE_EVENT`, so a change from the keys shows there too, and ask the shell for the kept value when Preferences is built. Reset All Preferences sets the size back to 100% before it reloads. View has Zoom In, Zoom Out and Actual Size as window commands (palette, menus, native menu and shortcut list) on Ctrl or Cmd with `=` (and Shift `=` for `+`), `-` and `0`; no FormRig command used these keys, and the viewport zooms with the wheel only, so none were taken. The five new labels are in every full language table.
+
+## v0.16.0 · Home side panel header and About
+
+- refers-to: src/shell/home.ts (`cv-home-brand`), src/app.ts :: `AboutDialog`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+The Home side panel already had FormDeck's header layout (`fd-home-brand`: the mark at 26 px, the app name, a muted byline); its byline now reads "by nodemode.ai" like FormDeck's, beside FormRig's own mark from `ui/brand.ts`. About already showed "Version" with `VERSION` from `src/version.ts`, so it is unchanged.

@@ -39,7 +39,7 @@ for _name in (
 ):
     os.environ.pop(_name, None)
 
-LOOPBACK = "http://127.0.0.1:8270"
+LOOPBACK = "http://127.0.0.1:8370"
 
 
 @pytest.fixture

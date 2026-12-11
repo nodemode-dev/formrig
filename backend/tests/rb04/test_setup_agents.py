@@ -442,11 +442,12 @@ def test_lookup_problems_accepts_crlf_line_endings(agents, monkeypatch):
     assert agents.lookup_problems() == []
 
 
-def test_the_shipped_finder_is_the_family_file_1_1_0():
+def test_the_shipped_finder_is_the_family_file_1_2_0():
     module = load("rb04_agents_real", "setup/agents.py")
     raw = module.LOOKUP.read_bytes()
-    assert b'\nVERSION = "1.1.0"\n' in raw
-    assert hashlib.sha256(raw).hexdigest() == module.LOOKUP_HASHES["1.1.0"] == "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e"
+    assert b'\nVERSION = "1.2.0"\n' in raw
+    assert hashlib.sha256(raw).hexdigest() == module.LOOKUP_HASHES["1.2.0"] == "83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b"
+    assert module.LOOKUP_HASHES["1.1.0"] == "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e"
     assert module.lookup_problems() == []
 
 
@@ -568,7 +569,7 @@ def test_the_default_port_follows_the_environment(monkeypatch):
     monkeypatch.setenv("FORMRIG_PORT", "9123")
     assert load("rb04_agents_port", "setup/agents.py").PORT == 9123
     monkeypatch.delenv("FORMRIG_PORT")
-    assert load("rb04_agents_port2", "setup/agents.py").PORT == 8270
+    assert load("rb04_agents_port2", "setup/agents.py").PORT == 8370
 
 
 def test_the_real_script_runs_from_the_command_line_without_touching_anything(tmp_path):

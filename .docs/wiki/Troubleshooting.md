@@ -9,7 +9,7 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | Engine routes answer 503 "the engine module is not built" | `frg_engine` is not installed in `backend/venv`. Run `./formrig engine build`. `/api/health` shows `engine.native` as false until then |
 | `engine build` is slow or the machine stalls | the first build compiles every crate. On a small machine run one build at a time |
 | Rust errors about the toolchain | `rust-toolchain.toml` pins 1.99.1. Install rustup from https://rustup.rs and let it fetch the toolchain, or run `rustup toolchain install 1.99.1` |
-| Port 8270 or 5270 is in use | set `FORMRIG_PORT` or `FORMRIG_FRONTEND_PORT`. Vite uses `strictPort`, so it will not pick another port by itself |
+| Port 8370 or 5370 is in use | set `FORMRIG_PORT` or `FORMRIG_FRONTEND_PORT`. Vite uses `strictPort`, so it will not pick another port by itself |
 | Pressing Ctrl+C left a server running | find the process id and stop that process. Do not kill by pattern. A service started from the desktop shell exits within about 2 seconds of the shell |
 | Desktop build fails on Linux | install the WebKitGTK 4.1 development packages that `./formrig install-desktop` lists |
 | The window shows "engine down" | the service is not running or is on another port. Start `./formrig backend` and reload |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 FRG_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export FRG_ROOT
-export FRG_BACKEND_PORT_DEFAULT=8270 FRG_FRONTEND_PORT_DEFAULT=5270
+export FRG_BACKEND_PORT_DEFAULT=8370 FRG_FRONTEND_PORT_DEFAULT=5370
 frg_port() { echo "${FORMRIG_PORT:-$FRG_BACKEND_PORT_DEFAULT}"; }
 frg_frontend_port() { echo "${FORMRIG_FRONTEND_PORT:-$FRG_FRONTEND_PORT_DEFAULT}"; }
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
