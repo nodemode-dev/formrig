@@ -2,6 +2,11 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-11 · v0.16.0 (the shell tab on Windows: services/terminal.py)
+
+- The shell tab on Windows started `COMSPEC` as it stood, so a quoted value (`"C:\Windows\system32\cmd.exe"`) or one naming a missing file failed to start. `windows_shell()` gives the person's shell as a list of words: `COMSPEC` with surrounding quotes taken off when it names a file, else Windows PowerShell under `SystemRoot`, else the system's `cmd.exe`. The tab's folder, spaced or not, is pywinpty's own `cwd` argument; the app adds no words for cmd.exe to read.
+- Removed code: `login_shell`'s Windows branch `[os.environ.get("COMSPEC", "cmd.exe")]`.
+
 ## 2026-12-11 · v0.16.0 (Windows starts: services/claude_code.py)
 
 - A Claude Code tab used to fail with `CommandLineRefused` (a 500) whenever Windows' command interpreter would have changed its words: a `claude.cmd` the finder cannot run directly, a spaced program path with the spaced note, or a first prompt with `&`, `%`, quotes or a line break. `claude_code.launch` now follows formpdf: the plain words first; on Windows only, the note goes in a 0600 `note-*.txt` beside the MCP settings file (`--append-system-prompt-file`), the program and both files take their short names (`agent_lookup.short_name`), files whose names still have a space are copied into `.formrig-tab/` in the agent folder and named relatively; a first prompt that still cannot pass is left off the line and typed into the tab as one bracketed paste once its output has been still for 1.5 s (`type_when_ready`, 45 s at most). A refusal is raised only when no route is left.
