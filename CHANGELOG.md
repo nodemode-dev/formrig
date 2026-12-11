@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.16.1 · 2026-12-11
+
+0.16.0 was never published: its desktop builds stopped before bundling. 0.16.1 carries everything below.
+
+Fixed
+
+- Desktop builds: the desktop shell moves to Tauri 2.13 to match the window's Tauri packages, which had moved to 2.13 on their own. Tauri's build refuses a shell and a window on different Tauri releases, so the macOS, Linux and Windows builds of 0.16.0 all stopped. On Linux the shell's WebKitGTK binding moves with it.
+
 ## 0.16.0 · 2026-12-11
 
 The FormAI suite release: Grok joins the agents, every agent program installs from the dock, Windows starts no longer trip over the command interpreter, and the interface gains a size setting, the family's themes and a Linux menu entry.
