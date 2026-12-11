@@ -2,6 +2,12 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-11 · v0.16.0 (small fixes: services/claude_code.py, THIRD-PARTY-NOTICES.txt, LICENSES.md)
+
+- A prompt sent to a running Claude Code tab was written as raw text plus `\r`, so a prompt of several lines was sent line by line. It now arrives as one bracketed paste followed by Enter, like the first prompt typed by `type_when_ready`.
+- The uvicorn 0.55.0, `@tauri-apps/api` 2.13.0 and zip 9.9.0 updates (and the vite, vitest and Tauri CLI updates) merged without new notices, so `setup/notices.py --check` and three engine tests failed on main. `THIRD-PARTY-NOTICES.txt` is regenerated with `setup/notices.py` under Python 3.12 (CI's version) from the installed packages, the lock files and the cargo registry; the runtime line keeps 3.12.13, the Python the release is frozen with, since the local 3.12 here is a different patch release. `LICENSES.md` names the new versions and the window lock's 117 packages (82 build only: rolldown's new wasm32 binding and vite's `napi-windows-process-start-time`, both MIT), and the notices test names the uvicorn pin.
+- Removed code: none.
+
 ## 2026-12-11 · v0.16.0 (ports: core/config.py, formrig_engine.py, boot_backend, setup/lib.sh, frontend/vite.config.ts)
 
 - FormRig's development ports collided with FormEncoder's (window 5270, engine 8270), so the two could not run from source at the same time. FormRig moves, by the family's port table: the engine to 8370 (`config.BACKEND_PORT`, the default of `FORMRIG_PORT` in `formrig_engine.py`, `boot_backend` and `.bat`, `setup/lib.sh` and `setup/agents.py`), the window to 5370 (`config.FRONTEND_PORT`, the default of `FORMRIG_FRONTEND_PORT` in `vite.config.ts` and `setup/lib.sh`, Tauri `build.devUrl`) and with it the HMR socket to 5371, which Vite derives from the window port. Both variables still override.

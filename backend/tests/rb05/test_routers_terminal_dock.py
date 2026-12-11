@@ -138,7 +138,7 @@ def test_a_prompt_goes_to_the_running_claude_tab(client):
     first = client.post("/api/agent/claude/open", json={"cols": 90, "rows": 30}, headers=PAGE).json()
     again = client.post("/api/agent/claude/open", json={"cols": 90, "rows": 30, "prompt": "hello"}, headers=PAGE).json()
     assert again["id"] == first["id"]
-    assert terminal.get(first["id"]).proc.writes == ["hello\r"]
+    assert terminal.get(first["id"]).proc.writes == ["\x1b[200~hello\x1b[201~\r"]
 
 
 @pytest.mark.parametrize("kind", ["codex", "cursor", "antigravity"])
