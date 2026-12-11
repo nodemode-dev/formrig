@@ -1975,4 +1975,9 @@ export const fi: Record<string, string> = {
   "Add to the applications menu (AppImage)": "Lisää sovellusvalikkoon (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig lisättiin sovellusvalikkoosi. Voit poistaa sen nyt tai poistaa tämän käytöstä milloin tahansa Asetuksissa.",
   "The applications menu entry could not be changed.": "Sovellusvalikon kohtaa ei voitu muuttaa.",
+  "Interface size": "Käyttöliittymän koko",
+  "Custom size (%)": "Mukautettu koko (%)",
+  "Zoom In": "Lähennä",
+  "Zoom Out": "Loitonna",
+  "Actual Size": "Todellinen koko",
 };

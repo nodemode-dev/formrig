@@ -1975,4 +1975,9 @@ export const id: Record<string, string> = {
   "Add to the applications menu (AppImage)": "Tambahkan ke menu aplikasi (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig telah ditambahkan ke menu aplikasi Anda. Anda dapat menghapusnya sekarang atau mematikan ini kapan saja di Preferensi.",
   "The applications menu entry could not be changed.": "Entri menu aplikasi tidak dapat diubah.",
+  "Interface size": "Ukuran antarmuka",
+  "Custom size (%)": "Ukuran khusus (%)",
+  "Zoom In": "Perbesar",
+  "Zoom Out": "Perkecil",
+  "Actual Size": "Ukuran Sebenarnya",
 };

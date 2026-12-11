@@ -1975,4 +1975,9 @@ export const th: Record<string, string> = {
   "Add to the applications menu (AppImage)": "เพิ่มลงในเมนูแอปพลิเคชัน (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "เพิ่ม FormRig ลงในเมนูแอปพลิเคชันของคุณแล้ว คุณนำออกได้ตอนนี้ หรือปิดการทำงานนี้ได้ทุกเมื่อในค่ากำหนด",
   "The applications menu entry could not be changed.": "ไม่สามารถเปลี่ยนรายการในเมนูแอปพลิเคชันได้",
+  "Interface size": "ขนาดอินเทอร์เฟซ",
+  "Custom size (%)": "ขนาดกำหนดเอง (%)",
+  "Zoom In": "ขยาย",
+  "Zoom Out": "ย่อ",
+  "Actual Size": "ขนาดจริง",
 };

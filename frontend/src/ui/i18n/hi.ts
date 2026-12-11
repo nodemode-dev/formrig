@@ -1975,4 +1975,9 @@ export const hi: Record<string, string> = {
   "Add to the applications menu (AppImage)": "ऐप्लिकेशन मेनू में जोड़ें (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig को आपके ऐप्लिकेशन मेनू में जोड़ दिया गया है। आप इसे अभी हटा सकते हैं या प्राथमिकताओं में कभी भी इसे बंद कर सकते हैं।",
   "The applications menu entry could not be changed.": "ऐप्लिकेशन मेनू की प्रविष्टि बदली नहीं जा सकी।",
+  "Interface size": "इंटरफ़ेस का आकार",
+  "Custom size (%)": "कस्टम आकार (%)",
+  "Zoom In": "ज़ूम इन",
+  "Zoom Out": "ज़ूम आउट",
+  "Actual Size": "वास्तविक आकार",
 };

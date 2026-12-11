@@ -1975,4 +1975,9 @@ export const tr: Record<string, string> = {
   "Add to the applications menu (AppImage)": "Uygulamalar menüsüne ekle (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig uygulamalar menünüze eklendi. Şimdi kaldırabilir ya da bunu istediğiniz zaman Tercihler'den kapatabilirsiniz.",
   "The applications menu entry could not be changed.": "Uygulamalar menüsündeki giriş değiştirilemedi.",
+  "Interface size": "Arayüz boyutu",
+  "Custom size (%)": "Özel boyut (%)",
+  "Zoom In": "Yakınlaştır",
+  "Zoom Out": "Uzaklaştır",
+  "Actual Size": "Gerçek Boyut",
 };

@@ -1975,4 +1975,9 @@ export const nl: Record<string, string> = {
   "Add to the applications menu (AppImage)": "Toevoegen aan het toepassingenmenu (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig is toegevoegd aan je toepassingenmenu. Je kunt het nu verwijderen of dit op elk moment uitzetten in Voorkeuren.",
   "The applications menu entry could not be changed.": "Het item in het toepassingenmenu kon niet worden gewijzigd.",
+  "Interface size": "Grootte van de interface",
+  "Custom size (%)": "Aangepaste grootte (%)",
+  "Zoom In": "Inzoomen",
+  "Zoom Out": "Uitzoomen",
+  "Actual Size": "Werkelijke grootte",
 };

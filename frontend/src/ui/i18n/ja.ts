@@ -1975,4 +1975,9 @@ export const ja: Record<string, string> = {
   "Add to the applications menu (AppImage)": "アプリケーションメニューに追加 (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig をアプリケーションメニューに追加しました。今すぐ削除することも、環境設定でいつでもオフにすることもできます。",
   "The applications menu entry could not be changed.": "アプリケーションメニューの項目を変更できませんでした。",
+  "Interface size": "インターフェイスのサイズ",
+  "Custom size (%)": "カスタムサイズ (%)",
+  "Zoom In": "拡大",
+  "Zoom Out": "縮小",
+  "Actual Size": "実際のサイズ",
 };

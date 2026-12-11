@@ -2,6 +2,7 @@ import type { Command, Commands } from '../ui/commands';
 import { textFieldFocused } from '../ui/native-menu';
 import { PREF_SECTIONS } from '../ui/settings';
 import { readChoice, setTheme } from '../ui/themes';
+import { zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 import type { LayoutState } from './layout';
 import type { Session } from './session';
 
@@ -48,6 +49,9 @@ export function registerWindowCommands(ctx: WindowCtx): void {
     { id: 'app.copy', label: 'Copy', keys: ['Mod+C'], run: () => edit('copy') },
     { id: 'app.paste', label: 'Paste', keys: ['Mod+V'], run: () => edit('paste') },
     { id: 'app.select_all', label: 'Select All', keys: ['Mod+A'], run: () => edit('selectAll') },
+    { id: 'view.zoom_in', label: 'Zoom In', keys: ['Mod+=', 'Mod+Shift+='], run: () => void zoomIn() },
+    { id: 'view.zoom_out', label: 'Zoom Out', keys: ['Mod+-'], run: () => void zoomOut() },
+    { id: 'view.zoom_reset', label: 'Actual Size', keys: ['Mod+0'], run: () => void zoomReset() },
     { id: 'app.layout_inspector', label: 'Toggle Inspector', checked: () => layout.get() === 'inspector', run: () => layout.set(layout.get() === 'inspector' ? 'viewport' : 'inspector') },
     { id: 'app.theme_toggle', label: 'Light or Dark', run: () => setTheme(readChoice().theme === 'light' ? 'studio' : 'light') },
     { id: 'app.custom_title_bar', label: 'Custom Title Bar', enabled: () => inTauri() && !isMac, checked: () => flag('formrig.customTitleBar'), run: () => { flip('formrig.customTitleBar'); document.dispatchEvent(new CustomEvent('frg:title-bar')); } },

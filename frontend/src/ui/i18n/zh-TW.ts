@@ -1975,4 +1975,9 @@ export const zhTW: Record<string, string> = {
   "Add to the applications menu (AppImage)": "加入應用程式選單 (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig 已加入你的應用程式選單。你可以現在移除它，也可以隨時在偏好設定中關閉此功能。",
   "The applications menu entry could not be changed.": "無法變更應用程式選單中的項目。",
+  "Interface size": "介面大小",
+  "Custom size (%)": "自訂大小 (%)",
+  "Zoom In": "放大",
+  "Zoom Out": "縮小",
+  "Actual Size": "實際大小",
 };

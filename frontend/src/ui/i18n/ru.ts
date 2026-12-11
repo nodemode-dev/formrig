@@ -2055,4 +2055,9 @@ export const ru: Record<string, string> = {
   "Add to the applications menu (AppImage)": "Добавить в меню приложений (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig добавлен в меню приложений. Его можно удалить сейчас или отключить это в любой момент в установках.",
   "The applications menu entry could not be changed.": "Не удалось изменить пункт в меню приложений.",
+  "Interface size": "Размер интерфейса",
+  "Custom size (%)": "Свой размер (%)",
+  "Zoom In": "Увеличить",
+  "Zoom Out": "Уменьшить",
+  "Actual Size": "Фактический размер",
 };

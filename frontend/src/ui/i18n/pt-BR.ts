@@ -1975,4 +1975,9 @@ export const ptBR: Record<string, string> = {
   "Add to the applications menu (AppImage)": "Adicionar ao menu de aplicativos (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "O FormRig foi adicionado ao seu menu de aplicativos. Você pode removê-lo agora ou desativar isso a qualquer momento em Preferências.",
   "The applications menu entry could not be changed.": "Não foi possível alterar a entrada do menu de aplicativos.",
+  "Interface size": "Tamanho da interface",
+  "Custom size (%)": "Tamanho personalizado (%)",
+  "Zoom In": "Ampliar",
+  "Zoom Out": "Reduzir",
+  "Actual Size": "Tamanho Real",
 };

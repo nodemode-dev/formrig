@@ -2055,4 +2055,9 @@ export const cs: Record<string, string> = {
   "Add to the applications menu (AppImage)": "Přidat do nabídky aplikací (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig byl přidán do nabídky aplikací. Můžete ho teď odebrat nebo to kdykoli vypnout v Předvolbách.",
   "The applications menu entry could not be changed.": "Položku v nabídce aplikací se nepodařilo změnit.",
+  "Interface size": "Velikost rozhraní",
+  "Custom size (%)": "Vlastní velikost (%)",
+  "Zoom In": "Přiblížit",
+  "Zoom Out": "Oddálit",
+  "Actual Size": "Skutečná velikost",
 };

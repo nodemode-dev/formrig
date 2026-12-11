@@ -1975,4 +1975,9 @@ export const hu: Record<string, string> = {
   "Add to the applications menu (AppImage)": "Hozzáadás az alkalmazások menüjéhez (AppImage)",
   "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "A FormRig bekerült az alkalmazások menüjébe. Most eltávolíthatja, vagy ezt bármikor kikapcsolhatja a Beállításokban.",
   "The applications menu entry could not be changed.": "Az alkalmazások menüjének bejegyzését nem sikerült módosítani.",
+  "Interface size": "Felület mérete",
+  "Custom size (%)": "Egyéni méret (%)",
+  "Zoom In": "Nagyítás",
+  "Zoom Out": "Kicsinyítés",
+  "Actual Size": "Tényleges méret",
 };

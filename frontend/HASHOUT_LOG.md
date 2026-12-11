@@ -561,3 +561,11 @@ Text on the accent: `accentInk()` picks black or white by contrast and `applyThe
 - logged: v0.16.0 · 2026-12-11
 
 `ui/ui-scale.ts` is the family's file, unchanged. `bootScale()` is the first statement `main.ts` runs, before the language and the app start, while `#app` is still hidden. In the desktop window it does nothing (the shell zooms the page as it loads); in a browser tab it sets CSS `zoom` on the root from `formai.uiScale`.
+
+## v0.16.0 · the interface size, Preferences and View
+
+- refers-to: src/ui/settings.ts (Interface > Interface size, Reset All Preferences), src/shell/window-commands.ts :: `view.zoom_in`, `view.zoom_out`, `view.zoom_reset`, src/shell/menus.ts (View)
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+Preferences > Interface > Interface size has the presets 75, 90, 100, 110, 125 and 150% and a custom value from 50 to 200% side by side, both always shown so nothing moves when Custom is picked; they follow `UI_SCALE_EVENT`, so a change from the keys shows there too, and ask the shell for the kept value when Preferences is built. Reset All Preferences sets the size back to 100% before it reloads. View has Zoom In, Zoom Out and Actual Size as window commands (palette, menus, native menu and shortcut list) on Ctrl or Cmd with `=` (and Shift `=` for `+`), `-` and `0`; no FormRig command used these keys, and the viewport zooms with the wheel only, so none were taken. The five new labels are in every full language table.
