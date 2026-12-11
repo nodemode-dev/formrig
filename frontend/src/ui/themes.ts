@@ -1,6 +1,8 @@
-export interface ThemeProfile { label: string; vars: Record<string, string>; light?: boolean }
+export interface ThemeProfile { label: string; vars: Record<string, string>; light?: boolean; oled?: boolean }
 
 export const THEMES: Record<string, ThemeProfile> = {
+  'form-dark': { label: 'FORM-DARK', oled: true, vars: { '--bg-primary': '#000000', '--bg-secondary': '#000000', '--bg-tertiary': '#141414', '--bg-node': '#000000', '--border-color': '#262626', '--border-light': '#3a3a3a', '--text-primary': '#ededed', '--text-secondary': '#a6a6a6', '--text-muted': '#858585', '--canvas-bg': '#000000', '--grid-color': '#262626' } },
+  'amoled': { label: 'AMOLED Black', oled: true, vars: { '--bg-primary': '#000000', '--bg-secondary': '#000000', '--bg-tertiary': '#000000', '--bg-node': '#000000', '--border-color': '#1f1f1f', '--border-light': '#333333', '--text-primary': '#f2f2f2', '--text-secondary': '#a6a6a6', '--text-muted': '#7a7a7a', '--canvas-bg': '#000000', '--grid-color': '#1f1f1f' } },
   'studio': { label: 'Studio Dark', vars: { '--bg-primary': '#111111', '--bg-secondary': '#17151b', '--bg-tertiary': '#222127', '--border-color': '#2a2a2a', '--border-light': '#34333a', '--text-primary': '#f7f7f7', '--text-secondary': '#a4a4a4', '--text-muted': '#717072', '--canvas-bg': '#1c1b1d', '--grid-color': '#5e5e60', '--bg-node': '#191919' } },
   'nodemode-dark': { label: 'NodeMode Dark', vars: { '--bg-primary': '#0a0a0a', '--bg-secondary': '#121218', '--bg-tertiary': '#1a1a24', '--border-color': '#2a2a35', '--border-light': '#3a3a48', '--text-primary': '#e8e8ee', '--text-secondary': '#a8a8b8', '--text-muted': '#6a6a7a', '--canvas-bg': '#0a0a0a', '--grid-color': 'rgba(255,255,255,0.04)', '--node-shadow': '0 6px 18px rgba(0,0,0,0.45)' } },
   'light': { label: 'Light', light: true, vars: { '--bg-primary': '#ecebe6', '--bg-secondary': '#f7f6f1', '--bg-tertiary': '#e2e0d8', '--bg-node': '#f4f3ed', '--border-color': '#d1cdc1', '--border-light': '#beb9aa', '--text-primary': '#26241d', '--text-secondary': '#4c4a40', '--text-muted': '#8b887a', '--canvas-bg': '#e7e5dd', '--grid-color': 'rgba(70,60,30,0.10)', '--node-shadow': '0 5px 14px rgba(96,90,70,0.15)' } },
@@ -31,8 +33,35 @@ export const THEMES: Record<string, ThemeProfile> = {
   'soft-dark': { label: 'Soft Dark', vars: { '--bg-primary': '#22262b', '--bg-secondary': '#2b3036', '--bg-tertiary': '#353b43', '--border-color': '#454c56', '--border-light': '#7c8693', '--text-primary': '#e1e6ec', '--text-secondary': '#b9c1cb', '--text-muted': '#9ca6b2', '--canvas-bg': '#1b1e22', '--grid-color': 'rgba(225,230,236,0.06)' } },
 };
 
-export const DEFAULT_THEME = 'studio';
-export const DEFAULT_ACCENT = '#f97316';
+export const MENU_THEMES: readonly string[] = [
+  'form-dark', 'studio', 'nodemode-dark', 'light', 'github-dark', 'midnight', 'forest', 'ember', 'violet', 'slate', 'mono', 'sand', 'amoled',
+  'nineties', 'duck', 'pro-dark', 'pro-medium-grey', 'pro-light-grey', 'pro-light', 'classic', 'solarized-dark', 'adwaita-light', 'adwaita-dark', 'breeze-dark', 'soft-light', 'soft-dark',
+];
+
+export function menuThemes(...kept: string[]): Array<[string, ThemeProfile]> {
+  return Object.entries(THEMES).filter(([id]) => MENU_THEMES.includes(id) || kept.includes(id));
+}
+
+export const DEFAULT_THEME = 'form-dark';
+export const DEFAULT_ACCENT = '#de72ba';
+
+export function accentInk(hex: string): '#000000' | '#ffffff' {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n)) return '#ffffff';
+  const lin = (c: number): number => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+  const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return (lum + 0.05) / 0.05 >= 1.05 / (lum + 0.05) ? '#000000' : '#ffffff';
+}
+
+function darkened(hex: string, keep: number): string {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n)) return hex;
+  return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => Math.round(c * keep).toString(16).padStart(2, '0')).join('');
+}
 export const DEFAULT_INTENSITY = 1;
 export const STORAGE_KEY = 'nodemode_ui_settings';
 export const APPEARANCE = 3;
@@ -80,11 +109,14 @@ export function applyTheme(choice: ThemeChoice = readChoice()): void {
   const theme = THEMES[choice.theme] || THEMES[DEFAULT_THEME];
   for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v);
   document.body.classList.toggle('theme-light', !!theme.light);
+  if (root.classList.contains('theme-oled') !== !!theme.oled) root.classList.toggle('theme-oled', !!theme.oled);
   root.style.setProperty('--bg-node', theme.vars['--bg-node'] || theme.vars['--bg-secondary']);
   root.style.setProperty('--shadow-lg', theme.light ? '0 4px 14px rgba(96, 90, 70, 0.16)' : '0 8px 32px rgba(0, 0, 0, 0.5)');
   root.style.setProperty('--accent-color', choice.accentColor);
   root.style.setProperty('--accent-color-dim', choice.accentColor + '33');
   root.style.setProperty('--accent-color-hover', `color-mix(in srgb, ${choice.accentColor} 82%, #ffffff)`);
+  root.style.setProperty('--accent-contrast', accentInk(choice.accentColor));
+  root.style.setProperty('--text-on-cta', accentInk(darkened(choice.accentColor, 0.7)));
   root.style.setProperty('--accent-intensity', String(clampIntensity(choice.intensity)));
   root.style.setProperty('--accent-tint', hexToRgba(choice.accentColor, 0.06));
   root.style.setProperty('--accent-tint-strong', hexToRgba(choice.accentColor, 0.10));

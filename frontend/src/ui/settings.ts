@@ -4,7 +4,7 @@ import { el, q, setClass, setHidden, setText, setValue } from './dom';
 import { icon } from './icons';
 import { language, languages, onLanguage, setLanguage, t, type Lang } from './i18n';
 import { BIND_METHODS, DEFAULT_PREFS, EXPORT_FORMATS, EXPORT_PROFILES, FINGER_DETAILS, FONT_SIZES, VIEW_MODES, loadPrefs, resetPrefs, updatePrefs, type Prefs } from './prefs';
-import { THEMES, readChoice, setAccent, setIntensity, setTheme } from './themes';
+import { THEMES, menuThemes, readChoice, setAccent, setIntensity, setTheme } from './themes';
 import { checkOf, selectRow, sliderRow, toggleRow, type Row } from './controls';
 import { buildKeysForm } from '../workspace/ai/keys';
 import { thirdPartyNotices } from './notices';
@@ -127,7 +127,7 @@ export class SettingsDialog extends Dialog {
       grp('Reset', reset),
       grp('About FormRig', thirdPartyNotices()));
 
-    for (const [id, th] of Object.entries(THEMES)) {
+    for (const [id, th] of menuThemes(readChoice().theme)) {
       const sw = document.createElement('button');
       sw.className = 'nm-theme-swatch';
       sw.type = 'button';
@@ -140,8 +140,9 @@ export class SettingsDialog extends Dialog {
     const accentRow = el('<label class="cv-field"><span>Accent</span></label>');
     accentRow.appendChild(this.accent);
     this.intensity = sliderRow('Accent intensity (%)', 0, 150, 5, (v) => setIntensity(v / 100), 100);
-    const lights = Object.entries(THEMES).filter(([, th]) => th.light).map(([k, th]) => [k, th.label] as const);
-    const darks = Object.entries(THEMES).filter(([, th]) => !th.light).map(([k, th]) => [k, th.label] as const);
+    const listed = menuThemes(readChoice().theme, this.prefs.themeLight, this.prefs.themeDark);
+    const lights = listed.filter(([, th]) => th.light).map(([k, th]) => [k, th.label] as const);
+    const darks = listed.filter(([, th]) => !th.light).map(([k, th]) => [k, th.label] as const);
     add('Interface',
       grp('Theme', this.grid, accentRow, this.intensity.el, toggle('themeAuto', 'Match system appearance').el, cols(pickRow('themeLight', 'Light theme', lights).el, pickRow('themeDark', 'Dark theme', darks).el),
         note('Right-click a theme to favorite it. Theme and accent are shared with the other NodeMode apps on this device.')),

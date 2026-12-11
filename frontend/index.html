@@ -19,10 +19,13 @@
   <script>
 (function () {
   var KEY = 'nodemode_ui_settings';
-  var DEFAULT_THEME = 'studio';
-  var DEFAULT_ACCENT = '#f97316';
+  var DEFAULT_THEME = 'form-dark';
+  var DEFAULT_ACCENT = '#de72ba';
+  var OLED = { 'form-dark': 1, 'amoled': 1 };
   var LIGHT = { 'light': 1, 'sand': 1, 'nineties': 1, 'duck': 1, 'pro-light-grey': 1, 'pro-light': 1, 'classic': 1, 'adwaita-light': 1, 'soft-light': 1 };
   var PROFILES = {
+    'form-dark':     ['#000000', '#000000', '#141414', '#262626', '#3a3a3a', '#ededed', '#a6a6a6', '#858585', '#000000', '#262626', '#000000'],
+    'amoled':        ['#000000', '#000000', '#000000', '#1f1f1f', '#333333', '#f2f2f2', '#a6a6a6', '#7a7a7a', '#000000', '#1f1f1f', '#000000'],
     'studio':        ['#111111', '#17151b', '#222127', '#2a2a2a', '#34333a', '#f7f7f7', '#a4a4a4', '#717072', '#1c1b1d', '#5e5e60', '#191919'],
     'nodemode-dark': ['#0a0a0a', '#121218', '#1a1a24', '#2a2a35', '#3a3a48', '#e8e8ee', '#a8a8b8', '#6a6a7a', '#0a0a0a', 'rgba(255,255,255,0.04)'],
     'light':         ['#ecebe6', '#f7f6f1', '#e2e0d8', '#d1cdc1', '#beb9aa', '#26241d', '#4c4a40', '#8b887a', '#e7e5dd', 'rgba(70,60,30,0.10)', '#f4f3ed'],
@@ -66,6 +69,16 @@
   root.style.setProperty('--accent-color-dim', accent + '33');
   root.style.setProperty('--accent-color-hover', 'color-mix(in srgb, ' + accent + ' 82%, #ffffff)');
   root.style.setProperty('--accent-intensity', String(intensity));
+  var ink = function (hex, keep) {
+    var h = String(hex).replace('#', ''), f = h.length === 3 ? h.replace(/(.)/g, '$1$1') : h.slice(0, 6), n = parseInt(f, 16);
+    if (isNaN(n)) return '#ffffff';
+    var lin = function (c) { var s = Math.round(c * keep) / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+    var lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    return (lum + 0.05) / 0.05 >= 1.05 / (lum + 0.05) ? '#000000' : '#ffffff';
+  };
+  root.style.setProperty('--accent-contrast', ink(accent, 1));
+  root.style.setProperty('--text-on-cta', ink(accent, 0.7));
+  if (OLED[theme]) root.classList.add('theme-oled');
   root.style.background = p[0];
   if (LIGHT[theme]) {
     root.classList.add('theme-light-pending');

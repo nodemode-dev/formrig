@@ -539,3 +539,17 @@ The adapter's `install(kind, { cols, rows })` posts to `/api/agents/install` and
 - logged: v0.16.0 · 2026-12-11
 
 After the window is revealed, `startDesktopEntry()` asks the shell for `desktop_entry_status`; when the outcome is `added` (the first start of an AppImage, or the first after the entry was turned back on) it shows one notice through the app's own `toast` with a Remove button that calls `desktop_entry_set(false)`. The notice names Preferences, FormRig's word for its settings. Preferences > General > Startup has the switch "Add to the applications menu (AppImage)", hidden unless the shell says the app is an AppImage; the switch and the notice share the last status, so Remove also turns the switch off. Outside Tauri none of this runs.
+
+## v0.16.0 · 26 themes, FORM-DARK and the FormRig accent
+
+- refers-to: src/ui/themes.ts :: `THEMES`, `MENU_THEMES`, `menuThemes`, `DEFAULT_THEME`, `DEFAULT_ACCENT`, `accentInk`, `applyTheme`; src/ui/settings.ts (Interface > Theme); index.html (the pre-paint script); src/styles/tokens.css :: `--accent-contrast`, `:root.theme-oled`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+The family set adds FORM-DARK (FormPortal's AMOLED theme under that name) and AMOLED Black to `THEMES`, both marked `oled`. The picker (swatch grid and the light and dark theme lists) offers exactly the 26 in `MENU_THEMES`: FormRig's 13 own themes (90s, Duck, the four Pro themes, Classic, Solarized Dark, Adwaita Light and Dark, Breeze Dark, Soft Light and Dark) and 13 of the family set, FORM-DARK and AMOLED Black included; 9 of the 26 are light. Deep Ocean, Rose Noir, Terminal Green and High Contrast, family dark themes at the end of the old list, leave the picker but stay in `THEMES`, so a saved one still applies and still shows in the picker for that person (`menuThemes` keeps the saved theme and the saved light and dark choices). `themeSwatchesHtml` still lists every theme; nothing in the window uses it.
+
+New people get FORM-DARK and FormRig's catalogue hue `#de72ba` (`design/app-hues.json` in formportal). A saved choice is read exactly as before: `APPEARANCE` stays 3 and nothing is migrated, so only people with nothing saved see the new defaults. The Light and Dark choices used by Match system appearance keep their defaults (Light, Studio Dark).
+
+AMOLED Black is true black: its `--bg-tertiary` is `#000000` too, and `:root.theme-oled` (set by `applyTheme` and before first paint) makes every derived surface black (`--surface-0` to `--surface-2`, `--surface-raised`, `--group-head`, `--line-0`, `--glass-bg`); borders give the edges. FORM-DARK shares the class and keeps its own `#141414` fields.
+
+Text on the accent: `accentInk()` picks black or white by contrast and `applyTheme` writes it to `--accent-contrast` (the app already uses `--accent-ink` for accent-coloured text), used by primary buttons and the active Preferences tab, the dock's Install buttons included. `--text-on-cta` is set the same way for the darkened accent of the workspace call-to-action buttons. The pre-paint script in `index.html` knows the two new themes, sets both variables and the `theme-oled` class before the first frame, and uses the new defaults.
