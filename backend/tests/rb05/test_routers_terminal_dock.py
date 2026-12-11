@@ -9,7 +9,7 @@ from app.routers import terminal as router
 from app.services import agent_lookup, agent_programs, claude_code, terminal
 
 ADAPTER = Path(__file__).resolve().parents[3] / "frontend" / "src" / "dock-adapter.ts"
-PAGE = {"origin": "http://127.0.0.1:8270"}
+PAGE = {"origin": "http://127.0.0.1:8370"}
 
 
 class FakeProc:
@@ -191,7 +191,7 @@ def test_agent_status_carries_the_fields_the_adapter_reads(client):
 
 
 def stream(browser, sid: str, ticket: str, origin: dict = PAGE):
-    return browser.websocket_connect(f"ws://127.0.0.1:8270/api/terminal/{sid}/stream?ticket={ticket}", headers=origin)
+    return browser.websocket_connect(f"ws://127.0.0.1:8370/api/terminal/{sid}/stream?ticket={ticket}", headers=origin)
 
 
 def test_the_stream_replays_takes_input_and_resize_frames_and_reports_exit(client, anon_client):
@@ -226,7 +226,7 @@ def test_an_ended_program_reports_exit_at_once_on_attach(client, anon_client):
 def test_the_dev_page_origin_and_the_desktop_origin_may_stream(client, anon_client):
     sid = client.post("/api/terminal", json={"cols": 80, "rows": 24}, headers=PAGE).json()["id"]
     terminal.get(sid).keep("x")
-    for origin in ("http://localhost:5270", "tauri://localhost"):
+    for origin in ("http://localhost:5370", "tauri://localhost"):
         ticket = client.post("/api/window/ticket", headers=PAGE).json()["ticket"]
         with stream(anon_client, sid, ticket, {"origin": origin}) as ws:
             assert ws.receive_text() == "x"

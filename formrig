@@ -9,7 +9,7 @@ usage() {
 
 usage: ./formrig [command] [options]
 
-  (none) | boot       boot backend (8270) and frontend (5270) together
+  (none) | boot       boot backend (8370) and frontend (5370) together
   install             install the backend, the engine and the frontend
   install-desktop     install PyInstaller and check the Rust and Tauri toolchain
   backend             boot the backend only
@@ -17,7 +17,7 @@ usage: ./formrig [command] [options]
   engine build        build the Rust engine workspace and the Python module frg_engine
   engine check        cargo check and clippy over the engine workspace
   build               production build of the frontend into frontend/dist
-  serve               serve the built frontend from the backend on 127.0.0.1:8270
+  serve               serve the built frontend from the backend on 127.0.0.1:8370
   freeze              freeze the backend into the Tauri sidecar
   desktop dev|build   run or bundle the desktop app; extra arguments such as --config FILE go to tauri
   app [flags]         build the installable desktop app start to finish (same as ./build_app)

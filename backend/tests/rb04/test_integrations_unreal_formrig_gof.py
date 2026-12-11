@@ -272,11 +272,11 @@ def test_tick_ignores_a_missing_listing(gof, monkeypatch, tmp_path):
 
 def test_running_engine_reads_a_valid_engine_file(gof, monkeypatch, tmp_path):
     monkeypatch.setenv("FORMRIG_DATA_DIR", str(tmp_path))
-    (tmp_path / "engine.json").write_text(json.dumps({"port": 8270, "return": "/r"}), encoding="utf-8")
-    assert gof.running_engine() == {"port": 8270, "return": "/r"}
+    (tmp_path / "engine.json").write_text(json.dumps({"port": 8370, "return": "/r"}), encoding="utf-8")
+    assert gof.running_engine() == {"port": 8370, "return": "/r"}
 
 
-@pytest.mark.parametrize("text", ["not json", "[1, 2]", json.dumps({"port": "8270"}), json.dumps({}), json.dumps({"port": 1.5})])
+@pytest.mark.parametrize("text", ["not json", "[1, 2]", json.dumps({"port": "8370"}), json.dumps({}), json.dumps({"port": 1.5})])
 def test_running_engine_rejects_unusable_engine_files(gof, monkeypatch, tmp_path, text):
     monkeypatch.setenv("FORMRIG_DATA_DIR", str(tmp_path))
     (tmp_path / "engine.json").write_text(text, encoding="utf-8")
@@ -539,7 +539,7 @@ def test_send_back_writes_into_the_running_engines_return_folder(sender, tmp_pat
     data = tmp_path / "data"
     data.mkdir()
     returns = tmp_path / "engine-return"
-    (data / "engine.json").write_text(json.dumps({"port": 8270, "return": str(returns)}), encoding="utf-8")
+    (data / "engine.json").write_text(json.dumps({"port": 8370, "return": str(returns)}), encoding="utf-8")
     calls = []
 
     def fake_urlopen(request, timeout):
@@ -550,7 +550,7 @@ def test_send_back_writes_into_the_running_engines_return_folder(sender, tmp_pat
     manifest = sender.send_back("/Game/hero_unreal")
     assert manifest.startswith(str(returns))
     url, body, timeout = calls[0]
-    assert url == "http://127.0.0.1:8270/api/agent"
+    assert url == "http://127.0.0.1:8370/api/agent"
     assert body == {"command": "apply_return", "path": manifest, "apply": False}
     assert timeout == 2
     assert any("has the return" in line for line in sender.fake.logs)
@@ -559,7 +559,7 @@ def test_send_back_writes_into_the_running_engines_return_folder(sender, tmp_pat
 def test_send_back_tells_the_user_when_the_engine_does_not_answer(sender, tmp_path, monkeypatch):
     data = tmp_path / "data"
     data.mkdir()
-    (data / "engine.json").write_text(json.dumps({"port": 8270}), encoding="utf-8")
+    (data / "engine.json").write_text(json.dumps({"port": 8370}), encoding="utf-8")
 
     def refuse(request, timeout):
         raise sender.urllib.error.URLError("refused")
@@ -574,7 +574,7 @@ def test_send_back_tells_the_user_when_the_engine_does_not_answer(sender, tmp_pa
 def test_send_back_starts_the_app_when_a_left_over_engine_file_names_a_closed_port(sender, tmp_path, monkeypatch, closed):
     data = tmp_path / "data"
     data.mkdir()
-    (data / "engine.json").write_text(json.dumps({"port": 8270, "pid": 999999}), encoding="utf-8")
+    (data / "engine.json").write_text(json.dumps({"port": 8370, "pid": 999999}), encoding="utf-8")
     app = tmp_path / "formrig-app"
     app.write_text("x", encoding="utf-8")
     monkeypatch.setenv("FORMRIG_APP", str(app))

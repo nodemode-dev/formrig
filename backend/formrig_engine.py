@@ -114,7 +114,7 @@ def main() -> int:
     if os.path.isdir(bundled):
         os.environ.setdefault("FORMRIG_DIST", bundled)
     raw = os.environ.get("FORMRIG_PORT", "").strip()
-    port = int(raw) if raw.isdigit() and int(raw) > 0 else (8270 if raw == "" and os.environ.get("FORMRIG_DESKTOP") != "1" else free_port())
+    port = int(raw) if raw.isdigit() and int(raw) > 0 else (8370 if raw == "" and os.environ.get("FORMRIG_DESKTOP") != "1" else free_port())
     os.environ["FORMRIG_PORT"] = str(port)
     import uvicorn
 

@@ -113,7 +113,7 @@
 
 - **Engine:** a Rust workspace with one crate per area, exposed to Python as `frg_engine` (`native/`).
 - **Window:** vanilla TypeScript and Vite with a three.js viewport, 28 themes and 30 languages (`frontend/`).
-- **Service:** a FastAPI engine service on 127.0.0.1:8270 that hosts files, jobs and the AI adapters (`backend/`).
+- **Service:** a FastAPI engine service on 127.0.0.1:8370 that hosts files, jobs and the AI adapters (`backend/`).
 
 ## Download
 
@@ -135,20 +135,20 @@ Prefer it in your browser, or want to contribute? Run the web UI straight from t
 git clone git@github.com:nodemode-dev/formrig.git
 cd formrig
 ./formrig_oc_install     # installs the backend, builds the engine, installs the frontend
-./formrig                # backend on 8270, web UI at http://localhost:5270
+./formrig                # backend on 8370, web UI at http://localhost:5370
 ```
 
 `./formrig desktop dev` opens the desktop window instead. On Windows use `formrig_oc_install.bat` and `formrig.bat`.
 
 | Service | URL | Notes |
 |---|---|---|
-| Frontend | http://localhost:5270 | Vite dev server, HMR on 5271, `server.host` false |
-| Backend | http://127.0.0.1:8270 | FastAPI, local only; `./formrig serve` also serves the built interface |
+| Frontend | http://localhost:5370 | Vite dev server, HMR on 5371, `server.host` false |
+| Backend | http://127.0.0.1:8370 | FastAPI, local only; `./formrig serve` also serves the built interface |
 
 | Variable | Purpose |
 |---|---|
 | `FORMRIG_DATA_DIR` | where projects, models, received files and settings live (default `~/Formrig`) |
-| `FORMRIG_PORT` | the backend port (default 8270) |
+| `FORMRIG_PORT` | the backend port (default 8370) |
 
 > [!IMPORTANT]
 > **Status:** released. The Linux build has been run; the macOS and Windows bundles are configured but have not been run yet, local AI models were not run here, and real-GPU frame times are still open. See [`CHANGELOG.md`](CHANGELOG.md).

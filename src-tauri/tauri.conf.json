@@ -4,7 +4,7 @@
   "version": "0.15.2",
   "identifier": "ai.nodemode.formrig",
   "build": {
-    "devUrl": "http://localhost:5270",
+    "devUrl": "http://localhost:5370",
     "frontendDist": "../frontend/dist"
   },
   "app": {

@@ -37,10 +37,10 @@ describe('engine events', () => {
   });
 
   it('prefixes the url with the injected engine address without a trailing slash', async () => {
-    (window as unknown as { __FRG_ENGINE__?: string }).__FRG_ENGINE__ = 'http://127.0.0.1:8270/';
+    (window as unknown as { __FRG_ENGINE__?: string }).__FRG_ENGINE__ = 'http://127.0.0.1:8370/';
     const m = await fresh();
     m.onEngineChanged(() => undefined);
-    expect(opened[0].url).toBe('http://127.0.0.1:8270/api/events');
+    expect(opened[0].url).toBe('http://127.0.0.1:8370/api/events');
   });
 
   it('delivers engine.changed messages with epoch and name', async () => {

@@ -7,8 +7,8 @@ from app import __version__
 APP_NAME = "formrig"
 VERSION = __version__
 _frontend_raw = os.environ.get("FORMRIG_FRONTEND_PORT", "").strip()
-FRONTEND_PORT = int(_frontend_raw) if _frontend_raw.isdigit() and 0 < int(_frontend_raw) < 65534 else 5270
-BACKEND_PORT = 8270
+FRONTEND_PORT = int(_frontend_raw) if _frontend_raw.isdigit() and 0 < int(_frontend_raw) < 65534 else 5370
+BACKEND_PORT = 8370
 REPO = Path(__file__).resolve().parents[3]
 NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 

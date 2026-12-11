@@ -569,7 +569,7 @@ def test_the_default_port_follows_the_environment(monkeypatch):
     monkeypatch.setenv("FORMRIG_PORT", "9123")
     assert load("rb04_agents_port", "setup/agents.py").PORT == 9123
     monkeypatch.delenv("FORMRIG_PORT")
-    assert load("rb04_agents_port2", "setup/agents.py").PORT == 8270
+    assert load("rb04_agents_port2", "setup/agents.py").PORT == 8370
 
 
 def test_the_real_script_runs_from_the_command_line_without_touching_anything(tmp_path):

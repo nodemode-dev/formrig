@@ -38,7 +38,7 @@ This wiki covers the 0.14 line. The pages follow the order of a normal rigging s
 | Layer | Where | Role |
 | --- | --- | --- |
 | Engine | `native/` (Rust workspace) | The document, every solver and every file format. Exposed to Python as the module `frg_engine`. |
-| Service | `backend/` (FastAPI) | Serves the engine on 127.0.0.1:8270, runs add-ons and AI model adapters, keeps keys. |
+| Service | `backend/` (FastAPI) | Serves the engine on 127.0.0.1:8370, runs add-ons and AI model adapters, keeps keys. |
 | Window | `frontend/` (TypeScript, Vite, three.js) | Draws the engine's state and sends commands. It holds no rig logic. |
 | Desktop shell | `src-tauri/` (Tauri 2) | Starts the service, shows the splash and the window. |
 

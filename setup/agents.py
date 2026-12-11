@@ -18,7 +18,7 @@ DOCK = {"present": True, "positions": ["right", "bottom"], "tabs": ["terminal", 
 DOCK_MODULE = ROOT / "frontend" / "src" / "dock"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
 LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "040401c31053eb1a71c7545b047776af5b61b28f3e671221bd8300989bf1f01e", "1.1.0": "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e", "1.2.0": "83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b"}
-PORT = int(os.environ.get("FORMRIG_PORT") or 8270)
+PORT = int(os.environ.get("FORMRIG_PORT") or 8370)
 USAGE = """usage: ./formrig agents install [--dry-run]   set up Claude Code, Codex, Cursor, Antigravity and Grok here and in the folder you ran it from
        ./formrig agents sync [--check]       mirror .claude/skills to .agents/skills and write agents/manifest.json"""
 
@@ -246,7 +246,7 @@ Next:
   1. Run ./formrig install once so the backend venv and the engine exist; the MCP server needs them.
   2. Open Claude Code, Codex, Cursor, Antigravity or Grok in {caller()} and approve the formrig MCP server.
   3. Ask: "Import /path/to/hero.glb, check it and build a humanoid rig". The server holds its own document; to see
-     it in the window, save a .frig and open it there (the window at http://localhost:5270, the engine at http://127.0.0.1:{PORT}).""")
+     it in the window, save a .frig and open it there (the window at http://localhost:5370, the engine at http://127.0.0.1:{PORT}).""")
     return 0
 
 

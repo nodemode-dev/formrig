@@ -2,6 +2,12 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-11 · v0.16.0 (ports: core/config.py, formrig_engine.py, boot_backend, setup/lib.sh, frontend/vite.config.ts)
+
+- FormRig's development ports collided with FormEncoder's (window 5270, engine 8270), so the two could not run from source at the same time. FormRig moves, by the family's port table: the engine to 8370 (`config.BACKEND_PORT`, the default of `FORMRIG_PORT` in `formrig_engine.py`, `boot_backend` and `.bat`, `setup/lib.sh` and `setup/agents.py`), the window to 5370 (`config.FRONTEND_PORT`, the default of `FORMRIG_FRONTEND_PORT` in `vite.config.ts` and `setup/lib.sh`, Tauri `build.devUrl`) and with it the HMR socket to 5371, which Vite derives from the window port. Both variables still override.
+- The installed app is not affected: the desktop shell starts the engine with `FORMRIG_PORT=0` and takes the port it reports. The MCP entries FormRig writes start `./formrig mcp` over stdio and name no port, and the Unity and Unreal receivers read the engine's port from `engine.json`, so no saved setting holds the old port.
+- Removed code: none.
+
 ## 2026-12-11 · v0.16.0 (Install buttons: routers/terminal.py, services/agent_programs.py, services/terminal.py)
 
 - `POST /api/agents/install {kind, cols, rows}` (window key, like every dock route) opens a shell tab titled "Install <Program>" in the home folder running `agent_lookup.install_argv(kind)`: PowerShell with the maker's line on Windows, the login shell with `-l -c` elsewhere. The tab shows `$ <line>` first (`terminal.show`, which keeps it in the scrollback too). A kind outside the five is a 404, a kind with no line for this system a 404 with the reason, and a start failure a 500. A running install tab for the same program is returned instead of a second one.

@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 
 const frontendRaw = Number(process.env.FORMRIG_FRONTEND_PORT);
-const FRONTEND_PORT = Number.isInteger(frontendRaw) && frontendRaw > 0 && frontendRaw < 65534 ? frontendRaw : 5270;
-const BACKEND_PORT = Number(process.env.FORMRIG_PORT) || 8270;
+const FRONTEND_PORT = Number.isInteger(frontendRaw) && frontendRaw > 0 && frontendRaw < 65534 ? frontendRaw : 5370;
+const BACKEND_PORT = Number(process.env.FORMRIG_PORT) || 8370;
 const WINDOW_TOKEN = (process.env.FRG_WINDOW_TOKEN ?? '').trim();
 if (WINDOW_TOKEN && WINDOW_TOKEN.length < 32) {
   throw new Error('FRG_WINDOW_TOKEN is shorter than 32 characters: the dev proxy refuses to start');

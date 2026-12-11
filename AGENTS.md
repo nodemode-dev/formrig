@@ -10,7 +10,7 @@ Character rigging app of the Form family (Rust engine, TypeScript and Vite front
 - No emoji, no U+2014 em dash in any file, no icon libraries (inline SVG with `currentColor`), never the three-star sparkle icon.
 - Near-zero comments and no commented-out code; rationale goes to the HASHOUT_LOG of the area.
 - Tests exist and are run by `./formrig test` (see `docs/TESTING.md`); new test files are written when the owner asks. Verify also by building and running: `./formrig engine check`, `./formrig build`, `./formrig i18n check`, `./formrig doctor`.
-- Vite `server.host` is `false` (port 5270, HMR 5271); uvicorn binds 127.0.0.1 (port 8270).
+- Vite `server.host` is `false` (port 5370, HMR 5371); uvicorn binds 127.0.0.1 (port 8370).
 - Dependencies are MIT, Apache-2.0, BSD, ISC, zlib, OFL or MPL-2.0, pinned exactly. No GPL code.
 - Clean-room: never copy from Auto-Rig Pro, Rigify, Blender, Mixamo or AccuRIG.
 - Commands are declared only in `native/crates/frg-commands`.

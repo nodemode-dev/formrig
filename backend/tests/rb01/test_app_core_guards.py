@@ -29,19 +29,19 @@ def _run(app, headers: dict, kind: str = "http") -> list[dict]:
 
 
 def _guard():
-    return local_guard.LocalGuard(_inner, ["http://localhost:5270", "http://127.0.0.1:5270", "tauri://localhost"])
+    return local_guard.LocalGuard(_inner, ["http://localhost:5370", "http://127.0.0.1:5370", "tauri://localhost"])
 
 
 def _status(messages):
     return next(m["status"] for m in messages if m["type"] == "http.response.start")
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1:8270", "localhost", "LOCALHOST:8270", "[::1]:8270", "::1"])
+@pytest.mark.parametrize("host", ["127.0.0.1:8370", "localhost", "LOCALHOST:8370", "[::1]:8370", "::1"])
 def test_local_guard_lets_loopback_hosts_without_origin_through(host):
     assert _status(_run(_guard(), {"host": host})) == 200
 
 
-@pytest.mark.parametrize("host", ["example.com", "localhost.example.com:8270", "10.0.0.2:8270", "", "127.0.0.2"])
+@pytest.mark.parametrize("host", ["example.com", "localhost.example.com:8370", "10.0.0.2:8370", "", "127.0.0.2"])
 def test_local_guard_refuses_hosts_that_are_not_loopback(host):
     messages = _run(_guard(), {"host": host})
     assert _status(messages) == 403
@@ -49,18 +49,18 @@ def test_local_guard_refuses_hosts_that_are_not_loopback(host):
 
 
 def test_local_guard_refuses_cross_site_fetch_without_origin():
-    assert _status(_run(_guard(), {"host": "127.0.0.1:8270", "sec-fetch-site": "Cross-Site"})) == 403
-    assert _status(_run(_guard(), {"host": "127.0.0.1:8270", "sec-fetch-site": "same-origin"})) == 200
+    assert _status(_run(_guard(), {"host": "127.0.0.1:8370", "sec-fetch-site": "Cross-Site"})) == 403
+    assert _status(_run(_guard(), {"host": "127.0.0.1:8370", "sec-fetch-site": "same-origin"})) == 200
 
 
-@pytest.mark.parametrize("origin", ["http://localhost:5270", "HTTP://LOCALHOST:5270", "tauri://localhost", "http://127.0.0.1:5270/"])
+@pytest.mark.parametrize("origin", ["http://localhost:5370", "HTTP://LOCALHOST:5370", "tauri://localhost", "http://127.0.0.1:5370/"])
 def test_local_guard_accepts_listed_origins(origin):
-    assert _status(_run(_guard(), {"host": "127.0.0.1:8270", "origin": origin})) == 200
+    assert _status(_run(_guard(), {"host": "127.0.0.1:8370", "origin": origin})) == 200
 
 
-@pytest.mark.parametrize("origin", ["http://evil.example", "null", "http://localhost:5271", "https://127.0.0.1:8270", "http://127.0.0.1:notaport"])
+@pytest.mark.parametrize("origin", ["http://evil.example", "null", "http://localhost:5371", "https://127.0.0.1:8370", "http://127.0.0.1:notaport"])
 def test_local_guard_refuses_unlisted_or_malformed_origins(origin):
-    assert _status(_run(_guard(), {"host": "127.0.0.1:8270", "origin": origin})) == 403
+    assert _status(_run(_guard(), {"host": "127.0.0.1:8370", "origin": origin})) == 403
 
 
 def test_local_guard_accepts_an_origin_equal_to_its_own_host():
@@ -70,13 +70,13 @@ def test_local_guard_accepts_an_origin_equal_to_its_own_host():
 
 def test_local_guard_matches_default_ports_to_explicit_ones():
     guard = local_guard.LocalGuard(_inner, ["http://localhost:80"])
-    assert _status(_run(guard, {"host": "127.0.0.1:8270", "origin": "http://localhost"})) == 200
+    assert _status(_run(guard, {"host": "127.0.0.1:8370", "origin": "http://localhost"})) == 200
 
 
 def test_local_guard_closes_refused_websockets_with_4403():
     messages = _run(_guard(), {"host": "evil.example"}, kind="websocket")
     assert messages == [{"type": "websocket.close", "code": 4403}]
-    assert _run(_guard(), {"host": "127.0.0.1:8270"}, kind="websocket") == [{"type": "websocket.accept"}]
+    assert _run(_guard(), {"host": "127.0.0.1:8370"}, kind="websocket") == [{"type": "websocket.accept"}]
 
 
 def test_local_guard_passes_lifespan_scopes_untouched():
@@ -106,20 +106,20 @@ def test_isolation_leaves_websockets_alone():
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        ("http://LocalHost:5270", "http://localhost:5270"),
+        ("http://LocalHost:5370", "http://localhost:5370"),
         ("http://127.0.0.1:80", "http://127.0.0.1"),
         ("https://example.com:443", "https://example.com"),
         ("https://example.com:80", "https://example.com:80"),
         ("tauri://localhost", "tauri://localhost"),
-        ("http://[::1]:8270", "http://[::1]:8270"),
-        ("  http://localhost:5270  ", "http://localhost:5270"),
+        ("http://[::1]:8370", "http://[::1]:8370"),
+        ("  http://localhost:5370  ", "http://localhost:5370"),
     ],
 )
 def test_window_exact_normalises_origins(value, expected):
     assert window_guard.exact(value) == expected
 
 
-@pytest.mark.parametrize("value", ["", "null", "localhost:5270", "http://localhost:5270/", "http://user@localhost", "http://localhost:123456", "1http://x"])
+@pytest.mark.parametrize("value", ["", "null", "localhost:5370", "http://localhost:5370/", "http://user@localhost", "http://localhost:123456", "1http://x"])
 def test_window_exact_rejects_anything_but_a_bare_origin(value):
     assert window_guard.exact(value) is None
 

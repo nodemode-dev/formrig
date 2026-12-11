@@ -7,8 +7,8 @@ Character rigging app of the Form family, by NodeMode: Rust engine workspace (`n
 | Path | Role |
 | --- | --- |
 | `native/crates/frg-*` | the engine workspace: `frg-core` (document), `frg-io` (formats), `frg-commands` (the single command registry), `frg-py` (PyO3 module `frg_engine`), and one crate per area (rig, skin, weights, quality, control, drive, helpers, face, facefit, morph, spring, lipsync, anim, convert, retarget, export, ai, blend) |
-| `backend/` | FastAPI service on 127.0.0.1:8270 (`app/`, `app/mcp_stdio.py` the MCP server, `adapters/` AI model adapters and `adapters/byo/recipes/`, `formrig_engine.py` sidecar entry, `oc_install`, `boot_backend`) |
-| `frontend/` | Vite app on 5270 (HMR 5271): `src/engine/` service client, `src/workspace/` viewport and inspector, `src/shell/` and `src/ui/` shell, `src/styles/tokens.css` |
+| `backend/` | FastAPI service on 127.0.0.1:8370 (`app/`, `app/mcp_stdio.py` the MCP server, `adapters/` AI model adapters and `adapters/byo/recipes/`, `formrig_engine.py` sidecar entry, `oc_install`, `boot_backend`) |
+| `frontend/` | Vite app on 5370 (HMR 5371): `src/engine/` service client, `src/workspace/` viewport and inspector, `src/shell/` and `src/ui/` shell, `src/styles/tokens.css` |
 | `src-tauri/` | Tauri 2 desktop shell, splash, sidecar spawn |
 | `setup/` | one script per task, `lib.sh` shared helpers; `./formrig` dispatches to them |
 | `.claude/`, `.agents/`, `.mcp.json`, `.codex/`, `.cursor/` | the `formrig-harness` and `formrig-rigging` skills and the MCP client configuration |
@@ -19,13 +19,13 @@ Character rigging app of the Form family, by NodeMode: Rust engine workspace (`n
 
 ```
 ./formrig install            backend venv, engine (maturin), frontend deps
-./formrig                    backend 8270 and frontend 5270 together; Ctrl+C stops both
+./formrig                    backend 8370 and frontend 5370 together; Ctrl+C stops both
 ./formrig backend | frontend
 ./formrig engine build       cargo and maturin into backend/venv (frg_engine)
 ./formrig engine check       cargo check and clippy
 ./formrig install-desktop    PyInstaller and the Tauri toolchain check
 ./formrig build              frontend/dist
-./formrig serve              built frontend served by the backend on 8270
+./formrig serve              built frontend served by the backend on 8370
 ./formrig freeze             PyInstaller sidecar
 ./formrig desktop dev|build  Tauri
 ./formrig app                installable desktop app (./build_app)
@@ -35,7 +35,7 @@ Character rigging app of the Form family, by NodeMode: Rust engine workspace (`n
 ./formrig clean [--all]
 ```
 
-Ports: engine `8270` (`FORMRIG_PORT`), Vite `5270` (`FORMRIG_FRONTEND_PORT`). Data dir `~/Formrig` (`FORMRIG_DATA_DIR`). Toolchain: Node 22, Python 3.12+, Rust 1.99.1 pinned in `rust-toolchain.toml`.
+Ports: engine `8370` (`FORMRIG_PORT`), Vite `5370` (`FORMRIG_FRONTEND_PORT`). Data dir `~/Formrig` (`FORMRIG_DATA_DIR`). Toolchain: Node 22, Python 3.12+, Rust 1.99.1 pinned in `rust-toolchain.toml`.
 
 ## Laws
 
