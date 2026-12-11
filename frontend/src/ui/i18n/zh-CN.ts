@@ -1972,4 +1972,7 @@ export const zhCN: Record<string, string> = {
   "Install Cursor": "安装 Cursor",
   "Install Antigravity": "安装 Antigravity",
   "Install Grok": "安装 Grok",
+  "Add to the applications menu (AppImage)": "添加到应用程序菜单 (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig 已添加到你的应用程序菜单。你可以现在移除它，也可以随时在首选项中关闭此功能。",
+  "The applications menu entry could not be changed.": "无法更改应用程序菜单中的条目。",
 };

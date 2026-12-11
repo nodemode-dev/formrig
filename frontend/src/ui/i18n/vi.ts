@@ -1972,4 +1972,7 @@ export const vi: Record<string, string> = {
   "Install Cursor": "Cài đặt Cursor",
   "Install Antigravity": "Cài đặt Antigravity",
   "Install Grok": "Cài đặt Grok",
+  "Add to the applications menu (AppImage)": "Thêm vào menu ứng dụng (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig đã được thêm vào menu ứng dụng của bạn. Bạn có thể gỡ nó ngay bây giờ hoặc tắt tính năng này bất cứ lúc nào trong Tùy chọn.",
+  "The applications menu entry could not be changed.": "Không thể thay đổi mục trong menu ứng dụng.",
 };

@@ -1972,4 +1972,7 @@ export const zhTW: Record<string, string> = {
   "Install Cursor": "安裝 Cursor",
   "Install Antigravity": "安裝 Antigravity",
   "Install Grok": "安裝 Grok",
+  "Add to the applications menu (AppImage)": "加入應用程式選單 (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig 已加入你的應用程式選單。你可以現在移除它，也可以隨時在偏好設定中關閉此功能。",
+  "The applications menu entry could not be changed.": "無法變更應用程式選單中的項目。",
 };

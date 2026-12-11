@@ -2052,4 +2052,7 @@ export const srLatn: Record<string, string> = {
   "Install Cursor": "Instaliraj Cursor",
   "Install Antigravity": "Instaliraj Antigravity",
   "Install Grok": "Instaliraj Grok",
+  "Add to the applications menu (AppImage)": "Dodaj u meni aplikacija (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig je dodat u meni aplikacija. Možete ga ukloniti sada ili ovo isključiti bilo kada u Postavkama.",
+  "The applications menu entry could not be changed.": "Stavka u meniju aplikacija nije mogla da se promeni.",
 };

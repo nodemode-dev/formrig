@@ -1972,4 +1972,7 @@ export const ko: Record<string, string> = {
   "Install Cursor": "Cursor 설치",
   "Install Antigravity": "Antigravity 설치",
   "Install Grok": "Grok 설치",
+  "Add to the applications menu (AppImage)": "응용 프로그램 메뉴에 추가 (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig이 애플리케이션 메뉴에 추가되었습니다. 지금 제거하거나 환경 설정에서 언제든지 끌 수 있습니다.",
+  "The applications menu entry could not be changed.": "애플리케이션 메뉴 항목을 변경할 수 없습니다.",
 };

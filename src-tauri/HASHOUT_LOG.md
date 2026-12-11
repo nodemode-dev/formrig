@@ -50,3 +50,8 @@ Decisions and removed code for the desktop shell, newest last.
 ## v0.16.0 · the AppImage on Wayland desktops
 
 - `src/system_wayland.rs` is the family's module from FormVis 2.10.1 with `FORMRIG_BUNDLED_WAYLAND` and the `formrig:` message. On Linux, `main()` calls `system_wayland::use_system_wayland()` right after `packaged::command_line()` (the `formrig engine` and `formrig mcp` subcommands exit there and never open a window), before the builder. In an AppImage it starts the window once more with the system's `libwayland-*` in `LD_PRELOAD`, so a newer Mesa EGL no longer stops WebKitGTK with `EGL_BAD_PARAMETER`; `FORMRIG_BUNDLED_WAYLAND=1` keeps the AppImage's own copies. deb, rpm and Flatpak builds are not AppImages and are untouched.
+
+## v0.16.0 · the AppImage's entry in the applications menu
+
+- `src/desktop_entry.rs` is the family's module, unchanged. `DESKTOP` names `ai.nodemode.formrig` (the bundle identifier, also the icon name), FormRig, the catalogue summary as the comment and `Graphics;3DGraphics;`. The builder manages `DesktopEntry` on Linux and `setup` calls `desktop_entry::sync` first, which runs after the Wayland restart in `main()`. Only an AppImage (`APPIMAGE` set) writes `~/.local/share/applications/ai.nodemode.formrig.desktop` and copies its hicolor icons; deb and rpm installs have their own entry.
+- `desktop_entry_status` and `desktop_entry_set(on)` are in `invoke_handler` on every system: on Linux they answer the module's status, elsewhere `{ "outcome": "none", "appimage": false, "enabled": false, "path": "" }`. Both are in `build.rs` and allowed in `capabilities/default.json`, since the window is the engine's remote origin.

@@ -2052,4 +2052,7 @@ export const pl: Record<string, string> = {
   "Install Cursor": "Zainstaluj Cursor",
   "Install Antigravity": "Zainstaluj Antigravity",
   "Install Grok": "Zainstaluj Grok",
+  "Add to the applications menu (AppImage)": "Dodaj do menu aplikacji (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig został dodany do menu aplikacji. Możesz go teraz usunąć albo wyłączyć to w dowolnej chwili w Preferencjach.",
+  "The applications menu entry could not be changed.": "Nie udało się zmienić pozycji w menu aplikacji.",
 };

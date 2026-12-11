@@ -1972,4 +1972,7 @@ export const th: Record<string, string> = {
   "Install Cursor": "ติดตั้ง Cursor",
   "Install Antigravity": "ติดตั้ง Antigravity",
   "Install Grok": "ติดตั้ง Grok",
+  "Add to the applications menu (AppImage)": "เพิ่มลงในเมนูแอปพลิเคชัน (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "เพิ่ม FormRig ลงในเมนูแอปพลิเคชันของคุณแล้ว คุณนำออกได้ตอนนี้ หรือปิดการทำงานนี้ได้ทุกเมื่อในค่ากำหนด",
+  "The applications menu entry could not be changed.": "ไม่สามารถเปลี่ยนรายการในเมนูแอปพลิเคชันได้",
 };

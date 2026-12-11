@@ -8,6 +8,7 @@ import { THEMES, readChoice, setAccent, setIntensity, setTheme } from './themes'
 import { checkOf, selectRow, sliderRow, toggleRow, type Row } from './controls';
 import { buildKeysForm } from '../workspace/ai/keys';
 import { thirdPartyNotices } from './notices';
+import { desktopEntryRow } from '../shell/desktop-entry';
 
 export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models'] as const;
 export type PrefSection = (typeof PREF_SECTIONS)[number];
@@ -121,7 +122,7 @@ export class SettingsDialog extends Dialog {
     this.gofDir = gofRow.input;
 
     add('General',
-      grp('Startup', toggle('autoShowHome', 'Show Home at start').el, toggle('homeOnLastClose', 'Show Home when the last document closes').el),
+      grp('Startup', toggle('autoShowHome', 'Show Home at start').el, toggle('homeOnLastClose', 'Show Home when the last document closes').el, desktopEntryRow()),
       grp('Settings Storage', dataRow.root, note('Preferences and the theme live in this window; projects, imports and engine files live in the data folder.')),
       grp('Reset', reset),
       grp('About FormRig', thirdPartyNotices()));

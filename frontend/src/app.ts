@@ -31,6 +31,7 @@ import { TitleBar } from './shell/titlebar';
 import { registerWindowCommands } from './shell/window-commands';
 import { Dock } from './dock/dock';
 import { dockAvailability, formrigDock, reserveDock, type OwnKind } from './dock-adapter';
+import { startDesktopEntry } from './shell/desktop-entry';
 
 const SHELL = '<div class="cv-app"><header class="cv-titlebar"></header><main class="cv-main"><div class="cv-stage" data-region="workspace"></div></main><footer class="cv-status"></footer></div>';
 const FONT_BASE = [9, 10, 11, 12, 13, 14, 16, 18];
@@ -298,5 +299,5 @@ export function startApp(): void {
   });
 
   const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
-  void Promise.race([fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 2500))]).then(() => revealApp());
+  void Promise.race([fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 2500))]).then(() => { revealApp(); startDesktopEntry(); });
 }

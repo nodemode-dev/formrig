@@ -531,3 +531,11 @@ The panel is now a card that does not scroll, holding `.cv-menu-list` (the rows,
 - logged: v0.16.0 · 2026-12-11
 
 The adapter's `install(kind, { cols, rows })` posts to `/api/agents/install` and returns the tab record, so the dock module shows its Install buttons (More agents rows and Claude Code's not-installed note) and opens the program when the install tab ends. The command palette has "Install Claude Code", "Install Codex", "Install Cursor", "Install Antigravity" and "Install Grok" (`view.install_*`, window commands like `view.claude_code`), each calling `dock.install(kind)`, which opens the dock when it is closed. They stay out of the View menu, which already lists the dock's three entries. The five labels are in every full language table.
+
+## v0.16.0 · the AppImage's menu entry notice and switch
+
+- refers-to: src/shell/desktop-entry.ts, src/ui/settings.ts (General > Startup), src/app.ts :: `startDesktopEntry`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+After the window is revealed, `startDesktopEntry()` asks the shell for `desktop_entry_status`; when the outcome is `added` (the first start of an AppImage, or the first after the entry was turned back on) it shows one notice through the app's own `toast` with a Remove button that calls `desktop_entry_set(false)`. The notice names Preferences, FormRig's word for its settings. Preferences > General > Startup has the switch "Add to the applications menu (AppImage)", hidden unless the shell says the app is an AppImage; the switch and the notice share the last status, so Remove also turns the switch off. Outside Tauri none of this runs.

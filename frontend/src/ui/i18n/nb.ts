@@ -1972,4 +1972,7 @@ export const nb: Record<string, string> = {
   "Install Cursor": "Installer Cursor",
   "Install Antigravity": "Installer Antigravity",
   "Install Grok": "Installer Grok",
+  "Add to the applications menu (AppImage)": "Legg til i programmenyen (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig ble lagt til i programmenyen din. Du kan fjerne det nå eller slå dette av når som helst i Innstillinger.",
+  "The applications menu entry could not be changed.": "Oppføringen i programmenyen kunne ikke endres.",
 };

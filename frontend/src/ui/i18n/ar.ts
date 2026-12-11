@@ -2172,4 +2172,7 @@ export const ar: Record<string, string> = {
   "Install Cursor": "تثبيت Cursor",
   "Install Antigravity": "تثبيت Antigravity",
   "Install Grok": "تثبيت Grok",
+  "Add to the applications menu (AppImage)": "الإضافة إلى قائمة التطبيقات (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "أُضيف FormRig إلى قائمة التطبيقات. يمكنك إزالته الآن أو إيقاف ذلك في أي وقت من التفضيلات.",
+  "The applications menu entry could not be changed.": "تعذر تغيير إدخال قائمة التطبيقات.",
 };

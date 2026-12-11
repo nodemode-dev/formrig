@@ -1972,4 +1972,7 @@ export const sv: Record<string, string> = {
   "Install Cursor": "Installera Cursor",
   "Install Antigravity": "Installera Antigravity",
   "Install Grok": "Installera Grok",
+  "Add to the applications menu (AppImage)": "Lägg till i programmenyn (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig har lagts till i din programmeny. Du kan ta bort det nu eller stänga av det här när som helst i Inställningar.",
+  "The applications menu entry could not be changed.": "Posten i programmenyn kunde inte ändras.",
 };

@@ -1972,4 +1972,7 @@ export const tr: Record<string, string> = {
   "Install Cursor": "Cursor uygulamasını kur",
   "Install Antigravity": "Antigravity uygulamasını kur",
   "Install Grok": "Grok uygulamasını kur",
+  "Add to the applications menu (AppImage)": "Uygulamalar menüsüne ekle (AppImage)",
+  "FormRig was added to your applications menu. You can remove it now or turn this off at any time in Preferences.": "FormRig uygulamalar menünüze eklendi. Şimdi kaldırabilir ya da bunu istediğiniz zaman Tercihler'den kapatabilirsiniz.",
+  "The applications menu entry could not be changed.": "Uygulamalar menüsündeki giriş değiştirilemedi.",
 };
