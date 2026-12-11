@@ -2,6 +2,34 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.16.0 · 2026-12-11
+
+The FormAI suite release: Grok joins the agents, every agent program installs from the dock, Windows starts no longer trip over the command interpreter, and the interface gains a size setting, the family's themes and a Linux menu entry.
+
+Added
+
+- Agents: Grok (xAI's `grok`, Grok Build) is the fifth agent program beside Claude Code, Codex, Cursor and Antigravity. The dock opens it in a tab of its own folder whose `.mcp.json` carries FormRig's tools (private to you, other entries kept, taken out when the tab closes). `FORMRIG_GROK_BIN` points at a copy the finder does not see.
+- Agents: Install buttons. A program that is not on the computer has an Install button in the dock's More agents list (and in Claude Code's not-installed note) that runs its maker's official installer in a new terminal tab, with the command shown; when it finishes, the dock looks again and opens the program. The command palette has Install Claude Code, Install Codex, Install Cursor, Install Antigravity and Install Grok.
+- Dock: the shared dock module 2.3.0, which opens on Claude Code when it is installed.
+- Interface size: Preferences > Interface > Interface size with 75, 90, 100, 110, 125 and 150% and a custom value from 50 to 200%. View has Zoom In, Zoom Out and Actual Size on Ctrl or Cmd with `=`, `-` and `0`. In the desktop app it is the window's own page zoom, so text stays sharp, and it is applied before the window paints.
+- Themes: FORM-DARK and AMOLED Black join the theme list, which now offers 26 themes (nine light). New users start with FORM-DARK and FormRig's pink accent `#de72ba`. Existing users keep their saved theme and accent and can switch at any time; Deep Ocean, Rose Noir, Terminal Green and High Contrast leave the list but still apply, and still show, for anyone who chose one.
+- Themes: text on the accent colour (primary buttons, the selected Preferences tab, Install buttons) turns black or white by contrast, so it stays readable on any accent.
+- Linux: the AppImage adds itself to your applications menu, with its icon, the first time it starts, says so once with a Remove button, and Preferences > General > Startup has a switch to turn this off at any time.
+- Home: the side panel reads FormRig by nodemode.ai.
+
+Changed
+
+- The engine now listens on 8370, was 8270, and the development window on 5370 (HMR 5371), was 5270 (5271), so FormRig and FormEncoder can run at the same time. `FORMRIG_PORT` and `FORMRIG_FRONTEND_PORT` still override. The installed app picks a free port as before, and FormRig's MCP entries use stdio, so no saved setting needs to change.
+- The shared agent finder is 1.2.0: Grok, Cursor's Windows installer, and short names for program and file paths with spaces on Windows.
+
+Fixed
+
+- Windows: Claude Code starts when the command interpreter would refuse its words (a spaced install path, a first prompt with `&`, `%`, quotes or several lines): its instructions go in a private file, paths take their short names, and a first prompt that still cannot pass is typed into the tab once it is ready.
+- Windows: the terminal tab starts your shell when COMSPEC is quoted or missing, and the installer ends a running FormRig engine before it replaces or removes its files.
+- Linux AppImage no longer crashes at start on Wayland desktops; it uses the system's Wayland libraries when present; FORMRIG_BUNDLED_WAYLAND=1 keeps the AppImage's own copies; deb, rpm and Flatpak are not affected.
+- Agents: a prompt sent to a running Claude Code tab arrives as one paste instead of one line at a time.
+- Licences: THIRD-PARTY-NOTICES.txt and LICENSES.md cover the uvicorn 0.55.0, @tauri-apps/api 2.13.0 and zip 9.9.0 updates, so the notices check passes again.
+
 ## 0.15.2 · 2026-12-03
 
 Dependency updates, with the licence notices that ship in every package brought up to date.
