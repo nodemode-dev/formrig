@@ -553,3 +553,11 @@ New people get FORM-DARK and FormRig's catalogue hue `#de72ba` (`design/app-hues
 AMOLED Black is true black: its `--bg-tertiary` is `#000000` too, and `:root.theme-oled` (set by `applyTheme` and before first paint) makes every derived surface black (`--surface-0` to `--surface-2`, `--surface-raised`, `--group-head`, `--line-0`, `--glass-bg`); borders give the edges. FORM-DARK shares the class and keeps its own `#141414` fields.
 
 Text on the accent: `accentInk()` picks black or white by contrast and `applyTheme` writes it to `--accent-contrast` (the app already uses `--accent-ink` for accent-coloured text), used by primary buttons and the active Preferences tab, the dock's Install buttons included. `--text-on-cta` is set the same way for the darkened accent of the workspace call-to-action buttons. The pre-paint script in `index.html` knows the two new themes, sets both variables and the `theme-oled` class before the first frame, and uses the new defaults.
+
+## v0.16.0 · the interface size, engine
+
+- refers-to: src/ui/ui-scale.ts (the family file), src/main.ts :: `bootScale()`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+`ui/ui-scale.ts` is the family's file, unchanged. `bootScale()` is the first statement `main.ts` runs, before the language and the app start, while `#app` is still hidden. In the desktop window it does nothing (the shell zooms the page as it loads); in a browser tab it sets CSS `zoom` on the root from `formai.uiScale`.

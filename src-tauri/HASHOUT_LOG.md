@@ -55,3 +55,8 @@ Decisions and removed code for the desktop shell, newest last.
 
 - `src/desktop_entry.rs` is the family's module, unchanged. `DESKTOP` names `ai.nodemode.formrig` (the bundle identifier, also the icon name), FormRig, the catalogue summary as the comment and `Graphics;3DGraphics;`. The builder manages `DesktopEntry` on Linux and `setup` calls `desktop_entry::sync` first, which runs after the Wayland restart in `main()`. Only an AppImage (`APPIMAGE` set) writes `~/.local/share/applications/ai.nodemode.formrig.desktop` and copies its hicolor icons; deb and rpm installs have their own entry.
 - `desktop_entry_status` and `desktop_entry_set(on)` are in `invoke_handler` on every system: on Linux they answer the module's status, elsewhere `{ "outcome": "none", "appimage": false, "enabled": false, "path": "" }`. Both are in `build.rs` and allowed in `capabilities/default.json`, since the window is the engine's remote origin.
+
+## v0.16.0 · the interface size
+
+- `src/ui_scale.rs` is the family's module, unchanged: the scale is the web view's own page zoom (sharp text, the monitor's scaling still applies on top), kept in `ui-scale.json` in the app's config folder, clamped to 50 to 200%. `ui_scale::apply` runs at `PageLoadEvent::Started` in the main window's `on_page_load`, before the existing `Finished` branch, so a reload paints at the kept size. `ui_scale_get` and `ui_scale_set` are in `invoke_handler` and `build.rs`, and the capability allows them and `core:webview:allow-set-webview-zoom`.
+- `window_state::ui_zoom` and the zoom kept in the window place stay as they are: no page calls `ui_zoom`, so `place.zoom` stays 0 and `restore` never zooms. The family scale is the one the window uses.
