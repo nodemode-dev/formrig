@@ -42,3 +42,7 @@ Decisions and removed code for the desktop shell, newest last.
 
 - First real build: `cargo build` in `src-tauri` (debug, WebKitGTK 4.1) compiled with no warnings. Hop proved under Xvfb with a session bus, the engine on 8960 (a scratch launcher script in the gitignored `binaries/` stood in for the sidecar and pinned port and data dir; removed afterwards): time from launch to the `gof.return` event was about 1.5 s cold (argv at start, includes engine boot), 0.55 to 0.68 s through a second instance, and the same through `gio open` with a scratch desktop entry for `application/x-formrig-return`. One shell and one engine remained.
 - Fixed: a `.frgreturn` given as a relative path on the first launch was never posted, because the engine requires an absolute path and `setup` passed no working directory to `paths_from_args`. `setup` now passes the process working directory, as the single-instance callback already did with the cwd it receives.
+
+## v0.16.0 · the Windows installer ends a running engine
+
+- `windows/hooks.nsh`, wired through `bundle.windows.nsis.installerHooks`, runs `"$SYSDIR\taskkill.exe" /F /T /IM formrig-engine.exe` before install and before uninstall, then waits 800 ms. An engine left running (a window that did not quit cleanly, or the hard kill on Windows quit that leaves no time for the engine's own teardown) held `formrig-engine.exe` and its folder open, so the installer stopped with a file-in-use error. `formrig-engine.exe` is the one engine name on Windows (`externalBin` and `packaged::ENGINE`). The MSI is unchanged.
