@@ -8,7 +8,7 @@ from pathlib import Path
 from app.core import config
 from app.services import agent_lookup, terminal
 
-OVERRIDES = {"claude": ("FORMRIG_CLAUDE_BIN",), "codex": ("FORMRIG_CODEX_BIN",), "cursor": ("FORMRIG_CURSOR_BIN",), "antigravity": ("FORMRIG_ANTIGRAVITY_BIN",)}
+OVERRIDES = {"claude": ("FORMRIG_CLAUDE_BIN",), "codex": ("FORMRIG_CODEX_BIN",), "cursor": ("FORMRIG_CURSOR_BIN",), "antigravity": ("FORMRIG_ANTIGRAVITY_BIN",), "grok": ("FORMRIG_GROK_BIN",)}
 OTHERWISE = ""
 SHELL_WAIT = 10.0
 CHECK_WAIT = 15.0

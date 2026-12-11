@@ -55,7 +55,7 @@ Both servers answer this computer only. Vite runs with `host: false` and `strict
 | `./formrig serve` | the built window served by the service on 8270 |
 | `./formrig i18n extract`, `./formrig i18n check` | collect the English strings, check every language table |
 | `./formrig mcp` | the agent server on stdio, see [MCP](MCP) |
-| `./formrig agents install`, `./formrig agents sync` | set up Claude Code, Codex, Cursor and Antigravity (`--dry-run` shows what), or refresh the skills and `agents/manifest.json` (`--check` only reports drift) |
+| `./formrig agents install`, `./formrig agents sync` | set up Claude Code, Codex, Cursor, Antigravity and Grok (`--dry-run` shows what), or refresh the skills and `agents/manifest.json` (`--check` only reports drift) |
 | `./formrig doctor` | check the installation |
 | `./formrig clean`, `./formrig clean --all` | remove build output, with `--all` also the venv and `node_modules` |
 

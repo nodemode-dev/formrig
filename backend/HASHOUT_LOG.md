@@ -2,6 +2,13 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-11 · v0.16.0 (Grok: services/agent_programs.py, services/claude_code.py, routers/terminal.py, setup/agents.py)
+
+- Grok (xAI's `grok`, Grok Build) is the fifth agent program: `agent_programs.PROGRAMS["grok"]`, `FORMRIG_GROK_BIN` in `claude_code.OVERRIDES`, `grok` in `GET /api/dock` tabs and in `GET /api/agent/status`, and `POST /api/agent/grok/open` through the same route as Codex, Cursor and Antigravity.
+- Grok reads project `.mcp.json` files in Claude Code's format, so a Grok tab runs in `<data>/agent-tabs/grok/` like Antigravity's, with the `formrig_tab` stdio entry (`type` kept, the tab's `FORMRIG_TAB` mark in its `env`) written into that folder's `.mcp.json` at mode 0600, other entries kept, and taken out when the tab closes if the mark is still its own. `OWN_FOLDER` names the kinds that get a folder of their own; `_mcp_file`, `write_tab_entry` and `remove_tab_entry` take the kind, Antigravity by default.
+- `setup/agents.py`: the dock's tab list in `agents/manifest.json` names `grok`; `./formrig agents install` already writes the project `.mcp.json` Grok reads, so it gained no file, only the five names in its usage and its closing lines.
+- Removed code: none.
+
 ## 2026-12-11 · v0.16.0 (services/agent_lookup.py 1.2.0, setup/agents.py)
 
 - `services/agent_lookup.py` is the family's 1.2.0, byte for byte (sha256 `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, recorded in `setup/agents.py` beside 1.0.0 to 1.1.0). New in it: Grok (`grok`, folders `~/.grok/bin`, Windows `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`, x.ai's install lines), Cursor's Windows install line, `install_argv` (PowerShell on Windows, the login shell elsewhere) and `short_name`, which `start_argv` uses for every spaced word that names a file when the program path and another word both have a space, before it refuses.

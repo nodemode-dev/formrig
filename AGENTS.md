@@ -1,4 +1,4 @@
-# formrig for Codex, Cursor, Antigravity and other agents
+# formrig for Codex, Cursor, Antigravity, Grok and other agents
 
 Character rigging app of the Form family (Rust engine, TypeScript and Vite frontend, FastAPI service, Tauri 2 shell). Read `CLAUDE.md` first, then `.agents/skills/formrig-harness/SKILL.md` to change FormRig's own source. To rig a character through the tools instead, start `./formrig mcp` (configured in `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json`, and for Antigravity `~/.gemini/config/mcp_config.json`; `./formrig agents install` writes them and installs the skills for your home folder too) and follow `.agents/skills/formrig-rigging/SKILL.md`. User documentation is in `.docs/wiki`.
 

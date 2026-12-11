@@ -11,7 +11,7 @@ from app.services import agent_programs, claude_code, terminal
 
 router = APIRouter(prefix="/api", tags=["terminal"])
 CONTRACT = "2.3.0"
-TABS = ["shell", "claude", "codex", "cursor", "antigravity"]
+TABS = ["shell", "claude", "codex", "cursor", "antigravity", "grok"]
 TICKET_LIFE = 30.0
 TICKETS: dict[str, float] = {}
 NO_PTY = "This system has no pseudo-terminal for the engine, so the dock has no terminal tabs here."

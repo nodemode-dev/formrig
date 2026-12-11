@@ -30,7 +30,7 @@ import { StatusBar } from './shell/statusbar';
 import { TitleBar } from './shell/titlebar';
 import { registerWindowCommands } from './shell/window-commands';
 import { Dock } from './dock/dock';
-import { dockAvailability, formrigDock, reserveDock } from './dock-adapter';
+import { dockAvailability, formrigDock, reserveDock, type OwnKind } from './dock-adapter';
 
 const SHELL = '<div class="cv-app"><header class="cv-titlebar"></header><main class="cv-main"><div class="cv-stage" data-region="workspace"></div></main><footer class="cv-status"></footer></div>';
 const FONT_BASE = [9, 10, 11, 12, 13, 14, 16, 18];
@@ -171,7 +171,7 @@ export function startApp(): void {
   );
 
   reserveDock();
-  const dock: Dock<'antigravity'> = new Dock(formrigDock({
+  const dock: Dock<OwnKind> = new Dock(formrigDock({
     context: () => (summary && (summary.meshes.length > 0 || summary.path) ? `FormRig window: character "${summary.name || session.name()}"${summary.path ? ` (${summary.path})` : ''}, ${summary.skeleton?.joints.length ?? 0} joints` : 'FormRig window: no character open'),
     openSettings: () => settings.show('Plugins'),
     layerOpen: () => anyDialogOpen(),

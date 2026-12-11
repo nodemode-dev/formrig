@@ -30,7 +30,7 @@ This wiki covers the 0.14 line. The pages follow the order of a normal rigging s
 | Rigging models and bring-your-own recipes | Skeleton, AI rigging | [AI models](AI-Models) |
 | Keys, Local only, network rules | Preferences | [Cloud and Local only](Cloud-and-Local-Only) |
 | Send rigs to other apps | Export, Home | [GoF](GoF) |
-| Drive FormRig from Claude Code, Codex, Cursor or Antigravity | none | [MCP](MCP) |
+| Drive FormRig from Claude Code, Codex, Cursor, Antigravity or Grok | none | [MCP](MCP) |
 | Something went wrong | none | [Troubleshooting](Troubleshooting) |
 
 ## How it is built

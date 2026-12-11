@@ -6,8 +6,8 @@ import { isMac } from './ui/dom';
 export const DOCK_KEY = 'formrig.dock';
 export const DOCK_SIZES = { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 460, maxWidthShare: 0.6, defaultWidth: 460, keepWidth: 440 };
 const RIGHT_FROM = 900;
-export type OwnKind = 'antigravity';
-const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'agent', 'antigravity'];
+export type OwnKind = 'antigravity' | 'grok';
+const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'agent', 'antigravity', 'grok'];
 
 export interface DockHost {
   context(): string;
@@ -49,7 +49,7 @@ export function reserveDock(): void {
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
-const OFFERED: Array<Exclude<PtyKind, 'agent'> | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity'];
+const OFFERED: Array<Exclude<PtyKind, 'agent'> | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'];
 let offered = [...OFFERED];
 
 export async function dockAvailability(): Promise<boolean> {
@@ -156,7 +156,7 @@ export function formrigDock(host: DockHost): DockAdapter<OwnKind> {
       let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown }>>;
       try { said = await call('/api/agent/status'); } catch { return null; }
       const out: DockAgentStatus<OwnKind> = {};
-      for (const kind of ['claude', 'codex', 'cursor', 'antigravity'] as const) {
+      for (const kind of ['claude', 'codex', 'cursor', 'antigravity', 'grok'] as const) {
         const s = said[kind];
         if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
       }
