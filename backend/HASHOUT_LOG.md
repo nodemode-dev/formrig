@@ -2,6 +2,12 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-11 · v0.16.0 (Windows starts: services/claude_code.py)
+
+- A Claude Code tab used to fail with `CommandLineRefused` (a 500) whenever Windows' command interpreter would have changed its words: a `claude.cmd` the finder cannot run directly, a spaced program path with the spaced note, or a first prompt with `&`, `%`, quotes or a line break. `claude_code.launch` now follows formpdf: the plain words first; on Windows only, the note goes in a 0600 `note-*.txt` beside the MCP settings file (`--append-system-prompt-file`), the program and both files take their short names (`agent_lookup.short_name`), files whose names still have a space are copied into `.formrig-tab/` in the agent folder and named relatively; a first prompt that still cannot pass is left off the line and typed into the tab as one bracketed paste once its output has been still for 1.5 s (`type_when_ready`, 45 s at most). A refusal is raised only when no route is left.
+- The MCP settings were already a 0600 file; the note and its copies are tied to it in `EXTRA` and go with `revoke` (the tab's close), and `sweep` also clears `note-*.txt` at start. Codex, Cursor, Antigravity and Grok start with the program path alone and need no other route.
+- Removed code: none.
+
 ## 2026-12-11 · v0.16.0 (Grok: services/agent_programs.py, services/claude_code.py, routers/terminal.py, setup/agents.py)
 
 - Grok (xAI's `grok`, Grok Build) is the fifth agent program: `agent_programs.PROGRAMS["grok"]`, `FORMRIG_GROK_BIN` in `claude_code.OVERRIDES`, `grok` in `GET /api/dock` tabs and in `GET /api/agent/status`, and `POST /api/agent/grok/open` through the same route as Codex, Cursor and Antigravity.
