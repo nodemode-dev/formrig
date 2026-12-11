@@ -569,3 +569,11 @@ Text on the accent: `accentInk()` picks black or white by contrast and `applyThe
 - logged: v0.16.0 · 2026-12-11
 
 Preferences > Interface > Interface size has the presets 75, 90, 100, 110, 125 and 150% and a custom value from 50 to 200% side by side, both always shown so nothing moves when Custom is picked; they follow `UI_SCALE_EVENT`, so a change from the keys shows there too, and ask the shell for the kept value when Preferences is built. Reset All Preferences sets the size back to 100% before it reloads. View has Zoom In, Zoom Out and Actual Size as window commands (palette, menus, native menu and shortcut list) on Ctrl or Cmd with `=` (and Shift `=` for `+`), `-` and `0`; no FormRig command used these keys, and the viewport zooms with the wheel only, so none were taken. The five new labels are in every full language table.
+
+## v0.16.0 · Home side panel header and About
+
+- refers-to: src/shell/home.ts (`cv-home-brand`), src/app.ts :: `AboutDialog`
+- kind: rationale
+- logged: v0.16.0 · 2026-12-11
+
+The Home side panel already had FormDeck's header layout (`fd-home-brand`: the mark at 26 px, the app name, a muted byline); its byline now reads "by nodemode.ai" like FormDeck's, beside FormRig's own mark from `ui/brand.ts`. About already showed "Version" with `VERSION` from `src/version.ts`, so it is unchanged.
