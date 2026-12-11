@@ -1967,4 +1967,9 @@ export const ptBR: Record<string, string> = {
   "This file already exists": "Este arquivo já existe",
   "Third-party notices": "Avisos de terceiros",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Não foi possível carregar os avisos. O THIRD-PARTY-NOTICES.txt ao lado do app contém o mesmo texto.",
+  "Install Claude Code": "Instalar Claude Code",
+  "Install Codex": "Instalar Codex",
+  "Install Cursor": "Instalar Cursor",
+  "Install Antigravity": "Instalar Antigravity",
+  "Install Grok": "Instalar Grok",
 };

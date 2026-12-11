@@ -184,6 +184,11 @@ export function startApp(): void {
     { id: 'view.terminal', label: 'Terminal', icon: 'terminal', keys: ['Mod+`'], checked: () => dock.isOpen(), run: () => dock.toggle() },
     { id: 'view.new_terminal', label: 'New Terminal', icon: 'terminal', run: () => void dock.newTerminal() },
     { id: 'view.claude_code', label: 'Claude Code', icon: 'agent', keys: ['Mod+Shift+`'], run: () => void dock.show('claude') },
+    { id: 'view.install_claude', label: 'Install Claude Code', icon: 'agent', run: () => void dock.install('claude') },
+    { id: 'view.install_codex', label: 'Install Codex', icon: 'agent', run: () => void dock.install('codex') },
+    { id: 'view.install_cursor', label: 'Install Cursor', icon: 'agent', run: () => void dock.install('cursor') },
+    { id: 'view.install_antigravity', label: 'Install Antigravity', icon: 'agent', run: () => void dock.install('antigravity') },
+    { id: 'view.install_grok', label: 'Install Grok', icon: 'agent', run: () => void dock.install('grok') },
   );
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || anyDialogOpen() || e.code !== 'Backquote' || !e.shiftKey || e.altKey || !(isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;

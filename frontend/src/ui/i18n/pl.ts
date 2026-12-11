@@ -2047,4 +2047,9 @@ export const pl: Record<string, string> = {
   "This file already exists": "Ten plik już istnieje",
   "Third-party notices": "Informacje o oprogramowaniu innych firm",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Nie udało się wczytać informacji. Plik THIRD-PARTY-NOTICES.txt obok aplikacji zawiera ten sam tekst.",
+  "Install Claude Code": "Zainstaluj Claude Code",
+  "Install Codex": "Zainstaluj Codex",
+  "Install Cursor": "Zainstaluj Cursor",
+  "Install Antigravity": "Zainstaluj Antigravity",
+  "Install Grok": "Zainstaluj Grok",
 };

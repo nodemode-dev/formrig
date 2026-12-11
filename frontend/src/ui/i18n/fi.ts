@@ -1967,4 +1967,9 @@ export const fi: Record<string, string> = {
   "This file already exists": "Tämä tiedosto on jo olemassa",
   "Third-party notices": "Kolmansien osapuolten ilmoitukset",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Ilmoituksia ei voitu ladata. Sovelluksen vieressä oleva THIRD-PARTY-NOTICES.txt sisältää saman tekstin.",
+  "Install Claude Code": "Asenna Claude Code",
+  "Install Codex": "Asenna Codex",
+  "Install Cursor": "Asenna Cursor",
+  "Install Antigravity": "Asenna Antigravity",
+  "Install Grok": "Asenna Grok",
 };

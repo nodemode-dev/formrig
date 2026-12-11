@@ -2047,4 +2047,9 @@ export const srLatn: Record<string, string> = {
   "This file already exists": "Ova datoteka već postoji",
   "Third-party notices": "Obaveštenja trećih strana",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Obaveštenja nije moguće učitati. Datoteka THIRD-PARTY-NOTICES.txt pored aplikacije sadrži isti tekst.",
+  "Install Claude Code": "Instaliraj Claude Code",
+  "Install Codex": "Instaliraj Codex",
+  "Install Cursor": "Instaliraj Cursor",
+  "Install Antigravity": "Instaliraj Antigravity",
+  "Install Grok": "Instaliraj Grok",
 };

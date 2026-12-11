@@ -2167,4 +2167,9 @@ export const ar: Record<string, string> = {
   "This file already exists": "هذا الملف موجود بالفعل",
   "Third-party notices": "إشعارات الجهات الخارجية",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "تعذر تحميل الإشعارات. يحتوي الملف THIRD-PARTY-NOTICES.txt بجانب التطبيق على النص نفسه.",
+  "Install Claude Code": "تثبيت Claude Code",
+  "Install Codex": "تثبيت Codex",
+  "Install Cursor": "تثبيت Cursor",
+  "Install Antigravity": "تثبيت Antigravity",
+  "Install Grok": "تثبيت Grok",
 };

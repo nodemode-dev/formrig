@@ -1967,4 +1967,9 @@ export const zhTW: Record<string, string> = {
   "This file already exists": "此檔案已存在",
   "Third-party notices": "第三方聲明",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "無法載入聲明。應用程式旁的 THIRD-PARTY-NOTICES.txt 包含相同的內容。",
+  "Install Claude Code": "安裝 Claude Code",
+  "Install Codex": "安裝 Codex",
+  "Install Cursor": "安裝 Cursor",
+  "Install Antigravity": "安裝 Antigravity",
+  "Install Grok": "安裝 Grok",
 };

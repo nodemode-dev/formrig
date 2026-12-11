@@ -75,6 +75,10 @@ class AgentBody(SizeBody):
     pass
 
 
+class InstallBody(SizeBody):
+    kind: str = Field(..., max_length=40)
+
+
 def _session(sid: str) -> terminal.Session:
     try:
         return terminal.get(sid)
@@ -166,6 +170,20 @@ async def agent_open(kind: str, body: AgentBody) -> dict:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"{agent_programs.PROGRAMS[kind]['title']} could not start: {exc}") from None
+
+
+@router.post("/agents/install", dependencies=[Depends(require_window)])
+async def agents_install(body: InstallBody) -> dict:
+    if body.kind not in agent_programs.TITLES:
+        raise HTTPException(status_code=404, detail="There is no such agent program.")
+    _pty()
+    terminal.bind(asyncio.get_running_loop())
+    try:
+        return agent_programs.install_tab(body.kind, body.cols, body.rows)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"The installer for {agent_programs.TITLES[body.kind]} could not start: {exc}") from None
 
 
 @router.websocket("/terminal/{sid}/stream")

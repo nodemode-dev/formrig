@@ -2,6 +2,12 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-11 · v0.16.0 (Install buttons: routers/terminal.py, services/agent_programs.py, services/terminal.py)
+
+- `POST /api/agents/install {kind, cols, rows}` (window key, like every dock route) opens a shell tab titled "Install <Program>" in the home folder running `agent_lookup.install_argv(kind)`: PowerShell with the maker's line on Windows, the login shell with `-l -c` elsewhere. The tab shows `$ <line>` first (`terminal.show`, which keeps it in the scrollback too). A kind outside the five is a 404, a kind with no line for this system a 404 with the reason, and a start failure a 500. A running install tab for the same program is returned instead of a second one.
+- When the install tab's program ends (or the tab is closed), `agent_programs.reset` makes the finder and both status caches forget what they found, so the dock's next `agentStatus()` looks again and opens the program it now finds.
+- Removed code: none.
+
 ## 2026-12-11 · v0.16.0 (the shell tab on Windows: services/terminal.py)
 
 - The shell tab on Windows started `COMSPEC` as it stood, so a quoted value (`"C:\Windows\system32\cmd.exe"`) or one naming a missing file failed to start. `windows_shell()` gives the person's shell as a list of words: `COMSPEC` with surrounding quotes taken off when it names a file, else Windows PowerShell under `SystemRoot`, else the system's `cmd.exe`. The tab's folder, spaced or not, is pywinpty's own `cwd` argument; the app adds no words for cmd.exe to read.

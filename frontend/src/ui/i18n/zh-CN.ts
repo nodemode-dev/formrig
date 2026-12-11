@@ -1967,4 +1967,9 @@ export const zhCN: Record<string, string> = {
   "This file already exists": "此文件已存在",
   "Third-party notices": "第三方声明",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "无法加载声明。应用旁边的 THIRD-PARTY-NOTICES.txt 包含相同的文本。",
+  "Install Claude Code": "安装 Claude Code",
+  "Install Codex": "安装 Codex",
+  "Install Cursor": "安装 Cursor",
+  "Install Antigravity": "安装 Antigravity",
+  "Install Grok": "安装 Grok",
 };

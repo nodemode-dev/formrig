@@ -2047,4 +2047,9 @@ export const uk: Record<string, string> = {
   "This file already exists": "Цей файл уже існує",
   "Third-party notices": "Повідомлення про стороннє ПЗ",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Не вдалося завантажити повідомлення. Той самий текст є у файлі THIRD-PARTY-NOTICES.txt поруч із застосунком.",
+  "Install Claude Code": "Встановити Claude Code",
+  "Install Codex": "Встановити Codex",
+  "Install Cursor": "Встановити Cursor",
+  "Install Antigravity": "Встановити Antigravity",
+  "Install Grok": "Встановити Grok",
 };

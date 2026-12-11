@@ -1967,4 +1967,9 @@ export const el: Record<string, string> = {
   "This file already exists": "Αυτό το αρχείο υπάρχει ήδη",
   "Third-party notices": "Σημειώσεις τρίτων",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Δεν ήταν δυνατή η φόρτωση των σημειώσεων. Το THIRD-PARTY-NOTICES.txt δίπλα στην εφαρμογή περιέχει το ίδιο κείμενο.",
+  "Install Claude Code": "Εγκατάσταση Claude Code",
+  "Install Codex": "Εγκατάσταση Codex",
+  "Install Cursor": "Εγκατάσταση Cursor",
+  "Install Antigravity": "Εγκατάσταση Antigravity",
+  "Install Grok": "Εγκατάσταση Grok",
 };

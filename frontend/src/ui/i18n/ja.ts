@@ -1967,4 +1967,9 @@ export const ja: Record<string, string> = {
   "This file already exists": "このファイルは既に存在します",
   "Third-party notices": "サードパーティの通知",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "通知を読み込めませんでした。アプリの横にある THIRD-PARTY-NOTICES.txt に同じ内容があります。",
+  "Install Claude Code": "Claude Codeをインストール",
+  "Install Codex": "Codexをインストール",
+  "Install Cursor": "Cursorをインストール",
+  "Install Antigravity": "Antigravityをインストール",
+  "Install Grok": "Grokをインストール",
 };

@@ -1967,4 +1967,9 @@ export const sv: Record<string, string> = {
   "This file already exists": "Den här filen finns redan",
   "Third-party notices": "Meddelanden från tredje part",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Meddelandena kunde inte läsas in. THIRD-PARTY-NOTICES.txt bredvid appen innehåller samma text.",
+  "Install Claude Code": "Installera Claude Code",
+  "Install Codex": "Installera Codex",
+  "Install Cursor": "Installera Cursor",
+  "Install Antigravity": "Installera Antigravity",
+  "Install Grok": "Installera Grok",
 };

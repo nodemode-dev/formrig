@@ -1967,4 +1967,9 @@ export const hu: Record<string, string> = {
   "This file already exists": "Ez a fájl már létezik",
   "Third-party notices": "Harmadik féltől származó közlemények",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "A közleményeket nem sikerült betölteni. Az alkalmazás mellett lévő THIRD-PARTY-NOTICES.txt ugyanezt a szöveget tartalmazza.",
+  "Install Claude Code": "Claude Code telepítése",
+  "Install Codex": "Codex telepítése",
+  "Install Cursor": "Cursor telepítése",
+  "Install Antigravity": "Antigravity telepítése",
+  "Install Grok": "Grok telepítése",
 };

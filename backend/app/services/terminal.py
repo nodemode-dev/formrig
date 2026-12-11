@@ -176,6 +176,12 @@ def restart(sid: str) -> Session:
     return session
 
 
+def show(sid: str, text: str) -> None:
+    session = get(sid)
+    session.keep(text)
+    _send(session, text)
+
+
 def write(sid: str, data: str) -> None:
     session = get(sid)
     if session.proc is not None and session.alive:

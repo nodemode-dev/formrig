@@ -1967,4 +1967,9 @@ export const hi: Record<string, string> = {
   "This file already exists": "यह फ़ाइल पहले से मौजूद है",
   "Third-party notices": "तृतीय-पक्ष सूचनाएँ",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "सूचनाएँ लोड नहीं हो सकीं। ऐप के पास मौजूद THIRD-PARTY-NOTICES.txt में यही पाठ है।",
+  "Install Claude Code": "Claude Code इंस्टॉल करें",
+  "Install Codex": "Codex इंस्टॉल करें",
+  "Install Cursor": "Cursor इंस्टॉल करें",
+  "Install Antigravity": "Antigravity इंस्टॉल करें",
+  "Install Grok": "Grok इंस्टॉल करें",
 };

@@ -1967,4 +1967,9 @@ export const tr: Record<string, string> = {
   "This file already exists": "Bu dosya zaten var",
   "Third-party notices": "Üçüncü taraf bildirimleri",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Bildirimler yüklenemedi. Uygulamanın yanındaki THIRD-PARTY-NOTICES.txt aynı metni içerir.",
+  "Install Claude Code": "Claude Code uygulamasını kur",
+  "Install Codex": "Codex uygulamasını kur",
+  "Install Cursor": "Cursor uygulamasını kur",
+  "Install Antigravity": "Antigravity uygulamasını kur",
+  "Install Grok": "Grok uygulamasını kur",
 };

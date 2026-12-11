@@ -1967,4 +1967,9 @@ export const id: Record<string, string> = {
   "This file already exists": "File ini sudah ada",
   "Third-party notices": "Pemberitahuan pihak ketiga",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "Pemberitahuan tidak dapat dimuat. THIRD-PARTY-NOTICES.txt di samping aplikasi berisi teks yang sama.",
+  "Install Claude Code": "Instal Claude Code",
+  "Install Codex": "Instal Codex",
+  "Install Cursor": "Instal Cursor",
+  "Install Antigravity": "Instal Antigravity",
+  "Install Grok": "Instal Grok",
 };

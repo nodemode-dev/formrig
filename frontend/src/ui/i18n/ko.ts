@@ -1967,4 +1967,9 @@ export const ko: Record<string, string> = {
   "This file already exists": "이 파일이 이미 있습니다",
   "Third-party notices": "타사 고지",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "고지를 불러올 수 없습니다. 앱 옆의 THIRD-PARTY-NOTICES.txt에 같은 내용이 있습니다.",
+  "Install Claude Code": "Claude Code 설치",
+  "Install Codex": "Codex 설치",
+  "Install Cursor": "Cursor 설치",
+  "Install Antigravity": "Antigravity 설치",
+  "Install Grok": "Grok 설치",
 };

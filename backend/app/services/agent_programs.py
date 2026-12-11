@@ -2,6 +2,7 @@ import json
 import os
 import secrets
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -16,6 +17,7 @@ PROGRAMS = {
     "grok": {"title": "Grok", "install": agent_lookup.install("grok"), "config": ("", ".mcp.json")},
 }
 OWN_FOLDER = ("antigravity", "grok")
+TITLES = {"claude": "Claude Code", **{kind: program["title"] for kind, program in PROGRAMS.items()}}
 TAB_ENTRY = claude_code.TAB_ENTRY
 TAB_MARK = "FORMRIG_TAB"
 _cache: dict = {"at": 0.0, "value": None}
@@ -154,3 +156,32 @@ def open_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
     if own:
         session.on_close.append(lambda: remove_tab_entry(own, mark, kind))
     return session.describe() | {"mcpConfig": wrote}
+
+
+def reset() -> None:
+    agent_lookup.forget()
+    _cache["value"] = None
+    claude_code._cache["value"] = None
+
+
+def _forget_when_done(session: terminal.Session) -> None:
+    def wait() -> None:
+        while session.alive and session.id in terminal.SESSIONS:
+            time.sleep(1.0)
+        reset()
+    threading.Thread(target=wait, name=f"install-{session.id}", daemon=True).start()
+
+
+def install_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
+    title = f"Install {TITLES[kind]}"
+    line = agent_lookup.install(kind)
+    running = next((s for s in terminal.SESSIONS.values() if s.kind == "shell" and s.alive and s.title == title), None)
+    if running is not None:
+        return running.describe() | {"install": line}
+    words = agent_lookup.install_argv(kind)
+    if not words:
+        raise LookupError(f"FormRig has no install command for {TITLES[kind]} on this computer.")
+    session = terminal.open_session(str(Path.home()), cols, rows, title, words, terminal.base_env(), "shell")
+    terminal.show(session.id, f"$ {line}\r\n")
+    _forget_when_done(session)
+    return session.describe() | {"install": line}

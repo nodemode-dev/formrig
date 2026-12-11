@@ -1967,4 +1967,9 @@ export const th: Record<string, string> = {
   "This file already exists": "มีไฟล์นี้อยู่แล้ว",
   "Third-party notices": "ประกาศของบุคคลที่สาม",
   "The notices could not be loaded. THIRD-PARTY-NOTICES.txt beside the app holds the same text.": "ไม่สามารถโหลดประกาศได้ ไฟล์ THIRD-PARTY-NOTICES.txt ที่อยู่ข้างแอปมีข้อความเดียวกัน",
+  "Install Claude Code": "ติดตั้ง Claude Code",
+  "Install Codex": "ติดตั้ง Codex",
+  "Install Cursor": "ติดตั้ง Cursor",
+  "Install Antigravity": "ติดตั้ง Antigravity",
+  "Install Grok": "ติดตั้ง Grok",
 };
