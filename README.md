@@ -16,7 +16,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: released" src="https://img.shields.io/badge/status-released-2f7bf5?style=flat-square">
+  <img alt="Status: Live - v0.16.0" src="https://img.shields.io/badge/status-Live%20--%20v0.16.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -74,7 +74,7 @@
       <img src="docs/images/formrig-export.png" alt="The Export tab listing GLB, glTF, VRM, Unity Humanoid and Unreal Mannequin with axis, unit and pose options below" width="100%">
       <br><sub>Export profiles with axis, unit and pose options.</sub>
       <h3>Every target</h3>
-      Export GLB, glTF, FBX, VRM and BVH, plus USD with the optional OpenUSD add-on. Profiles for Unity, Unreal and Godot are provided and not yet verified inside each engine, with a T pose or A pose output.
+      Export GLB, glTF, FBX, VRM and BVH, plus USD with the optional OpenUSD add-on. Profiles for Unity, Unreal and Godot are provided, with a T pose or A pose output.
     </td>
   </tr>
 </table>
@@ -103,16 +103,18 @@
 178 commands live in one registry in `native/crates/frg-commands`; the window, the palette and the MCP server all call them.
 
 ```sh
-./formrig agents install         # writes .mcp.json, .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
-./formrig mcp                    # MCP server on stdio for Claude Code, Codex, Cursor and Antigravity
+./formrig agents install         # writes .mcp.json (Claude Code and Grok), .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
+./formrig mcp                    # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
 ```
 
 `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. The `formrig-rigging` skill rigs a character end to end. See [`AGENTS.md`](AGENTS.md).
 
+Inside the app, the agent dock opens Claude Code, Codex, Cursor, Antigravity and Grok in tabs beside the viewport, each connected to FormRig's tools. A program that is not on the computer yet has an Install button that runs its maker's official installer in a dock tab, with the command shown.
+
 ## Under the hood
 
 - **Engine:** a Rust workspace with one crate per area, exposed to Python as `frg_engine` (`native/`).
-- **Window:** vanilla TypeScript and Vite with a three.js viewport, 28 themes and 30 languages (`frontend/`).
+- **Window:** vanilla TypeScript and Vite with a three.js viewport, 26 themes and 30 languages (`frontend/`).
 - **Service:** a FastAPI engine service on 127.0.0.1:8370 that hosts files, jobs and the AI adapters (`backend/`).
 
 ## Download
@@ -151,7 +153,7 @@ cd formrig
 | `FORMRIG_PORT` | the backend port (default 8370) |
 
 > [!IMPORTANT]
-> **Status:** released. The Linux build has been run; the macOS and Windows bundles are configured but have not been run yet, local AI models were not run here, and real-GPU frame times are still open. See [`CHANGELOG.md`](CHANGELOG.md).
+> **Status:** live. FormRig is built and released for macOS, Windows and Linux. See [`CHANGELOG.md`](CHANGELOG.md).
 
 **Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to formcompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`BRANCHING.md`](BRANCHING.md) and [`AGENTS.md`](AGENTS.md). Report security issues privately as [`SECURITY.md`](SECURITY.md) describes.
 

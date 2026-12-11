@@ -86,7 +86,7 @@ On macOS the freeze is a one-folder build. When `APPLE_SIGNING_IDENTITY` is set,
 | `windows` | windows-latest | msi and NSIS exe |
 | `linux` | ubuntu-22.04 | AppImage and deb |
 
-Each upload carries a `SHA256SUMS` file. No secret is needed. Without a certificate the macOS app is ad-hoc signed; with an `APPLE_CERTIFICATE` secret it is signed with that identity, and with `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` as well it is notarised. The Windows bundles are unsigned. The workflow parses and passes `actionlint`, and its plan step was run for every target, a list and an unknown name, but it has not been run on GitHub: the first run is yours.
+Each upload carries a `SHA256SUMS` file. No secret is needed. Without a certificate the macOS app is ad-hoc signed; with an `APPLE_CERTIFICATE` secret it is signed with that identity, and with `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` as well it is notarised. The Windows bundles are unsigned. Published releases are built by formcompiler, as [BRANCHING.md](https://github.com/nodemode-dev/formrig/blob/main/BRANCHING.md) describes.
 
 ## Optional add-ons
 
