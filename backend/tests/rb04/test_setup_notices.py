@@ -145,4 +145,4 @@ def test_every_crate_in_the_shipped_notices_carries_a_licence_text():
     bare = [s.name for s in listed if s.kind == "crate" and not s.files]
     assert bare == []
     selectors = next(s for s in listed if s.kind == "crate" and s.name == "selectors")
-    assert "licenses/crates/selectors-0.38.0" in selectors.note and "reconstructed" in selectors.note
+    assert "licenses/crates/selectors-0.41.0" in selectors.note and "reconstructed" in selectors.note
