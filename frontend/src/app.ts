@@ -179,7 +179,7 @@ export function startApp(): void {
   );
 
   reserveDock();
-  const assistantTab: DockAppTab = { id: ASSISTANT.id, label: ASSISTANT.label, icon: icon('agent', 16), mount: (host) => mountAssistant(host, commands, menus, () => settings.show('Providers')) };
+  const assistantTab: DockAppTab = { id: ASSISTANT.id, label: t(ASSISTANT.label), icon: icon('agent', 16), mount: (host) => mountAssistant(host, commands, menus, () => settings.show('Providers')) };
   const ownTabs = onAndroid()
     ? [assistantTab, { id: TERMUX.id, label: TERMUX.label, icon: icon('terminal', 16), mount: mountTermux }, { id: OLLAMA.id, label: OLLAMA.label, icon: icon('agent', 16), mount: (host: HTMLElement) => mountOllama(host, () => settings.show('Providers')) }]
     : [assistantTab];
@@ -208,7 +208,7 @@ export function startApp(): void {
     { id: 'view.install_grok', label: 'Install Grok Build', icon: 'agent', run: () => void dock.install('grok') },
     { id: 'view.install_opencode', label: 'Install OpenCode', icon: 'agent', run: () => void dock.install('opencode') },
     { id: 'view.install_ollama', label: 'Install Ollama', icon: 'agent', run: () => void dock.install('ollama') },
-    { id: 'app.assistant', label: 'Assistant', icon: 'agent', description: "Open the Assistant in the agent dock: it runs FormRig's own commands with the provider chosen in Preferences, Providers.", run: () => showOwnTab(ASSISTANT.label) },
+    { id: 'app.assistant', label: 'Assistant', icon: 'agent', description: "Open the Assistant in the agent dock: it runs FormRig's own commands with the provider chosen in Preferences, Providers.", run: () => showOwnTab(assistantTab.label) },
   );
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || anyDialogOpen() || e.code !== 'Backquote' || !e.shiftKey || e.altKey || !(isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;

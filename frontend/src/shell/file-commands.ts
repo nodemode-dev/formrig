@@ -14,8 +14,9 @@ import { toast } from '../ui/toast';
 function offerDevice(path: string): void {
   if (!onAndroid()) return;
   const name = path.split(/[\\/]/).pop() ?? path;
-  toast(`${name} is kept in FormRig's own storage on this device.`, 'info', { actions: [{ label: 'Save to device...', run: () => {
-    void saveToDevice(path).then((label) => toast(label ? `Saved to ${label}` : `${name} was not saved to the device.`, label ? 'info' : 'error'));
+  const fill = (text: string, key: string, value: string): string => text.split(`{${key}}`).join(value);
+  toast(fill(t("{name} is kept in FormRig's own storage on this device."), 'name', name), 'info', { actions: [{ label: t('Save to device...'), run: () => {
+    void saveToDevice(path).then((label) => toast(label ? fill(t('Saved to {place}'), 'place', label) : fill(t('{name} was not saved to the device.'), 'name', name), label ? 'info' : 'error'));
   } }] });
 }
 

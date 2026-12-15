@@ -1,27 +1,30 @@
 import { activeProvider, heldProviders, listModels, saveKey, saveProviders, watchProviders, type Provider, type ProvidersView } from '../engine/providers';
 import { el, escapeHtml, q, setClass, setDisabled, setHidden, setText, setValue } from './dom';
+import { t } from './i18n';
 import { toast } from './toast';
 
-const BODY = `<div class="frg-pv">
-<label class="cv-field cv-toggle-row"><span>Turn the Assistant on</span><span class="cv-toggle"><input type="checkbox" data-pv="assistant" aria-label="Turn the Assistant on"><span class="cv-toggle-track"><span class="cv-toggle-knob"></span></span></span></label>
-<p class="cv-note">The Assistant is a tab of the agent dock (Window, Assistant). You ask it in words and it runs FormRig's own commands, the ones in the menus, in this window, where you see each change and can undo it. It is off until you turn it on here, and it uses the provider below.</p>
-<label class="cv-field"><span>Provider</span><select class="cv-input" data-pv="active" aria-label="Provider"></select></label>
-<label class="cv-field" data-row="name"><span>Name</span><input class="cv-input" type="text" spellcheck="false" autocomplete="off" data-pv="name" aria-label="Provider name"></label>
-<label class="cv-field"><span>Address</span><input class="cv-input" type="text" spellcheck="false" autocomplete="off" data-pv="base" aria-label="Provider address"></label>
-<label class="cv-field"><span>Model</span><input class="cv-input" type="text" spellcheck="false" autocomplete="off" list="frg-pv-models" data-pv="model" aria-label="Model"></label>
+const fill = (text: string, name: string, value: string): string => text.split(`{${name}}`).join(value);
+
+const body = (): string => `<div class="frg-pv">
+<label class="cv-field cv-toggle-row"><span>${escapeHtml(t('Turn the Assistant on'))}</span><span class="cv-toggle"><input type="checkbox" data-pv="assistant" aria-label="${escapeHtml(t('Turn the Assistant on'))}"><span class="cv-toggle-track"><span class="cv-toggle-knob"></span></span></span></label>
+<p class="cv-note">${escapeHtml(t("The Assistant is a tab of the agent dock (Window, Assistant). You ask it in words and it runs FormRig's own commands, the ones in the menus, in this window, where you see each change and can undo it. It is off until you turn it on here, and it uses the provider below."))}</p>
+<label class="cv-field"><span>${escapeHtml(t('Provider'))}</span><select class="cv-input" data-pv="active" aria-label="${escapeHtml(t('Provider'))}"></select></label>
+<label class="cv-field" data-row="name"><span>${escapeHtml(t('Name'))}</span><input class="cv-input" type="text" spellcheck="false" autocomplete="off" data-pv="name" aria-label="${escapeHtml(t('Provider name'))}"></label>
+<label class="cv-field"><span>${escapeHtml(t('Address'))}</span><input class="cv-input" type="text" spellcheck="false" autocomplete="off" data-pv="base" aria-label="${escapeHtml(t('Provider address'))}"></label>
+<label class="cv-field"><span>${escapeHtml(t('Model'))}</span><input class="cv-input" type="text" spellcheck="false" autocomplete="off" list="frg-pv-models" data-pv="model" aria-label="${escapeHtml(t('Model'))}"></label>
 <datalist id="frg-pv-models"></datalist>
-<div class="cv-field"><span class="cv-note" data-note="models">&nbsp;</span><span class="frg-pv-acts"><button class="cv-btn" type="button" data-act="models">List models</button></span></div>
-<label class="cv-field"><span>Key</span><input class="cv-input" type="password" spellcheck="false" autocomplete="off" placeholder="Paste a key" data-pv="key" aria-label="Key"></label>
-<div class="cv-field"><span class="cv-note" data-note="key">&nbsp;</span><span class="frg-pv-acts"><button class="cv-btn" type="button" data-act="key">Save key</button><button class="cv-btn" type="button" data-act="clear">Clear</button></span></div>
-<div class="frg-pv-acts"><button class="cv-btn" type="button" data-act="add">Add your own provider</button><button class="cv-btn" type="button" data-act="remove">Remove this provider</button></div>
+<div class="cv-field"><span class="cv-note" data-note="models">&nbsp;</span><span class="frg-pv-acts"><button class="cv-btn" type="button" data-act="models">${escapeHtml(t('List models'))}</button></span></div>
+<label class="cv-field"><span>${escapeHtml(t('Key'))}</span><input class="cv-input" type="password" spellcheck="false" autocomplete="off" placeholder="${escapeHtml(t('Paste a key'))}" data-pv="key" aria-label="${escapeHtml(t('Key'))}"></label>
+<div class="cv-field"><span class="cv-note" data-note="key">&nbsp;</span><span class="frg-pv-acts"><button class="cv-btn" type="button" data-act="key">${escapeHtml(t('Save key'))}</button><button class="cv-btn" type="button" data-act="clear">${escapeHtml(t('Clear'))}</button></span></div>
+<div class="frg-pv-acts"><button class="cv-btn" type="button" data-act="add">${escapeHtml(t('Add your own provider'))}</button><button class="cv-btn" type="button" data-act="remove">${escapeHtml(t('Remove this provider'))}</button></div>
 <p class="cv-note" data-note="kept">&nbsp;</p>
-<p class="cv-note">OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio are ready to use; your own is any OpenAI-compatible address, with a key and a model typed or picked from its list. Ollama and LM Studio run on this device or your network and usually need no key. With Local only on, only a provider on this device is reached.</p>
+<p class="cv-note">${escapeHtml(t('OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio are ready to use; your own is any OpenAI-compatible address, with a key and a model typed or picked from its list. Ollama and LM Studio run on this device or your network and usually need no key. With Local only on, only a provider on this device is reached.'))}</p>
 </div>`;
 
-const message = (err: unknown): string => (err instanceof Error ? err.message : 'Something went wrong');
+const message = (err: unknown): string => (err instanceof Error ? err.message : t('Something went wrong'));
 
 export function providersSection(): HTMLElement {
-  const host = el(BODY);
+  const host = el(body());
   const pick = <T extends HTMLElement>(sel: string): T => q<T>(host, sel);
   const assistant = pick<HTMLInputElement>('[data-pv="assistant"]');
   const active = pick<HTMLSelectElement>('[data-pv="active"]');
@@ -60,7 +63,8 @@ export function providersSection(): HTMLElement {
     setHidden(nameRow, p.kind !== 'custom');
     setHidden(remove, p.kind !== 'custom');
     const k = v.keys.find((x) => x.id === p.id);
-    setText(keyNote, k?.error ? k.error : k?.present ? `A key is kept${k.last4 ? `, ending ${k.last4}` : ''}. It is sent only to ${p.base_url || 'this provider'}.` : local ? 'No key: a server on your device or network usually needs none.' : 'No key yet. Paste it here and press Save key.');
+    const to = p.base_url || t('this provider');
+    setText(keyNote, k?.error ? k.error : k?.present ? (k.last4 ? fill(fill(t('A key is kept, ending {last4}. It is sent only to {address}.'), 'last4', k.last4), 'address', to) : fill(t('A key is kept. It is sent only to {address}.'), 'address', to)) : local ? t('No key: a server on your device or network usually needs none.') : t('No key yet. Paste it here and press Save key.'));
   };
 
   const run = async (step: () => Promise<ProvidersView>): Promise<void> => {
@@ -103,16 +107,16 @@ export function providersSection(): HTMLElement {
       let n = 1;
       while (v.providers.list.some((x) => x.id === `custom-${n}`)) n += 1;
       const id = `custom-${n}`;
-      void change({ active: id, list: [...v.providers.list, { id, kind: 'custom', name: `My provider ${n}`, base_url: '', model: '', key_ref: `provider:${id}` }] });
+      void change({ active: id, list: [...v.providers.list, { id, kind: 'custom', name: fill(t('My provider {n}'), 'n', String(n)), base_url: '', model: '', key_ref: `provider:${id}` }] });
     } else if (act === 'remove' && p.kind === 'custom') {
       void saveKey(p.id, '').catch(() => undefined).then(() => change({ active: 'opencode-zen', list: v.providers.list.filter((x) => x.id !== p.id) }));
     } else if (act === 'models') {
       setDisabled(b, true);
-      setText(modelsNote, 'Asking...');
+      setText(modelsNote, t('Asking...'));
       listModels(p.id)
         .then((rows) => {
           models.innerHTML = rows.map((m) => `<option value="${escapeHtml(m.id)}"></option>`).join('');
-          setText(modelsNote, rows.length ? `${p.name} offers ${rows.length} models: pick one in Model.` : `${p.name} listed no models; type one in Model.`);
+          setText(modelsNote, rows.length ? fill(fill(t('{name} offers {n} models: pick one in Model.'), 'name', p.name), 'n', String(rows.length)) : fill(t('{name} listed no models; type one in Model.'), 'name', p.name));
           if (rows.length) model.focus();
         })
         .catch((err: unknown) => { setText(modelsNote, message(err)); })

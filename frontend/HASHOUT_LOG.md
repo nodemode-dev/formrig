@@ -584,7 +584,7 @@ The Home side panel already had FormDeck's header layout (`fd-home-brand`: the m
 - kind: rationale
 - logged: v0.17.0 · 2026-12-15
 
-`GET /api/gof` now says whether FormCraft, FormFabric and FormSurface are installed through FormPortal (read with the engine's `formportal_paths.py`, so a custom apps folder counts). When a target is neither running nor installed, the second line of the send pane names that instead of only "not running". The new line is English for now; see the note on new text below.
+`GET /api/gof` now says whether FormCraft, FormFabric and FormSurface are installed through FormPortal (read with the engine's `formportal_paths.py`, so a custom apps folder counts). When a target is neither running nor installed, the second line of the send pane names that instead of only "not running". The new line goes through `t()` like the others; see the note on translations below.
 
 ## v0.17.0 · Providers and the Assistant
 
@@ -596,7 +596,7 @@ Preferences gains a Providers section: the Assistant switch (off by default), th
 
 The Assistant is an app tab of the shared dock (`own` tabs, so the hash-locked dock module is unchanged) and Window, Assistant (`app.assistant`) opens it. Its tools are the window's own commands: every command in the menus (flattened, submenus named "Menu, Submenu") plus the engine's catalogue commands without required inputs, minus Exit, the palette, Preferences, the terminal and the Assistant itself; a tool name is the command id with `.` written as `_`. The window runs each call through `commands.run`, so a blocked command answers "is not possible now" and nothing else happens; at most 12 rounds per question.
 
-New text from this sprint (Providers, the Assistant, Android and titlebar notes) is English and not passed through `t()`: `./formrig i18n check` stays clean, and the strings wait for the next translation round.
+New text from this sprint (Providers, the Assistant, the Termux and Ollama tabs, the Android notes and the save-to-device notice, the titlebar setting, the new Install commands and the Send to line) goes through `t()`, with `{name}`-style placeholders filled after translation. All 27 parent tables gained 79 keys plus the plural forms of the Ollama model count, appended before the closing brace; es-MX and fr-CA inherit. Keys that reach `t()` through variables and are not seen by `i18n check`: the command labels (Assistant, Install Grok Build, Install OpenCode, Install Ollama, the desktop titlebar command), the Android blocked reason, the Providers section and group names, the titlebar note, and the setup steps and notes that the shared `Termux.kt` returns (the Termux tab passes each through `t()`). The model list count in Preferences is phrased count-neutral in the Slavic tables and Arabic; the Ollama count uses `tn()`. `./formrig i18n check` reports 594/594 for every parent table.
 
 ## v0.17.0 · the titlebar and menus by platform
 

@@ -1,6 +1,7 @@
 import { activeProvider, askAssistant, loadProviders, watchProviders, type ProvidersView } from '../engine/providers';
 import type { Commands } from './commands';
 import { escapeHtml, q, setDisabled, setHidden, setText } from './dom';
+import { t } from './i18n';
 import type { MenuDef, MenuItem } from './menu';
 
 export const ASSISTANT = { id: 'assistant', label: 'Assistant' } as const;
@@ -8,18 +9,19 @@ export const ASSISTANT = { id: 'assistant', label: 'Assistant' } as const;
 const STEPS = 12;
 const KEEP = 80;
 const LEFT_OUT = new Set(['app.exit', 'app.assistant', 'app.palette', 'app.settings', 'app.none', 'view.terminal', 'view.new_terminal', 'view.claude_code']);
+const fill = (text: string, name: string, value: string): string => text.split(`{${name}}`).join(value);
 const T = {
-  off: "The Assistant is off. Turn it on in Preferences, Providers, then ask it here in words: it runs FormRig's own commands, the ones in the menus, and you see each change.",
-  open: 'Open Preferences, Providers',
-  noModel: (name: string) => `${name} has no model chosen yet. Choose one in Preferences, Providers.`,
-  ask: 'Ask the Assistant to do something in FormRig',
-  send: 'Send',
-  working: 'Working...',
-  ran: (label: string) => `Ran ${label}.`,
-  blocked: (label: string) => `${label} is not possible now.`,
-  unknown: (name: string) => `There is no command called ${name}.`,
-  done: 'Done.',
-  tooLong: 'Stopped after the most steps one question may take; ask again to go on.',
+  off: () => t("The Assistant is off. Turn it on in Preferences, Providers, then ask it here in words: it runs FormRig's own commands, the ones in the menus, and you see each change."),
+  open: () => t('Open Preferences, Providers'),
+  noModel: (name: string) => fill(t('{name} has no model chosen yet. Choose one in Preferences, Providers.'), 'name', name),
+  ask: () => t('Ask the Assistant to do something in FormRig'),
+  send: () => t('Send'),
+  working: () => t('Working...'),
+  ran: (label: string) => fill(t('Ran {label}.'), 'label', t(label)),
+  blocked: (label: string) => fill(t('{label} is not possible now.'), 'label', t(label)),
+  unknown: (name: string) => fill(t('There is no command called {name}.'), 'name', name),
+  done: () => t('Done.'),
+  tooLong: () => t('Stopped after the most steps one question may take; ask again to go on.'),
 };
 
 const toolName = (id: string): string => id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
@@ -49,14 +51,14 @@ function commandTools(commands: Commands, menus: () => MenuDef[]): { ids: Map<st
   return { ids, specs };
 }
 
-const say = (err: unknown): string => (err instanceof Error ? err.message : 'Something went wrong');
+const say = (err: unknown): string => (err instanceof Error ? err.message : t('Something went wrong'));
 
 export function mountAssistant(host: HTMLElement, commands: Commands, menus: () => MenuDef[], openSettings: () => void): () => void {
   host.innerHTML = `<div class="frg-assist">
 <p class="frg-assist-using cv-note" aria-live="polite">&nbsp;</p>
-<div class="frg-assist-off" hidden><p class="cv-note">${escapeHtml(T.off)}</p><button class="cv-btn" type="button" data-act="prefs">${escapeHtml(T.open)}</button></div>
+<div class="frg-assist-off" hidden><p class="cv-note">${escapeHtml(T.off())}</p><button class="cv-btn" type="button" data-act="prefs">${escapeHtml(T.open())}</button></div>
 <ol class="frg-assist-log" aria-live="polite"></ol>
-<form class="frg-assist-ask"><textarea class="cv-input" rows="2" spellcheck="true" aria-label="${escapeHtml(T.ask)}" placeholder="${escapeHtml(T.ask)}"></textarea><button class="cv-btn cv-btn-primary" type="submit">${escapeHtml(T.send)}</button></form>
+<form class="frg-assist-ask"><textarea class="cv-input" rows="2" spellcheck="true" aria-label="${escapeHtml(T.ask())}" placeholder="${escapeHtml(T.ask())}"></textarea><button class="cv-btn cv-btn-primary" type="submit">${escapeHtml(T.send())}</button></form>
 </div>`;
   const using = q(host, '.frg-assist-using');
   const off = q(host, '.frg-assist-off');
@@ -95,7 +97,7 @@ export function mountAssistant(host: HTMLElement, commands: Commands, menus: () 
     busy = true;
     paintReady();
     line('you', question);
-    const wait = line('it', T.working);
+    const wait = line('it', T.working());
     const { ids, specs } = commandTools(commands, menus);
     try {
       let step = await askAssistant({ question, tools: specs });
@@ -112,7 +114,7 @@ export function mountAssistant(host: HTMLElement, commands: Commands, menus: () 
         await new Promise((done) => requestAnimationFrame(done));
         step = await askAssistant({ session: step.session, results });
       }
-      setText(wait, step.text || (step.calls.length ? T.tooLong : T.done));
+      setText(wait, step.text || (step.calls.length ? T.tooLong() : T.done()));
       wait.title = `${step.provider} · ${step.model}`;
       log.append(wait);
     } catch (err) {

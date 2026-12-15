@@ -112,7 +112,7 @@ export class SettingsDialog extends Dialog {
       });
     });
 
-    const titleBar = checkOf("Use the desktop's titlebar (Linux, next start)", () => desktopTitlebar.desktop, (on) => { void setDesktopTitlebar(on); });
+    const titleBar = checkOf(t("Use the desktop's titlebar (Linux, next start)"), () => desktopTitlebar.desktop, (on) => { void setDesktopTitlebar(on); });
     const paintTitleBar = (): void => { titleBar.set(desktopTitlebar.desktop); titleBar.disable(!desktopTitlebar.setting); };
     paintTitleBar();
     onDesktopTitlebar(paintTitleBar);
