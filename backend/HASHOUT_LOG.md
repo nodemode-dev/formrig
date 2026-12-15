@@ -2,6 +2,15 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-15 · v0.17.0 (providers and the Assistant: services/providers.py, routers/assistant.py, core/prefs.py)
+
+- FormRig had no language model path (its cloud keys are for Tripo, Meshy and Anything World rigging, not models), so C2 is added as for an app without one: the provider setting and an Assistant that runs the window's own commands, off by default.
+- Stored in the engine's `preferences.json` under `providers` (`{active, list}`, each row `{id, kind, name, base_url, model, key_ref}`) and `assistant` (`{enabled}`), written by `prefs.set_sections`; `prefs.update` and its `DEFAULTS` are unchanged, so `local_only` keeps its strict checks. `providers.normalised` keeps every preset, any number of custom rows, ids `[A-Za-z0-9-]{1,48}`, and fills a missing preset back in.
+- The nine presets as CONTRACTS.md C2 (REVISED) gives them: OpenCode at `https://opencode.ai/inference/openai/v1`, its model list at `https://opencode.ai/inference/v1/models`, Anthropic-native models at `https://opencode.ai/inference/anthropic/v1/messages`; a stored `https://opencode.ai/zen/v1` is kept and used as it is. Endpoint per model for OpenCode: `gpt-*` on `/responses`, a model the list marks Anthropic on `/messages`, the rest on `/chat/completions`; Anthropic uses Messages; the others chat completions. Taken from FormAvatar 0.17.0's `providers.py` with its own key code replaced by `services/keys.py` (names `provider:<id>`).
+- Local only applies: a provider at any address but this device's loopback needs Local only off, and says so in the error. A key is sent only to its own provider's address, only over https or to loopback; an error that echoes the key has it replaced with `[key]`.
+- Routes, all behind the window key like the dock's (`require_window`, reads `require_window_read`): `GET/PUT /api/providers`, `POST /api/providers/key` (empty key removes it), `POST /api/providers/models`, `POST /api/providers/answers`, and `POST /api/assistant`, one step of a conversation: the window sends its command list as tools (no arguments) and runs the calls the model asks for itself, then sends the results back with the session id. Eight conversations are kept.
+- Removed code: none.
+
 ## 2026-12-15 · v0.17.0 (keys: services/form_secrets.py, services/keys.py, services/cloud.py, models/host.py, adapters/{tripo,meshy,anything_world})
 
 - `services/form_secrets.py` is `/home/claude/sprint/shared/form_secrets.py` byte for byte (CONTRACTS.md C5, rules a to f); fixes go to the shared copy first. `services/keys.py` is FormRig's only door to it: `start(android_key=None)` configures the store as app id `formrig` with the data folder, then seals every plain `<data>/keys/<name>.key` an earlier FormRig wrote (where no keychain answered) with `migrate_plain` and removes each plain file only after that returned; the empty `keys/` folder goes too. A plain file that cannot be sealed stays and its error is raised when that key is read, never read as "no key".

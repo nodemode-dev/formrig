@@ -23,6 +23,26 @@ def load() -> dict:
     return out
 
 
+SECTIONS = ("providers", "assistant")
+
+
+def section(name: str) -> dict:
+    value = load().get(name) if name in SECTIONS else None
+    return value if isinstance(value, dict) else {}
+
+
+def set_sections(patch: dict[str, dict]) -> None:
+    unknown = sorted(set(patch) - set(SECTIONS))
+    if unknown:
+        raise ValueError(f"unknown section {', '.join(unknown)}")
+    cur = load()
+    cur.update(patch)
+    with _lock:
+        tmp = _path().with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(cur, indent=1))
+        tmp.replace(_path())
+
+
 def update(values: dict[str, Any]) -> dict:
     for key, default in DEFAULTS.items():
         if key in values and values[key] is not None and type(values[key]) is not type(default):
