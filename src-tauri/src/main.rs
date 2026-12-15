@@ -15,6 +15,7 @@ mod reveal;
 #[cfg(target_os = "linux")]
 mod system_wayland;
 mod text_edit;
+mod titlebar;
 mod traffic_lights;
 mod ui_scale;
 mod window_state;
@@ -388,7 +389,9 @@ fn main() {
             desktop_entry_status,
             desktop_entry_set,
             ui_scale::ui_scale_get,
-            ui_scale::ui_scale_set
+            ui_scale::ui_scale_set,
+            titlebar::titlebar_get,
+            titlebar::titlebar_set
         ])
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
@@ -476,7 +479,9 @@ fn main() {
                         .background_color(reveal::BACKGROUND)
                         .inner_size(width, height)
                         .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
+                        .decorations(titlebar::decorated(&handle))
                         .disable_drag_drop_handler()
+                        .initialization_script(format!("window.__FORMRIG_TITLEBAR = {:?};", titlebar::mode(&handle)))
                         .initialization_script(window_script(&url, &token))
                         .on_navigation({
                             let handle = handle.clone();

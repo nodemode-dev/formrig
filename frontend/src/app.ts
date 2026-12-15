@@ -12,7 +12,7 @@ import { language, onLanguage, t } from './ui/i18n';
 import { MenuBar } from './ui/menu';
 import { NativeMenus, textFieldFocused, wantsNativeMenus } from './ui/native-menu';
 import { installNumberFields } from './ui/number-fields';
-import { loadPrefs, PREFS_EVENT, type Prefs } from './ui/prefs';
+import { loadPrefs, type Prefs } from './ui/prefs';
 import { SettingsDialog } from './ui/settings';
 import { ShortcutsDialog, applyShortcuts } from './ui/shortcuts';
 import { applyTheme } from './ui/themes';
@@ -117,10 +117,8 @@ export function startApp(): void {
   });
   const shortcuts = new ShortcutsDialog(commands);
   const about = new AboutDialog();
-  const titlebar = new TitleBar(q(app, '.cv-titlebar'), commands);
-  const captions = new CaptionButtons(q(app, '.cv-titlebar'), () => { try { return localStorage.getItem('formrig.customTitleBar') === '1'; } catch { return false; } });
-  document.addEventListener('frg:title-bar', () => captions.sync());
-  document.addEventListener(PREFS_EVENT, () => captions.sync());
+  new TitleBar(q(app, '.cv-titlebar'), commands);
+  new CaptionButtons(q(app, '.cv-titlebar'));
 
   const menus = () => buildMenus(commands, () => session.items().length);
   const palette = new CommandPalette(commands, menus);

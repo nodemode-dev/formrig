@@ -1,3 +1,4 @@
+import { brandMark } from '../ui/brand';
 import { el } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { t } from '../ui/i18n';
@@ -7,6 +8,7 @@ import type { Commands } from '../ui/commands';
 export class TitleBar {
   constructor(readonly header: HTMLElement, private readonly commands: Commands) {
     header.insertAdjacentHTML('beforeend',
+      `<span class="cv-tb-icon" aria-hidden="true">${brandMark(18)}</span>` +
       '<nav class="cv-menubar" aria-label="Main menu"></nav>' +
       '<div class="cv-tb-doc"></div>' +
       '<div class="cv-tb-app">FormRig</div>' +

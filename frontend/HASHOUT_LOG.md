@@ -597,3 +597,15 @@ Preferences gains a Providers section: the Assistant switch (off by default), th
 The Assistant is an app tab of the shared dock (`own` tabs, so the hash-locked dock module is unchanged) and Window, Assistant (`app.assistant`) opens it. Its tools are the window's own commands: every command in the menus (flattened, submenus named "Menu, Submenu") plus the engine's catalogue commands without required inputs, minus Exit, the palette, Preferences, the terminal and the Assistant itself; a tool name is the command id with `.` written as `_`. The window runs each call through `commands.run`, so a blocked command answers "is not possible now" and nothing else happens; at most 12 rounds per question.
 
 New text from this sprint (Providers, the Assistant, Android and titlebar notes) is English and not passed through `t()`: `./formrig i18n check` stays clean, and the strings wait for the next translation round.
+
+## v0.17.0 · the titlebar and menus by platform
+
+- refers-to: index.html (the second boot script), src/ui/caption-buttons.ts, src/shell/titlebar.ts, src/shell/titlebar-mode.ts, src/shell/window-commands.ts :: `app.desktop_titlebar`, src/shell/menus.ts (View), src/ui/native-menu.ts :: `wantsNativeMenus`, src/ui/settings.ts (Workspace, Window), src/styles/shell.css
+- kind: rationale
+- logged: v0.17.0 · 2026-12-15
+
+The window's mode is decided before the first paint by a boot script in `index.html` from `window.__FORMRIG_TITLEBAR` (set by the shell) and the platform: Android (`data-platform`, `data-form`), macOS (`has-native-menus has-overlay-titlebar`: the in-window menu row is hidden, the traffic lights get their inset), Linux and Windows (`has-own-titlebar`, or `has-desktop-titlebar` when the Linux setting is on). In a plain browser none is set and the page is as before.
+
+With `has-own-titlebar` the title row is FormRig's mark, the menu bar, the document title, the centred app name, the Preferences, theme and search buttons, then minimise, maximise or restore and close at the far right; empty title space drags the window and a double-click maximises or restores it, and eight edge strips (`.cv-edges`, hidden while maximised) start `startResizeDragging`. With `has-desktop-titlebar` the same row sits under the desktop's titlebar without the window buttons.
+
+Removed: the "Custom title bar" and "Menus in window" settings and their commands `app.custom_title_bar` and `app.menus_in_window` (their `formrig.customTitleBar` and `formrig.menusInWindow` keys are no longer read), and the run-time `setDecorations` calls. On macOS the menus can no longer be moved into the window. In their place `app.desktop_titlebar`, "Use the Desktop's Titlebar (next start)", in View on Linux only and in Preferences, Workspace, Window everywhere (disabled off Linux), reads and writes the shell's setting through `titlebar_get` and `titlebar_set`.

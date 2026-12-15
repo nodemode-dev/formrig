@@ -11,6 +11,7 @@ import { buildKeysForm } from '../workspace/ai/keys';
 import { thirdPartyNotices } from './notices';
 import { desktopEntryRow } from '../shell/desktop-entry';
 import { providersSection } from './providers-prefs';
+import { desktopTitlebar, onDesktopTitlebar, readDesktopTitlebar, setDesktopTitlebar } from '../shell/titlebar-mode';
 import { loadProviders } from '../engine/providers';
 
 export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models', 'Providers'] as const;
@@ -22,9 +23,6 @@ const RAIL_ICONS: Record<PrefSection, string> = {
 };
 
 const RAIL_KEY = 'formrig.prefsRailCollapsed';
-const TITLE_BAR_KEY = 'formrig.customTitleBar';
-const MENUS_KEY = 'formrig.menusInWindow';
-const isMac = /Mac/.test(navigator.platform);
 const NUMERIC = ['framePacingMs', 'antialias', 'maxInfluences'];
 
 function stored(key: string): boolean {
@@ -114,10 +112,11 @@ export class SettingsDialog extends Dialog {
       });
     });
 
-    const titleBar = checkOf('Use a custom title bar', () => stored(TITLE_BAR_KEY), (on) => { store(TITLE_BAR_KEY, on); this.onPrefs(loadPrefs(), ['customTitleBar']); });
-    const menusIn = checkOf('Keep the menus in the window (next start)', () => stored(MENUS_KEY), (on) => store(MENUS_KEY, on));
-    titleBar.disable(!('__TAURI_INTERNALS__' in window) || isMac);
-    menusIn.disable(!('__TAURI_INTERNALS__' in window) || !isMac);
+    const titleBar = checkOf("Use the desktop's titlebar (Linux, next start)", () => desktopTitlebar.desktop, (on) => { void setDesktopTitlebar(on); });
+    const paintTitleBar = (): void => { titleBar.set(desktopTitlebar.desktop); titleBar.disable(!desktopTitlebar.setting); };
+    paintTitleBar();
+    onDesktopTitlebar(paintTitleBar);
+    void readDesktopTitlebar();
 
     const dataRow = readonlyRow('Data folder');
     this.dataDir = dataRow.input;
@@ -163,7 +162,7 @@ export class SettingsDialog extends Dialog {
 
     add('Workspace',
       grp('Viewport', pickRow('defaultView', 'View style at start', VIEW_MODES.map((m) => [m, m === 'xray' ? 'X-ray' : cap(m)] as const)).el, toggle('skeletonAtOpen', 'Show the skeleton when a character opens').el),
-      grp('Window', titleBar.el, menusIn.el));
+      grp('Window', titleBar.el, note("On Linux and Windows FormRig draws its own titlebar with the menus in it. On Linux you can use the desktop's titlebar instead, with the menus in a row under it. On a Mac the menus are in the menu bar at the top of the screen.")));
 
     add('Performance',
       grp('Graphics', toggle('useGpu', 'Use the graphics processor').el,
