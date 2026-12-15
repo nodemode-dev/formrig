@@ -14,12 +14,12 @@ SKILLS = ["formrig-harness", "formrig-rigging"]
 REGISTRY_NAME = "formrig"
 MANIFEST = ROOT / "agents" / "manifest.json"
 SERVER = ROOT / "backend" / "app" / "mcp_stdio.py"
-DOCK = {"present": True, "positions": ["right", "bottom"], "tabs": ["terminal", "claude", "codex", "cursor", "antigravity", "grok"]}
+DOCK = {"present": True, "positions": ["right", "bottom"], "tabs": ["terminal", "claude", "codex", "opencode", "grok", "cursor", "antigravity", "ollama"]}
 DOCK_MODULE = ROOT / "frontend" / "src" / "dock"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
 LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "040401c31053eb1a71c7545b047776af5b61b28f3e671221bd8300989bf1f01e", "1.1.0": "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e", "1.2.0": "83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b"}
 PORT = int(os.environ.get("FORMRIG_PORT") or 8370)
-USAGE = """usage: ./formrig agents install [--dry-run]   set up Claude Code, Codex, Cursor, Antigravity and Grok here and in the folder you ran it from
+USAGE = """usage: ./formrig agents install [--dry-run]   set up Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity here and in the folder you ran it from
        ./formrig agents sync [--check]       mirror .claude/skills to .agents/skills and write agents/manifest.json"""
 
 
@@ -53,6 +53,7 @@ def entries(portable: bool) -> dict:
         "codex": "[mcp_servers.formrig]\n" + codex + "startup_timeout_sec = 90\ntool_timeout_sec = 600\n",
         "cursor": {"formrig": {"command": cursor_command, "args": cursor_args}},
         "antigravity": {"formrig": {"command": absolute, "args": absolute_args}},
+        "opencode": {"formrig": {"type": "local", "command": [absolute, *absolute_args], "enabled": True}},
     }
 
 
@@ -111,12 +112,34 @@ def merge_toml(path: Path, block: str, dry: bool, said: list) -> None:
     _write(path, new, dry, said)
 
 
+def merge_opencode(path: Path, servers: dict, dry: bool, said: list) -> None:
+    data: dict = {}
+    if path.exists() and path.read_text(encoding="utf-8").strip():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            said.append(f"  {path} is not valid JSON; left as it is. Add under mcp: {json.dumps(servers)}")
+            return
+    if not isinstance(data, dict):
+        said.append(f"  {path} is not a JSON object; left as it is")
+        return
+    have = data.get("mcp") if isinstance(data.get("mcp"), dict) else {}
+    if all(have.get(k) == v for k, v in servers.items()):
+        said.append(f"  {path} already set")
+        return
+    data.setdefault("$schema", "https://opencode.ai/config.json")
+    data["mcp"] = {**have, **servers}
+    _write(path, json.dumps(data, indent=2) + "\n", dry, said)
+
+
 def configure(folder: Path, portable: bool, dry: bool, said: list) -> None:
     e = entries(portable)
     said.append(f"{folder}:")
     merge_json(folder / ".mcp.json", e["claude"], dry, said)
     merge_toml(folder / ".codex" / "config.toml", e["codex"], dry, said)
     merge_json(folder / ".cursor" / "mcp.json", e["cursor"], dry, said)
+    if not portable:
+        merge_opencode(folder / "opencode.json", e["opencode"], dry, said)
 
 
 def _files(folder: Path) -> dict:
@@ -244,7 +267,7 @@ def install(dry: bool) -> int:
         print(f"""
 Next:
   1. Run ./formrig install once so the backend venv and the engine exist; the MCP server needs them.
-  2. Open Claude Code, Codex, Cursor, Antigravity or Grok in {caller()} and approve the formrig MCP server.
+  2. Open Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity in {caller()} and approve the formrig MCP server.
   3. Ask: "Import /path/to/hero.glb, check it and build a humanoid rig". The server holds its own document; to see
      it in the window, save a .frig and open it there (the window at http://localhost:5370, the engine at http://127.0.0.1:{PORT}).""")
     return 0

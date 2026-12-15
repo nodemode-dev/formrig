@@ -2,6 +2,15 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-15 · v0.17.0 (agent dock: services/agent_extra.py, services/agent_programs.py, services/claude_code.py, routers/terminal.py, setup/agents.py)
+
+- `services/agent_lookup.py` is the family's finder 1.2.0 and stays byte for byte (its hash is checked by `agents sync --check`). `services/agent_extra.py` adds OpenCode (`opencode`, the maker's install script, or `npm install -g opencode-ai` on Windows) and Ollama (`ollama`, its install script or PowerShell line, the Windows and macOS app folders) to its table at run time, and renames Grok's title to Grok Build. `claude_code.py` registers them before any lookup, so the dock, status, Install and the development overrides (`FORMRIG_OPENCODE_BIN`, `FORMRIG_OLLAMA_BIN`) all know them.
+- `GET /api/dock` lists `shell, claude, codex, opencode, grok, cursor, antigravity, ollama`. `GET /api/agent/status` gives each program a `label` (Grok Build, OpenCode, Ollama), and for Ollama also `server` when an Ollama server answers at the address in Preferences, Providers (with a note that names it when the program itself is not on this computer).
+- An OpenCode tab runs in `<data>/agent-tabs/opencode` with an `opencode.json` there naming `formrig_tab` as a local MCP server (the engine's own `mcp` command), and `OPENCODE_CONFIG` points at that file; the file names a command only, no key. An Ollama tab runs `ollama run <model>` with the model chosen for Ollama in Providers, else the first model `ollama list` names, else `ollama list` itself.
+- `./formrig agents install` also merges a `formrig` entry (`type: local`) into `opencode.json` in the folder it was run from; the repository's own committed files are unchanged (an absolute path has no place there).
+- `setup/agents.py` `DOCK.tabs` follows the adapter's builtin tabs (`OFFERED`), as `tests/rb05` checks; the Assistant is an app tab of the window and is described in the manifest's `platforms` block instead. The test of `entries()` now expects the OpenCode entry.
+- Removed code: the fixed `OVERRIDES` table in `claude_code.py` (now one per program, the same names) and the title "Grok".
+
 ## 2026-12-15 · v0.17.0 (providers and the Assistant: services/providers.py, routers/assistant.py, core/prefs.py)
 
 - FormRig had no language model path (its cloud keys are for Tripo, Meshy and Anything World rigging, not models), so C2 is added as for an app without one: the provider setting and an Assistant that runs the window's own commands, off by default.

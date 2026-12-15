@@ -6,8 +6,9 @@ import { isMac } from './ui/dom';
 export const DOCK_KEY = 'formrig.dock';
 export const DOCK_SIZES = { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 460, maxWidthShare: 0.6, defaultWidth: 460, keepWidth: 440 };
 const RIGHT_FROM = 900;
-export type OwnKind = 'antigravity' | 'grok';
-const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'agent', 'antigravity', 'grok'];
+export type OwnKind = 'antigravity' | 'grok' | 'opencode' | 'ollama';
+const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'agent', 'antigravity', 'ollama'];
+const LABELS: Record<string, string> = { opencode: 'OpenCode', grok: 'Grok Build', ollama: 'Ollama' };
 
 export interface DockHost {
   context(): string;
@@ -50,7 +51,7 @@ export function reserveDock(): void {
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
-const OFFERED: Array<Exclude<PtyKind, 'agent'> | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'];
+const OFFERED: Array<Exclude<PtyKind, 'agent'> | OwnKind> = ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'];
 let offered = [...OFFERED];
 
 export async function dockAvailability(): Promise<boolean> {
@@ -114,6 +115,7 @@ export function formrigDock(host: DockHost): DockAdapter<OwnKind> {
   const words = { app: 'FormRig', noun: 'character', start: './formrig' };
   return {
     words: { ...words, example: 'build the skeleton from the markers', lead: 'Chat with an assistant about this character' },
+    strings: { grok: 'Grok Build' },
     placement: {
       mode: 'own',
       storage: { key: DOCK_KEY },
@@ -157,9 +159,9 @@ export function formrigDock(host: DockHost): DockAdapter<OwnKind> {
       let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown }>>;
       try { said = await call('/api/agent/status'); } catch { return null; }
       const out: DockAgentStatus<OwnKind> = {};
-      for (const kind of ['claude', 'codex', 'cursor', 'antigravity', 'grok'] as const) {
+      for (const kind of ['claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'] as const) {
         const s = said[kind];
-        if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
+        if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(LABELS[kind] ? { label: LABELS[kind] } : {}), ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
       }
       return out;
     },

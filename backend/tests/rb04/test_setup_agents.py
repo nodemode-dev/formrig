@@ -67,7 +67,8 @@ def test_absolute_server_points_into_the_checkout(agents):
 
 def test_entries_cover_the_four_agents(agents):
     got = agents.entries(True)
-    assert set(got) == {"claude", "codex", "cursor", "antigravity"}
+    assert set(got) == {"claude", "codex", "cursor", "antigravity", "opencode"}
+    assert got["opencode"]["formrig"]["type"] == "local"
     assert got["claude"]["formrig"]["type"] == "stdio"
     assert got["cursor"]["formrig"]["command"] == "${workspaceFolder}/formrig"
     assert got["antigravity"]["formrig"]["command"] == str(agents.ROOT / "formrig")

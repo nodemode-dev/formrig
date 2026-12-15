@@ -199,7 +199,9 @@ export function startApp(): void {
     { id: 'view.install_codex', label: 'Install Codex', icon: 'agent', run: () => void dock.install('codex') },
     { id: 'view.install_cursor', label: 'Install Cursor', icon: 'agent', run: () => void dock.install('cursor') },
     { id: 'view.install_antigravity', label: 'Install Antigravity', icon: 'agent', run: () => void dock.install('antigravity') },
-    { id: 'view.install_grok', label: 'Install Grok', icon: 'agent', run: () => void dock.install('grok') },
+    { id: 'view.install_grok', label: 'Install Grok Build', icon: 'agent', run: () => void dock.install('grok') },
+    { id: 'view.install_opencode', label: 'Install OpenCode', icon: 'agent', run: () => void dock.install('opencode') },
+    { id: 'view.install_ollama', label: 'Install Ollama', icon: 'agent', run: () => void dock.install('ollama') },
     { id: 'app.assistant', label: 'Assistant', icon: 'agent', description: "Open the Assistant in the agent dock: it runs FormRig's own commands with the provider chosen in Preferences, Providers.", run: () => showOwnTab(ASSISTANT.label) },
   );
   document.addEventListener('keydown', (e) => {
