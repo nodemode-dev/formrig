@@ -2,6 +2,32 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.17.0 · 2026-12-15
+
+FormRig comes to Android, gains language model providers and an Assistant that runs its own commands, adds OpenCode and Ollama to the agent dock, and draws its own titlebar on Linux and Windows.
+
+Added
+
+- Android: FormRig for Android 14 and newer (64-bit ARM), the same window and the same Rust rigging engine running inside the app. On a large screen with a mouse it is the desktop layout, on a tablet it is touch-sized, on a phone it is one column, and the full menu row stays on every size. `.frig`, `.frgreturn` and model files open from other apps, and anything you save or export can be saved to the device. AI rigging models, cloud rigging, add-ons and the terminal say plainly that they are not available on Android; every rigging tool of the engine works.
+- Android: the agent dock has the Assistant, Ollama by its address, and a Termux tab that starts Claude Code, Codex, OpenCode or Grok Build in Termux, listing only the ones Termux has and showing the two setup steps until Termux allows it.
+- Providers: Preferences, Providers with OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio ready to use, and any OpenAI-compatible provider of your own with its key and model, typed or picked from its model list. OpenCode uses its current address and picks the right endpoint for each model; a saved older OpenCode address keeps working.
+- Assistant: a tab of the agent dock (Window, Assistant) that runs FormRig's own commands, the ones in the menus, with the provider you chose. You see each change in the window and can undo it. It is off until you turn it on in Preferences, Providers.
+- Agents: OpenCode and Ollama join the dock, its More agents list and the Install commands. OpenCode tabs reach FormRig's tools; Ollama tabs run the model chosen for Ollama in Providers. `./formrig agents install` also sets up OpenCode.
+- Linux and Windows: FormRig's own titlebar with its mark, the menus, the title, and minimise, maximise or restore and close, with edges to resize the window. On Linux, "Use the desktop's titlebar" in Preferences, Workspace puts the desktop's titlebar back with the menus in a row under it, from the next start.
+- Send to: FormCraft, FormFabric and FormSurface are found where FormPortal installed them, its custom apps folder included, and the send pane says when one is not installed.
+
+Changed
+
+- Grok is shown as Grok Build everywhere.
+- Languages: Providers, the Assistant, the Termux and Ollama tabs, the Android notes, the titlebar setting and the new Install commands are translated into every language FormRig ships.
+- macOS: the menus are only in the menu bar at the top of the screen; the setting to move them into the window is gone.
+- Keys: your cloud rigging keys and provider keys are kept in the system password store first; only where there is none, in an encrypted file readable only by you whose key is kept in your config folder, never beside it. A key an earlier FormRig kept in a plain file is moved into the store and the plain file removed. Cloud rigging models get their key directly, never through their environment.
+- Agents: `agents/manifest.json` follows the family's manifest format, listing every MCP tool, so FormPortal, FormMCP and FormSkills read FormRig's tools correctly.
+
+Removed
+
+- The "Custom title bar" and "Menus in window" settings, replaced by the titlebar described above.
+
 ## 0.16.1 · 2026-12-11
 
 0.16.0 was never published: its desktop builds stopped before bundling. 0.16.1 carries everything below.
