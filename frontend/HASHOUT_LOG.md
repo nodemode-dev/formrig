@@ -577,3 +577,23 @@ Preferences > Interface > Interface size has the presets 75, 90, 100, 110, 125 a
 - logged: v0.16.0 · 2026-12-11
 
 The Home side panel already had FormDeck's header layout (`fd-home-brand`: the mark at 26 px, the app name, a muted byline); its byline now reads "by nodemode.ai" like FormDeck's, beside FormRig's own mark from `ui/brand.ts`. About already showed "Version" with `VERSION` from `src/version.ts`, so it is unchanged.
+
+## v0.17.0 · Send to and FormPortal's apps folder
+
+- refers-to: src/workspace/gof/types.ts :: `readState` (`installed`), src/workspace/gof/send-pane.ts :: `paint`
+- kind: rationale
+- logged: v0.17.0 · 2026-12-15
+
+`GET /api/gof` now says whether FormCraft, FormFabric and FormSurface are installed through FormPortal (read with the engine's `formportal_paths.py`, so a custom apps folder counts). When a target is neither running nor installed, the second line of the send pane names that instead of only "not running". The new line is English for now; see the note on new text below.
+
+## v0.17.0 · Providers and the Assistant
+
+- refers-to: src/engine/providers.ts, src/ui/providers-prefs.ts :: `providersSection`, src/ui/assistant.ts :: `mountAssistant`, src/ui/settings.ts (Providers), src/app.ts :: `assistantTab`, `app.assistant`, src/dock-adapter.ts :: `DockHost.ownTabs`, src/shell/menus.ts (Window), src/styles/assistant.css
+- kind: rationale
+- logged: v0.17.0 · 2026-12-15
+
+Preferences gains a Providers section: the Assistant switch (off by default), the active provider, its name (own providers only), address (editable for Ollama, LM Studio and your own; fixed for the hosted presets), model with List models, key (password field, Save key and Clear; the note shows only the last four characters and where it is sent) and Add or Remove your own provider. Every change is a `PUT /api/providers`; the rows are patched in place (`setValue`, `setText`, `setHidden`), the provider list is rebuilt only when its ids or names change. Preferences reloads the view each time it opens.
+
+The Assistant is an app tab of the shared dock (`own` tabs, so the hash-locked dock module is unchanged) and Window, Assistant (`app.assistant`) opens it. Its tools are the window's own commands: every command in the menus (flattened, submenus named "Menu, Submenu") plus the engine's catalogue commands without required inputs, minus Exit, the palette, Preferences, the terminal and the Assistant itself; a tool name is the command id with `.` written as `_`. The window runs each call through `commands.run`, so a blocked command answers "is not possible now" and nothing else happens; at most 12 rounds per question.
+
+New text from this sprint (Providers, the Assistant, Android and titlebar notes) is English and not passed through `t()`: `./formrig i18n check` stays clean, and the strings wait for the next translation round.

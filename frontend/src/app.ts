@@ -31,6 +31,9 @@ import { TitleBar } from './shell/titlebar';
 import { registerWindowCommands } from './shell/window-commands';
 import { Dock } from './dock/dock';
 import { dockAvailability, formrigDock, reserveDock, type OwnKind } from './dock-adapter';
+import type { DockAppTab } from './dock/adapter';
+import { ASSISTANT, mountAssistant } from './ui/assistant';
+import { icon } from './ui/icons';
 import { startDesktopEntry } from './shell/desktop-entry';
 
 const SHELL = '<div class="cv-app"><header class="cv-titlebar"></header><main class="cv-main"><div class="cv-stage" data-region="workspace"></div></main><footer class="cv-status"></footer></div>';
@@ -172,12 +175,19 @@ export function startApp(): void {
   );
 
   reserveDock();
+  const assistantTab: DockAppTab = { id: ASSISTANT.id, label: ASSISTANT.label, icon: icon('agent', 16), mount: (host) => mountAssistant(host, commands, menus, () => settings.show('Providers')) };
+  const ownTabs = [assistantTab];
   const dock: Dock<OwnKind> = new Dock(formrigDock({
     context: () => (summary && (summary.meshes.length > 0 || summary.path) ? `FormRig window: character "${summary.name || session.name()}"${summary.path ? ` (${summary.path})` : ''}, ${summary.skeleton?.joints.length ?? 0} joints` : 'FormRig window: no character open'),
     openSettings: () => settings.show('Plugins'),
     layerOpen: () => anyDialogOpen(),
     firstRun: () => !home.isShown && !anyDialogOpen(),
+    ownTabs: () => ownTabs,
   }));
+  const showOwnTab = (label: string): void => {
+    if (!dock.isOpen()) dock.toggle(true, 'none');
+    Array.from(app.querySelectorAll<HTMLElement>('.ft-dock-tab.is-app')).find((tab) => tab.textContent?.trim() === label)?.click();
+  };
   dock.onChange = () => native?.refresh();
   dock.mount(app, q(app, '.cv-status'));
   onEngineLink((state) => { if (state === 'up') void dockAvailability().then((changed) => { if (changed) dock.refresh(); }); });
@@ -190,6 +200,7 @@ export function startApp(): void {
     { id: 'view.install_cursor', label: 'Install Cursor', icon: 'agent', run: () => void dock.install('cursor') },
     { id: 'view.install_antigravity', label: 'Install Antigravity', icon: 'agent', run: () => void dock.install('antigravity') },
     { id: 'view.install_grok', label: 'Install Grok', icon: 'agent', run: () => void dock.install('grok') },
+    { id: 'app.assistant', label: 'Assistant', icon: 'agent', description: "Open the Assistant in the agent dock: it runs FormRig's own commands with the provider chosen in Preferences, Providers.", run: () => showOwnTab(ASSISTANT.label) },
   );
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || anyDialogOpen() || e.code !== 'Backquote' || !e.shiftKey || e.altKey || !(isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;

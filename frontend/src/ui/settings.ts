@@ -10,13 +10,15 @@ import { UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS, readScale
 import { buildKeysForm } from '../workspace/ai/keys';
 import { thirdPartyNotices } from './notices';
 import { desktopEntryRow } from '../shell/desktop-entry';
+import { providersSection } from './providers-prefs';
+import { loadProviders } from '../engine/providers';
 
-export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models'] as const;
+export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models', 'Providers'] as const;
 export type PrefSection = (typeof PREF_SECTIONS)[number];
 
 const RAIL_ICONS: Record<PrefSection, string> = {
   General: 'pfGeneral', Interface: 'pfInterface', Workspace: 'pfWorkspace', Performance: 'pfPerformance',
-  'Rigging Defaults': 'pfRig', 'File Handling': 'pfFile', Plugins: 'pfPlugins', 'AI Models': 'pfModels',
+  'Rigging Defaults': 'pfRig', 'File Handling': 'pfFile', Plugins: 'pfPlugins', 'AI Models': 'pfModels', Providers: 'agent',
 };
 
 const RAIL_KEY = 'formrig.prefsRailCollapsed';
@@ -203,6 +205,8 @@ export class SettingsDialog extends Dialog {
       grp('Models', toggle('localOnly', 'Local only').el, folderRow,
         note('With Local only on, FormRig makes no outbound network call for models: cloud rigging, model downloads and add-on installs are refused until you turn it off.')));
 
+    add('Providers', grp('Assistant and language model provider', providersSection()));
+
     this.pagesEl = pages;
     const wrap = el('<div class="cv-prefs"></div>');
     wrap.append(pages);
@@ -279,6 +283,7 @@ export class SettingsDialog extends Dialog {
     setValue(this.folder, this.prefs.modelFolder);
     void this.capabilities();
     this.keysRefresh();
+    void loadProviders().catch(() => undefined);
     this.sync();
     if (section && this.sections.has(section)) this.showSection(section);
     this.open();

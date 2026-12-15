@@ -31,7 +31,7 @@ export function buildMenus(commands: Commands, recent: () => number): MenuDef[] 
     { label: 'Edit', items: () => tidy([...present(['history.undo', 'history.redo', '-', 'app.cut', 'app.copy', 'app.paste', 'app.select_all', '-', 'app.palette', 'app.shortcuts', 'app.settings']), { label: 'Preferences', items: PREF_SECTIONS.map((s) => `app.prefs.${s}`) }]) },
     { label: 'View', items: () => tidy(present(['view.frame', '-', 'view.shaded', 'view.wire', 'view.xray', '-', 'view.skeleton', '-', 'view.terminal', 'view.new_terminal', 'view.claude_code', '-', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', '-', 'app.custom_title_bar', 'app.menus_in_window', '-', 'app.home', 'app.palette'])) },
     { label: 'Rig', items: () => tidy(present(['rig.markers', 'rig.skeleton', 'rig.skin', 'rig.controls', 'rig.face'])) },
-    { label: 'Window', items: () => tidy(present(['app.home', 'app.jobs'])) },
+    { label: 'Window', items: () => tidy(present(['app.home', 'app.jobs', '-', 'app.assistant'])) },
     { label: 'Help', items: () => tidy(present(['app.about', 'app.shortcuts'])) },
   ];
 }

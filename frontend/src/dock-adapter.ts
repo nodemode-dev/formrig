@@ -1,4 +1,4 @@
-import type { DockAdapter, DockAgentStatus, DockChannel, DockProgram, DockState, DockTerminal, PtyKind } from './dock/adapter';
+import type { DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockProgram, DockState, DockTerminal, PtyKind } from './dock/adapter';
 import { serviceUrl } from './engine/service';
 import { t } from './ui/i18n';
 import { isMac } from './ui/dom';
@@ -14,6 +14,7 @@ export interface DockHost {
   openSettings(): void;
   layerOpen(): boolean;
   firstRun(): boolean;
+  ownTabs(): DockAppTab[];
 }
 
 export class DockError extends Error {
@@ -122,7 +123,7 @@ export function formrigDock(host: DockHost): DockAdapter<OwnKind> {
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && (e.code === 'Backquote' || e.code === 'KeyJ') && !(host.layerOpen() && !inDock(e)),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && e.code === 'Backquote',
-    tabs: () => ({ builtin: [...offered] }),
+    tabs: () => ({ builtin: [...offered], own: host.ownTabs() }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english.replace(/\{(app|noun|start)\}/g, (_m, name: 'app' | 'noun' | 'start') => words[name])),
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
