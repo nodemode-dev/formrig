@@ -2,6 +2,12 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-15 · v0.17.0 (FormPortal's apps folder: services/formportal_paths.py, routers/gof.py)
+
+- `services/formportal_paths.py` is the family's Python shape of FormPortal's `portal.rs` (`portal_root`, `apps_folder`, `install_path`, plus `is_portal_install`, `installed`, `program`, `open_with`), copied from FormAvatar 0.17.0 unchanged. The root is `FORMPORTAL_ROOT`, else the OS location (macOS `studio.formai.portal`, an older `dev.formai.portal` only while the new one is absent; Windows `%LOCALAPPDATA%\FormPortal`; Linux `$XDG_DATA_HOME/formportal`). The folder for a product is `app_folders[P]`, else `apps_folder`, else `<root>/apps`; an install's place is what `installed.json` records, never `<root>/apps` alone.
+- FormRig starts no other Form app, but its Send to list names FormCraft, FormFabric and FormSurface. `GET /api/gof` now adds `installed`, `install_path` and `portal_folder` to those three targets, read through that module, so a custom apps folder is honoured; the send pane says when a target is not installed through FormPortal instead of only "not running".
+- Removed code: none.
+
 ## 2026-12-11 · v0.16.0 (small fixes: services/claude_code.py, THIRD-PARTY-NOTICES.txt, LICENSES.md)
 
 - A prompt sent to a running Claude Code tab was written as raw text plus `\r`, so a prompt of several lines was sent line by line. It now arrives as one bracketed paste followed by Enter, like the first prompt typed by `type_when_ready`.

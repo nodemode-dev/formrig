@@ -70,7 +70,8 @@ export class SendPane {
     const format = (state?.formats[x.id] ?? x.format).toUpperCase();
     const running = state?.running[x.id];
     setText(this.lineA, `${format} · ${this.gof.rigged ? t('with skeleton and skin') : t('mesh only, no skeleton yet')}`);
-    setText(this.lineB, x.port === null ? t('The receiver picks the file up from the GoF folder') : running === true ? t('Running') : running === false ? t('Not running, the file waits in the GoF folder') : t('The file waits in the GoF folder'));
+    const notInstalled = state?.installed[x.id] === false;
+    setText(this.lineB, x.port === null ? t('The receiver picks the file up from the GoF folder') : running === true ? t('Running') : running === false && notInstalled ? `${x.label} is not installed through FormPortal; the file waits in the GoF folder` : running === false ? t('Not running, the file waits in the GoF folder') : t('The file waits in the GoF folder'));
     setText(this.sendText, this.gof.busy ? t('Sending') : t('Send'));
     setDisabled(this.send, !this.gof.hasMesh || !!this.gof.busy);
     setText(this.note, this.gof.note || (this.gof.hasMesh ? '' : t('Open a rig to send it')));
