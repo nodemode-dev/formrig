@@ -8,6 +8,16 @@ import type { EngineApi } from './deps';
 import { MODEL_EXT, MOTION_EXT, PROJECT_EXT, exportFolder, nativeDialogs, pickBrowserFile, pickOpen, pickSave } from './file-dialog';
 import type { Session } from './session';
 import type { StatusBar } from './statusbar';
+import { onAndroid, saveToDevice } from '../ui/android';
+import { toast } from '../ui/toast';
+
+function offerDevice(path: string): void {
+  if (!onAndroid()) return;
+  const name = path.split(/[\\/]/).pop() ?? path;
+  toast(`${name} is kept in FormRig's own storage on this device.`, 'info', { actions: [{ label: 'Save to device...', run: () => {
+    void saveToDevice(path).then((label) => toast(label ? `Saved to ${label}` : `${name} was not saved to the device.`, label ? 'info' : 'error'));
+  } }] });
+}
 
 export interface DocSummary {
   name: string;
@@ -184,7 +194,9 @@ export class Files {
     if (!s.active) return;
     const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
     const path = await this.target('project', s.path, `${base}.frig`);
-    if (path) await this.saveTo(path, nativeDialogs());
+    if (!path) return;
+    await this.saveTo(path, nativeDialogs());
+    if (s.path === path && !s.dirty) offerDevice(path);
   }
 
   private async saveTo(path: string, asked: boolean): Promise<void> {
@@ -208,6 +220,7 @@ export class Files {
       this.c.session.addOutput(path);
       this.c.toast(`${t('Exported')}: ${path}`);
       this.c.status.setHint(`${t('Exported')} · ${path}`);
+      offerDevice(path);
     });
   }
 
@@ -228,6 +241,7 @@ export class Files {
       this.c.session.addOutput(path);
       this.c.toast(`${t('Exported')}: ${path}`);
       this.c.status.setHint(`${t('Exported')} · ${path}`);
+      offerDevice(path);
       return { ...reply, path };
     });
   }
