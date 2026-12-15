@@ -241,7 +241,9 @@
   "skills": [
     {
       "name": "formrig-harness",
-      "sub_skills": []
+      "sub_skills": [
+        "android-providers-menus"
+      ]
     },
     {
       "name": "formrig-rigging",

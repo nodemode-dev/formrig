@@ -4,7 +4,7 @@ description: "Use when changing formrig's own source, scripts or release: the Ru
 license: Apache-2.0
 metadata:
   nodemode.author: nodemode-ai
-  nodemode.pack-version: "0.1.0"
+  nodemode.pack-version: "0.2.0"
 ---
 
 # formrig-harness
@@ -20,7 +20,11 @@ formrig is the Form family character rigging app: import a model, check and fix 
 | Frontend | `frontend/src/` (`engine/` client, `workspace/` viewport and inspector, `shell/` and `ui/` chrome, `styles/tokens.css`), port 5370, HMR 5371 |
 | Desktop | `src-tauri/`, id `ai.nodemode.formrig`, sidecar port 0 |
 | Scripts | `./formrig` and `setup/` |
-| MCP | `backend/app/mcp_stdio.py` (stdio, protocol 2025-11-25 down to 2024-11-05), one tool per registry command, annotations from the command hints; client files `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` |
+| MCP | `backend/app/mcp_stdio.py` (stdio, protocol 2025-11-25 down to 2024-11-05), one tool per registry command, annotations from the command hints; client files `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, and `opencode.json` where `agents install` runs |
+| Android | `android/` (Kotlin shell, Chaquopy), `setup/build_android`, `backend/formrig_android.py`; see `sub-skills/android-providers-menus` |
+| Providers and Assistant | `backend/app/services/providers.py`, `routers/assistant.py`, keys in `services/keys.py`; `frontend/src/ui/providers-prefs.ts`, `ui/assistant.ts` |
+| Agent dock | Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama (`services/agent_extra.py` adds the last ones to the shared finder at run time) |
+| Menus | one command list; own titlebar on Linux and Windows, global menu bar on macOS (`src-tauri/src/titlebar.rs`) |
 
 Data flow: window to `engine/service.ts` to HTTP `/api/engine/*` to `frg_engine.Engine.dispatch`. The window token header is `x-frg-window`; the globals are `window.__FRG_ENGINE__` and `window.__FRG_WINDOW__`.
 
