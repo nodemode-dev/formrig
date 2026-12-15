@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import ast
 import hashlib
 import json
 import os
@@ -15,6 +14,14 @@ REGISTRY_NAME = "formrig"
 MANIFEST = ROOT / "agents" / "manifest.json"
 SERVER = ROOT / "backend" / "app" / "mcp_stdio.py"
 DOCK = {"present": True, "positions": ["right", "bottom"], "tabs": ["terminal", "claude", "codex", "opencode", "grok", "cursor", "antigravity", "ollama"]}
+PLATFORMS = {
+    "android": {"form_factors": ["desktop", "tablet", "phone"], "min_sdk": 34, "mcp": "none", "skills": "none",
+                "agents": ["providers", "ollama", "claude-code", "codex", "opencode", "grok-build"], "formslot": False},
+    "desktop": {"agents": ["claude-code", "codex", "opencode", "grok-build", "cursor", "antigravity", "ollama", "providers"]},
+    "providers": {"presets": ["opencode-zen", "opencode-go", "anthropic", "openai", "xai", "google", "openrouter", "ollama", "lmstudio"], "custom": True},
+    "assistant": {"available": True, "default_enabled": False},
+    "menus": {"macos": "global", "linux": "titlebar", "windows": "titlebar", "linux_desktop_titlebar_setting": True},
+}
 DOCK_MODULE = ROOT / "frontend" / "src" / "dock"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
 LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "040401c31053eb1a71c7545b047776af5b61b28f3e671221bd8300989bf1f01e", "1.1.0": "313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e", "1.2.0": "83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b"}
@@ -173,43 +180,57 @@ def skills(targets: list, dry: bool, said: list) -> int:
     return changed
 
 
-def _assigned(tree: ast.Module, name: str) -> ast.expr:
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return node.value
-    raise SystemExit(f"agents: {name} is not assigned at the top of the module the manifest reads")
-
-
 def _names(folder: Path) -> list:
     return sorted(p.name for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
 
 
+def catalogue() -> list | None:
+    try:
+        import frg_engine
+    except ImportError:
+        return None
+    return json.loads(frg_engine.catalogue())["commands"]
+
+
+def _kept_tools() -> tuple[list, list]:
+    try:
+        mcp = json.loads(MANIFEST.read_text(encoding="utf-8")).get("mcp") or {}
+    except (OSError, ValueError):
+        return [], []
+    tools = mcp.get("tools") if isinstance(mcp.get("tools"), list) else []
+    read_only = mcp.get("read_only") if isinstance(mcp.get("read_only"), list) else []
+    return tools, read_only
+
+
+def mcp_tools() -> tuple[list, list]:
+    commands = catalogue()
+    if commands is None:
+        return _kept_tools()
+    tools = sorted({c["name"] for c in commands})
+    read_only = sorted({c["name"] for c in commands if (c.get("annotations") or {}).get("readOnlyHint")})
+    return tools, read_only
+
+
 def manifest_data() -> dict:
-    tree = ast.parse(SERVER.read_text(encoding="utf-8"))
-    resources = [r["uri"] for r in ast.literal_eval(_assigned(tree, "RESOURCES"))]
-    long = sorted(ast.literal_eval(_assigned(tree, "LONG").args[0]))
-    protocols = list(ast.literal_eval(_assigned(tree, "PROTOCOLS")))
+    tools, read_only = mcp_tools()
     folder = ROOT / ".claude" / "skills"
     return {
         "format": "form-agent-manifest",
         "version": 1,
         "app": REGISTRY_NAME,
-        "mcp": {
-            "server": SERVER.relative_to(ROOT).as_posix(),
-            "tools": "one per command of the engine catalogue (native/crates/frg-commands), listed at run time by tools/list",
-            "long": long,
-            "resources": resources,
-            "protocols": protocols,
-            "transports": ["stdio"],
-        },
+        "mcp": {"tools": tools, "read_only": read_only, "approval_gated": [], "transports": ["stdio"]},
         "skills": [{"name": n, "sub_skills": _names(folder / n / "sub-skills")} for n in _names(folder) if (folder / n / "SKILL.md").is_file()],
         "dock": DOCK,
+        "platforms": PLATFORMS,
+        "extensions": None,
     }
 
 
 def manifest(check: bool, said: list) -> int:
     text = json.dumps(manifest_data(), indent=2) + "\n"
     rel = MANIFEST.relative_to(ROOT).as_posix()
+    if catalogue() is None:
+        said.append("  the engine module frg_engine is not built in this Python, so the MCP tool lists are kept as the manifest has them (./formrig install builds it)")
     if MANIFEST.exists() and MANIFEST.read_text(encoding="utf-8") == text:
         said.append(f"  {rel} already current")
         return 0

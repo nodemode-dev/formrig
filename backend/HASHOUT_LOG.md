@@ -2,6 +2,14 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-15 · v0.17.0 (agents/manifest.json to formadaptor's schema: setup/agents.py)
+
+- formadaptor's check refused FormRig's manifest: `mcp` carried `server`, a sentence in place of the `tools` list, `long`, `resources` and `protocols`, and `extensions` was missing, so the family spec fell back to defaults for FormRig. `agents sync` now writes exactly `spec/agent-manifest.schema.json`'s shape: `mcp.tools` is every tool `tools/list` names, sorted (179 with the engine built), `mcp.read_only` the ones whose catalogue entry has `readOnlyHint` (47), `approval_gated` empty (no FormRig tool waits for the person), `transports` `["stdio"]`; `extensions` is `null`; `platforms` says Android (all three form factors, minSdk 34, no MCP and no skills there, the Assistant, Ollama and the four Termux agents, no FormSlot), the desktop dock's agents, the nine presets with your own, the Assistant off by default, and the menus (global on macOS, titlebar on Linux and Windows, the Linux desktop-titlebar setting).
+- The lists come from the built engine (`frg_engine.catalogue()`), the one command registry. Where `frg_engine` is not importable, sync keeps the lists the manifest already has and says so, so a machine without the engine never empties them; `--check` there still checks everything else.
+- Checked here with formadaptor's `scripts/manifest.py` (`problems_of`: none) and `jsonschema` against the schema file.
+- Tests: the manifest tests now give the module a small catalogue and expect `tools`, `read_only`, `approval_gated`, `transports` and `extensions`; the test of a missing `LONG` assignment went with the code that read it.
+- Removed code: `_assigned` and the `ast` reading of `mcp_stdio.py`'s `RESOURCES`, `LONG` and `PROTOCOLS` (those stay in the server; the manifest no longer repeats them).
+
 ## 2026-12-15 · v0.17.0 (Android engine: formrig_android.py, requirements_android.txt, core/android.py, core/config.py, routers/{models,addons,terminal}.py)
 
 - `formrig_android.py` is what Chaquopy runs (FormCel's and FormLingo's shape): `start(home, secret_key)` picks a free loopback port, makes a 64-hex window key, points `FORMRIG_DATA_DIR` at `<home>/FormRig`, sets `FORMRIG_PLATFORM=android`, the staged window (`formrig_dist`), motion clips (`formrig_clips`) and notices (`FORMRIG_NOTICES`), configures the key store with the Keystore-unwrapped data key before `app.main` is imported, serves uvicorn on h11 and wsproto in a thread and answers `http://127.0.0.1:<port>` and the window key, one per line. Without a data key it refuses to start; the key never goes into `os.environ`. `alive()` and `stop()` serve the shell's watch.

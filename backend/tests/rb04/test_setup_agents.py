@@ -31,6 +31,7 @@ def write_server(agents, resources=("formrig://a", "formrig://b"), long=("zeta",
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = ", ".join(f'{{"uri": "{u}"}}' for u in resources)
     path.write_text(f"RESOURCES = [{rows}]\nLONG = frozenset({set(long)!r})\nPROTOCOLS = {tuple(protocols)!r}\n", encoding="utf-8")
+    agents.catalogue = lambda: [{"name": n, "annotations": {"readOnlyHint": n == "alpha"}} for n in long]
 
 
 def make_skill(agents, name, files):
@@ -297,25 +298,15 @@ def test_manifest_data_reads_the_server_module_without_importing_it(agents):
     (agents.ROOT / ".claude" / "skills" / "no-skill-file").mkdir()
     data = agents.manifest_data()
     assert data["format"] == "form-agent-manifest"
-    assert data["mcp"]["server"] == "backend/app/mcp_stdio.py"
-    assert data["mcp"]["resources"] == ["formrig://a", "formrig://b"]
-    assert data["mcp"]["long"] == ["alpha", "zeta"]
-    assert data["mcp"]["protocols"] == ["2025-11-25", "2024-11-05"]
+    assert data["mcp"] == {"tools": ["alpha", "zeta"], "read_only": ["alpha"], "approval_gated": [], "transports": ["stdio"]}
     assert data["skills"] == [{"name": "formrig-harness", "sub_skills": ["aa", "zz"]}]
     assert data["dock"] == agents.DOCK
+    assert data["extensions"] is None
 
 
 def test_manifest_data_without_skills_folder_lists_none(agents):
     write_server(agents)
     assert agents.manifest_data()["skills"] == []
-
-
-def test_manifest_data_stops_when_a_name_is_not_assigned(agents):
-    agents.SERVER.parent.mkdir(parents=True, exist_ok=True)
-    agents.SERVER.write_text('RESOURCES = []\nPROTOCOLS = ()\n', encoding="utf-8")
-    with pytest.raises(SystemExit) as caught:
-        agents.manifest_data()
-    assert "LONG" in str(caught.value)
 
 
 def test_manifest_writes_then_reports_current(agents):
@@ -342,7 +333,7 @@ def test_manifest_check_detects_a_stale_file(agents):
     agents.manifest(False, [])
     write_server(agents, long=("only",))
     assert agents.manifest(True, []) == 1
-    assert json.loads(agents.MANIFEST.read_text(encoding="utf-8"))["mcp"]["long"] == ["alpha", "zeta"]
+    assert json.loads(agents.MANIFEST.read_text(encoding="utf-8"))["mcp"]["tools"] == ["alpha", "zeta"]
 
 
 def dock_folder(agents, files, listed=None):
