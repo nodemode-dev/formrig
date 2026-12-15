@@ -39,7 +39,7 @@ cd formrig
 | Window (dev) | localhost:5370, HMR 5371 | `FORMRIG_FRONTEND_PORT` |
 | Data folder | `~/Formrig` | `FORMRIG_DATA_DIR` |
 
-The data folder holds imported uploads (`imports/`), lip sync audio (`audio/`), add-ons (`addons/`), AI model environments (`models/`, with your own recipes in `models/byo/<id>/`), the send folder for other apps (`GoF/`, with `.sends/` records and the `Return/` folder), `engine.json` while the service runs, the recent list and, only where the system has no password store, your cloud keys (`keys/`).
+The data folder holds imported uploads (`imports/`), lip sync audio (`audio/`), add-ons (`addons/`), AI model environments (`models/`, with your own recipes in `models/byo/<id>/`), the send folder for other apps (`GoF/`, with `.sends/` records and the `Return/` folder), `engine.json` while the service runs, the recent list, `preferences.json` (Local only, your language model providers and the Assistant switch) and, only where the system has no password store, your keys sealed in `secrets.sealed` (the key that opens it is kept apart, in your config folder).
 
 Both servers answer this computer only. Vite runs with `host: false` and `strictPort`, and uvicorn binds 127.0.0.1.
 
@@ -55,7 +55,7 @@ Both servers answer this computer only. Vite runs with `host: false` and `strict
 | `./formrig serve` | the built window served by the service on 8370 |
 | `./formrig i18n extract`, `./formrig i18n check` | collect the English strings, check every language table |
 | `./formrig mcp` | the agent server on stdio, see [MCP](MCP) |
-| `./formrig agents install`, `./formrig agents sync` | set up Claude Code, Codex, Cursor, Antigravity and Grok (`--dry-run` shows what), or refresh the skills and `agents/manifest.json` (`--check` only reports drift) |
+| `./formrig agents install`, `./formrig agents sync` | set up Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity (`--dry-run` shows what), or refresh the skills and `agents/manifest.json` (`--check` only reports drift) |
 | `./formrig doctor` | check the installation |
 | `./formrig clean`, `./formrig clean --all` | remove build output, with `--all` also the venv and `node_modules` |
 
