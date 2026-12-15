@@ -74,6 +74,19 @@ class Session:
         self.log: deque[str] = deque(maxlen=200)
         threading.Thread(target=self._read_out, name=f"model-out-{adapter.id}", daemon=True).start()
         threading.Thread(target=self._read_err, name=f"model-err-{adapter.id}", daemon=True).start()
+        if adapter.kind == "cloud":
+            self._hand_key()
+
+    def _hand_key(self) -> None:
+        from app.services import cloud
+
+        try:
+            message = cloud.key_message(self.adapter.id)
+        except cloud.CloudError as err:
+            self.stop()
+            raise HostError(err.message) from None
+        if message is not None:
+            self.send(message)
 
     @property
     def pid(self) -> int:

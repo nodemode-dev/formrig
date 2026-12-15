@@ -1,0 +1,93 @@
+"""FormRig's keys through the family's shared store (app/services/form_secrets.py, CONTRACTS.md C5).
+
+start() runs once when the engine starts, before any key is read. It configures the store, then seals each key an
+earlier FormRig kept in a plain keys/<name>.key file, removing the plain file only after migrate_plain returned. A
+key that cannot be sealed stays in its plain file and is reported when read, never treated as absent.
+"""
+
+from app.core import config
+from app.services import form_secrets
+
+APP_ID = "formrig"
+LEGACY_FOLDER = "keys"
+SecretsError = form_secrets.SecretsError
+_failed: dict[str, str] = {}
+_started = {"done": False}
+
+
+def _legacy_files() -> list:
+    folder = config.data_dir() / LEGACY_FOLDER
+    return sorted(folder.glob("*.key")) if folder.is_dir() else []
+
+
+def migrate() -> None:
+    _failed.clear()
+    for path in _legacy_files():
+        name = path.stem
+        try:
+            value = path.read_text(encoding="utf-8").strip()
+        except OSError as err:
+            _failed[name] = f"The plain key file {path} cannot be read ({type(err).__name__}); it was left as it is."
+            continue
+        if not value:
+            path.unlink(missing_ok=True)
+            continue
+        try:
+            form_secrets.migrate_plain(name, value)
+        except SecretsError as err:
+            _failed[name] = str(err)
+            continue
+        path.unlink(missing_ok=True)
+    folder = config.data_dir() / LEGACY_FOLDER
+    if folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+
+
+def start(android_key=None) -> None:
+    form_secrets.configure(APP_ID, config.data_dir(), android_key=android_key)
+    _started["done"] = True
+    migrate()
+
+
+def started() -> bool:
+    return _started["done"]
+
+
+def _ready() -> None:
+    if _started["done"]:
+        return
+    if config.is_android():
+        raise SecretsError("the engine was started without its Android data key, so keys cannot be opened")
+    start()
+
+
+def get(name: str) -> str | None:
+    _ready()
+    value = form_secrets.get(name)
+    if value is None and name in _failed:
+        raise SecretsError(_failed[name])
+    return value or None
+
+
+def put(name: str, value: str) -> None:
+    _ready()
+    form_secrets.set(name, value)
+    _failed.pop(name, None)
+    (config.data_dir() / LEGACY_FOLDER / f"{name}.key").unlink(missing_ok=True)
+
+
+def delete(name: str) -> None:
+    _ready()
+    form_secrets.delete(name)
+    _failed.pop(name, None)
+    (config.data_dir() / LEGACY_FOLDER / f"{name}.key").unlink(missing_ok=True)
+
+
+def where() -> dict:
+    _ready()
+    found = form_secrets.where()
+    if found["store"] == "system":
+        return {**found, "message": "Keys are kept in this computer's password store."}
+    if config.is_android():
+        return {**found, "message": "Keys are kept in an encrypted file in FormRig's own storage, its key held by the Android Keystore."}
+    return {**found, "message": "No system password store answers here, so keys are kept in an encrypted file in the FormRig data folder, readable only by your account, with its key in your config folder."}

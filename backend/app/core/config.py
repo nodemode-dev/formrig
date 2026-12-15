@@ -51,6 +51,10 @@ def is_desktop() -> bool:
     return os.environ.get("FORMRIG_DESKTOP") == "1"
 
 
+def is_android() -> bool:
+    return os.environ.get("FORMRIG_PLATFORM") == "android"
+
+
 def cors_origins() -> list[str]:
     configured = os.environ.get("FORMRIG_CORS_ORIGINS")
     if configured:

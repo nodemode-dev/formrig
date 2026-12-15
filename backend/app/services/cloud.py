@@ -5,7 +5,7 @@ import urllib.parse
 import urllib.request
 
 from app.core import config, outbound
-from app.services import secrets
+from app.services import keys
 
 PROVIDERS: dict[str, dict] = {
     "tripo": {"name": "Tripo", "base": "https://openapi.tripo3d.com", "docs": "https://developers.tripo3d.com/en/docs/animations-rig"},
@@ -34,45 +34,16 @@ def base_url(pid: str) -> str:
     return (override or _provider(pid)["base"]).rstrip("/")
 
 
-def _file(pid: str):
-    return config.data_dir() / "keys" / f"{pid}.key"
-
-
-def _reader(pid: str):
-    def read() -> str | None:
-        try:
-            return _file(pid).read_text().strip() or None
-        except OSError:
-            return None
-    return read
-
-
-def _writer(pid: str):
-    def write(value: str) -> None:
-        path = _file(pid)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        os.chmod(path.parent, 0o700)
-        temp = path.with_suffix(".tmp")
-        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(value)
-        os.replace(temp, path)
-        os.chmod(path, 0o600)
-    return write
-
-
-def _clearer(pid: str):
-    def clear() -> None:
-        try:
-            _file(pid).unlink()
-        except FileNotFoundError:
-            pass
-    return clear
+def _key(pid: str) -> str | None:
+    try:
+        return keys.get(pid)
+    except keys.SecretsError as err:
+        raise CloudError(f"The saved {PROVIDERS[pid]['name']} key cannot be opened: {err}", 409) from None
 
 
 def key_of(pid: str) -> str | None:
     _provider(pid)
-    return secrets.get(pid, _reader(pid), _clearer(pid))
+    return _key(pid)
 
 
 def save_key(pid: str, key: str) -> dict:
@@ -80,21 +51,34 @@ def save_key(pid: str, key: str) -> dict:
     key = key.strip()
     if len(key) < KEY_MIN or len(key) > KEY_MAX or any(c.isspace() for c in key):
         raise CloudError("That does not look like an API key.")
-    secrets.put(pid, key, _writer(pid), _clearer(pid))
+    try:
+        keys.put(pid, key)
+    except keys.SecretsError as err:
+        raise CloudError(f"The key was not saved: {err}", 409) from None
     return status()
 
 
 def forget_key(pid: str) -> dict:
     _provider(pid)
-    secrets.delete(pid, _clearer(pid))
+    try:
+        keys.delete(pid)
+    except keys.SecretsError as err:
+        raise CloudError(f"The key was not removed: {err}", 409) from None
     return status()
 
 
 def status() -> dict:
-    where = secrets.where()
+    try:
+        where = keys.where()
+    except keys.SecretsError as err:
+        where = {"store": "unavailable", "backend": "", "message": str(err)}
     items = []
     for pid, info in PROVIDERS.items():
-        items.append({"id": pid, "name": info["name"], "configured": bool(key_of(pid)), "docs": info["docs"]})
+        try:
+            configured, problem = bool(keys.get(pid)), None
+        except keys.SecretsError as err:
+            configured, problem = False, str(err)
+        items.append({"id": pid, "name": info["name"], "configured": configured, "docs": info["docs"], **({"problem": problem} if problem else {})})
     return {**outbound.state(), "keys": where, "providers": items}
 
 
@@ -103,22 +87,18 @@ def env_for(pid: str) -> dict:
     if outbound.local_only():
         return {"FORMRIG_LOCAL_ONLY": "1"}
     env = {"FORMRIG_LOCAL_ONLY": "0"}
-    key = key_of(pid)
-    if key:
-        env["FORMRIG_CLOUD_KEY"] = key
     override = os.environ.get(f"FORMRIG_CLOUD_BASE_{pid.upper()}", "").strip()
     if override:
         env[f"FORMRIG_CLOUD_BASE_{pid.upper()}"] = override
     return env
 
 
-def launch_env(pid: str) -> dict:
-    info = _provider(pid)
-    outbound.require(f"contact {info['name']}")
-    env = env_for(pid)
-    if "FORMRIG_CLOUD_KEY" not in env:
-        raise CloudError(f"No {info['name']} key is saved. Add one in Preferences.", 409)
-    return env
+def key_message(pid: str) -> dict | None:
+    _provider(pid)
+    if outbound.local_only():
+        return None
+    key = _key(pid)
+    return {"op": "key", "key": key} if key else None
 
 
 def _probe(pid: str, key: str) -> urllib.request.Request:

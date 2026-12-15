@@ -6,49 +6,7 @@ import urllib.error
 import pytest
 
 from app.core import outbound, prefs
-from app.services import cloud, secrets
-
-
-class Store:
-    priority = 1
-
-    def __init__(self, broken=False, lossy=False):
-        self.data = {}
-        self.broken = broken
-        self.lossy = lossy
-
-    def get_password(self, service, name):
-        return self.data.get((service, name))
-
-    def set_password(self, service, name, value):
-        if self.broken:
-            raise RuntimeError("locked")
-        if not self.lossy:
-            self.data[(service, name)] = value
-
-    def delete_password(self, service, name):
-        if self.broken:
-            raise RuntimeError("locked")
-        self.data.pop((service, name), None)
-
-
-def use_store(monkeypatch, store):
-    monkeypatch.setattr(secrets, "_store", lambda: store)
-    return store
-
-
-class Box:
-    def __init__(self, value=None):
-        self.value = value
-
-    def read(self):
-        return self.value
-
-    def write(self, value):
-        self.value = value
-
-    def clear(self):
-        self.value = None
+from app.services import cloud
 
 
 def online():
@@ -61,51 +19,13 @@ class Reply(io.BytesIO):
         self.status = status
 
 
-def test_without_a_password_store_keys_live_in_the_file(data_dir):
-    assert secrets.where()["store"] == "file"
-    box = Box()
-    assert secrets.put("tripo", "k1", box.write, box.clear) == "file"
-    assert secrets.get("tripo", box.read, box.clear) == "k1"
-
-
-def test_a_working_store_takes_the_key_and_clears_the_file(monkeypatch):
-    store = use_store(monkeypatch, Store())
-    box = Box("old")
-    assert secrets.put("meshy", "new", box.write, box.clear) == "system"
-    assert box.value is None
-    assert secrets.get("meshy", box.read, box.clear) == "new"
-    assert secrets.where()["store"] == "system"
-    assert store.data[(secrets.SERVICE, "meshy")] == "new"
-
-
-def test_a_failing_store_keeps_the_key_in_the_file(monkeypatch):
-    use_store(monkeypatch, Store(broken=True))
-    box = Box()
-    assert secrets.put("meshy", "v", box.write, box.clear) == "file"
-    assert box.value == "v"
-
-
-def test_a_store_that_does_not_keep_the_value_falls_back_to_the_file(monkeypatch):
-    use_store(monkeypatch, Store(lossy=True))
-    box = Box()
-    assert secrets.put("meshy", "v", box.write, box.clear) == "file"
-    assert secrets.get("meshy", box.read, box.clear) == "v"
-    assert box.value == "v"
-
-
-def test_a_file_key_moves_into_the_store_on_first_read(monkeypatch):
-    store = use_store(monkeypatch, Store())
-    box = Box("legacy")
-    assert secrets.get("tripo", box.read, box.clear) == "legacy"
-    assert box.value is None
-    assert store.data[(secrets.SERVICE, "tripo")] == "legacy"
-
-
-def test_delete_clears_both_places_even_when_the_store_fails(monkeypatch):
-    use_store(monkeypatch, Store(broken=True))
-    box = Box("x")
-    secrets.delete("tripo", box.clear)
-    assert box.value is None
+def test_a_plain_key_file_from_an_earlier_formrig_is_sealed_and_removed(data_dir):
+    legacy = data_dir / "keys" / "tripo.key"
+    legacy.parent.mkdir()
+    legacy.write_text("legacy-key-1")
+    assert cloud.key_of("tripo") == "legacy-key-1"
+    assert not legacy.exists()
+    assert (data_dir / "secrets.sealed").is_file()
 
 
 def test_unknown_providers_are_refused_with_404(data_dir):
@@ -123,10 +43,10 @@ def test_save_key_refuses_text_that_is_not_a_key(data_dir, key):
 
 def test_save_key_trims_and_stores_a_private_file(data_dir):
     out = cloud.save_key("meshy", "  abcdefgh12  ")
-    path = data_dir / "keys" / "meshy.key"
-    assert path.read_text() == "abcdefgh12"
+    path = data_dir / "secrets.sealed"
+    assert b"abcdefgh12" not in path.read_bytes()
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+    assert not (data_dir / "keys" / "meshy.key").exists()
     assert cloud.key_of("meshy") == "abcdefgh12"
     configured = {p["id"]: p["configured"] for p in out["providers"]}
     assert configured == {"tripo": False, "meshy": True, "anything_world": False}
@@ -155,18 +75,15 @@ def test_env_for_passes_the_key_and_override_when_online(data_dir, monkeypatch):
     online()
     cloud.save_key("tripo", "abcdefgh12")
     monkeypatch.setenv("FORMRIG_CLOUD_BASE_TRIPO", "http://stub")
-    assert cloud.env_for("tripo") == {"FORMRIG_LOCAL_ONLY": "0", "FORMRIG_CLOUD_KEY": "abcdefgh12", "FORMRIG_CLOUD_BASE_TRIPO": "http://stub"}
+    assert cloud.env_for("tripo") == {"FORMRIG_LOCAL_ONLY": "0", "FORMRIG_CLOUD_BASE_TRIPO": "http://stub"}
 
 
-def test_launch_env_refuses_when_local_only_or_without_a_key(data_dir):
-    with pytest.raises(outbound.LocalOnlyError):
-        cloud.launch_env("meshy")
+def test_the_key_goes_to_an_adapter_on_its_input_only_when_online(data_dir):
+    assert cloud.key_message("meshy") is None
     online()
-    with pytest.raises(cloud.CloudError) as e:
-        cloud.launch_env("meshy")
-    assert e.value.status == 409
+    assert cloud.key_message("meshy") is None
     cloud.save_key("meshy", "abcdefgh12")
-    assert cloud.launch_env("meshy")["FORMRIG_CLOUD_KEY"] == "abcdefgh12"
+    assert cloud.key_message("meshy") == {"op": "key", "key": "abcdefgh12"}
 
 
 def test_probe_requests_carry_the_key_the_way_each_provider_wants():

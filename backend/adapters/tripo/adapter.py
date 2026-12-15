@@ -42,8 +42,11 @@ def log(text: str) -> None:
     sys.stderr.flush()
 
 
+given = {"key": ""}
+
+
 def key() -> str:
-    return os.environ.get("FORMRIG_CLOUD_KEY", "").strip()
+    return given["key"]
 
 
 def scrub(text: str) -> str:
@@ -236,6 +239,8 @@ def main() -> None:
                 continue
             if isinstance(message, dict) and message.get("op") == "cancel":
                 cancel.set()
+            elif isinstance(message, dict) and message.get("op") == "key":
+                given["key"] = str(message.get("key") or "").strip()
             else:
                 inbox.put(message)
         inbox.put(None)
