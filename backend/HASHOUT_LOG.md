@@ -2,6 +2,14 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-15 · v0.17.0 (Android engine: formrig_android.py, requirements_android.txt, core/android.py, core/config.py, routers/{models,addons,terminal}.py)
+
+- `formrig_android.py` is what Chaquopy runs (FormCel's and FormLingo's shape): `start(home, secret_key)` picks a free loopback port, makes a 64-hex window key, points `FORMRIG_DATA_DIR` at `<home>/FormRig`, sets `FORMRIG_PLATFORM=android`, the staged window (`formrig_dist`), motion clips (`formrig_clips`) and notices (`FORMRIG_NOTICES`), configures the key store with the Keystore-unwrapped data key before `app.main` is imported, serves uvicorn on h11 and wsproto in a thread and answers `http://127.0.0.1:<port>` and the window key, one per line. Without a data key it refuses to start; the key never goes into `os.environ`. `alive()` and `stop()` serve the shell's watch.
+- `config.is_android()` reads `FORMRIG_PLATFORM`; `config.notices_path()` takes `FORMRIG_NOTICES` first.
+- What cannot run on Android says so in FormRig's words (`core/android.py`), as HTTP 501 from a router-wide dependency: AI rigging models and cloud rigging (`/api/models`: each runs as a program of its own), add-ons (`/api/addons`: they install and run programs). The terminal and agent tabs refuse with the Termux sentence, `/api/dock` lists no tabs and carries that sentence, and `/api/agent/status` answers `{}` (no finder runs there). The Rust engine itself, its catalogue and every rigging command, GoF, providers and the Assistant all run.
+- `requirements_android.txt`: the desktop's pins for FastAPI, Starlette, Pydantic, uvicorn (plain, with h11 and wsproto instead of the `[standard]` extras that do not build for Android) and python-multipart; `cryptography` 42.0.8 and `cffi` 1.17.1 from Chaquopy's index (no `keyring`: Android has no keychain); `frg-py`, FormRig's engine module, built by `setup/android_wheels.py` at the version of `native/Cargo.toml`.
+- Removed code: none.
+
 ## 2026-12-15 · v0.17.0 (agent dock: services/agent_extra.py, services/agent_programs.py, services/claude_code.py, routers/terminal.py, setup/agents.py)
 
 - `services/agent_lookup.py` is the family's finder 1.2.0 and stays byte for byte (its hash is checked by `agents sync --check`). `services/agent_extra.py` adds OpenCode (`opencode`, the maker's install script, or `npm install -g opencode-ai` on Windows) and Ollama (`ollama`, its install script or PowerShell line, the Windows and macOS app folders) to its table at run time, and renames Grok's title to Grok Build. `claude_code.py` registers them before any lookup, so the dock, status, Install and the development overrides (`FORMRIG_OPENCODE_BIN`, `FORMRIG_OLLAMA_BIN`) all know them.
