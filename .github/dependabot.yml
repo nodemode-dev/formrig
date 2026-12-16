@@ -24,6 +24,10 @@ updates:
       prefix: "chore(deps)"
   - package-ecosystem: pip
     directory: /backend
+    # requirements_android.txt pins what Chaquopy builds for Android (cryptography 42.0.8 and cffi 1.17.1 are its
+    # newest); a newer pin there has no Android wheel and stops setup/build_android
+    exclude-paths:
+      - backend/requirements_android.txt
     schedule:
       interval: weekly
     cooldown:
