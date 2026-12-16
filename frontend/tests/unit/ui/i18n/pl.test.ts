@@ -12,8 +12,8 @@ describe('Polish table', () => {
     expect(pl['Undo']).toBe('Cofnij');
   });
 
-  it('pluralises the same forty counted keys as the other tables with plural forms', () => {
-    expect(variantBases(pl)).toHaveLength(40);
+  it('pluralises the same forty-one counted keys as the other tables with plural forms', () => {
+    expect(variantBases(pl)).toHaveLength(41);
     expect(variantBases(pl)).toEqual(variantBases(ru));
   });
 

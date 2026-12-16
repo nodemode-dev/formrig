@@ -2113,7 +2113,7 @@ export const pl: Record<string, string> = {
   "The Assistant uses it with {model}.": "Asystent używa jej z modelem {model}.",
   "The Assistant uses it.": "Asystent jej używa.",
   "Ollama answers at {address} with {n} model.": "Ollama odpowiada pod adresem {address}: {n} model.",
-  "Ollama answers at {address} with {n} models.": "Ollama odpowiada pod adresem {address}: {n} modelu.",
+  "Ollama answers at {address} with {n} models.": "Ollama odpowiada pod adresem {address}: {n} modeli.",
   "Ollama answers at {address} with {n} models.#few": "Ollama odpowiada pod adresem {address}: {n} modele.",
   "Ollama answers at {address} with {n} models.#many": "Ollama odpowiada pod adresem {address}: {n} modeli.",
   "Ollama could not be checked.": "Nie udało się sprawdzić Ollama.",

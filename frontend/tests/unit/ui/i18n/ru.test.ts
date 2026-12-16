@@ -12,8 +12,8 @@ describe('Russian table', () => {
     expect(ru['Undo']).toBe('Отменить');
   });
 
-  it('pluralises the same forty counted keys as the other tables with plural forms', () => {
-    expect(variantBases(ru)).toHaveLength(40);
+  it('pluralises the same forty-one counted keys as the other tables with plural forms', () => {
+    expect(variantBases(ru)).toHaveLength(41);
     expect(variantBases(ru)).toEqual(variantBases(pl));
   });
 
