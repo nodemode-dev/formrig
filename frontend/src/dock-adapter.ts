@@ -1,4 +1,4 @@
-import type { DockAdapter, DockAgentStatus, DockChannel, DockProgram, DockState, DockTerminal, PtyKind } from './dock/adapter';
+import type { DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockProgram, DockState, DockTerminal, PtyKind } from './dock/adapter';
 import { serviceUrl } from './engine/service';
 import { t } from './ui/i18n';
 import { isMac } from './ui/dom';
@@ -6,14 +6,16 @@ import { isMac } from './ui/dom';
 export const DOCK_KEY = 'formrig.dock';
 export const DOCK_SIZES = { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 460, maxWidthShare: 0.6, defaultWidth: 460, keepWidth: 440 };
 const RIGHT_FROM = 900;
-export type OwnKind = 'antigravity' | 'grok';
-const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'agent', 'antigravity', 'grok'];
+export type OwnKind = 'antigravity' | 'grok' | 'opencode' | 'ollama';
+const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'agent', 'antigravity', 'ollama'];
+const LABELS: Record<string, string> = { opencode: 'OpenCode', grok: 'Grok Build', ollama: 'Ollama' };
 
 export interface DockHost {
   context(): string;
   openSettings(): void;
   layerOpen(): boolean;
   firstRun(): boolean;
+  ownTabs(): DockAppTab[];
 }
 
 export class DockError extends Error {
@@ -49,7 +51,7 @@ export function reserveDock(): void {
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
-const OFFERED: Array<Exclude<PtyKind, 'agent'> | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'];
+const OFFERED: Array<Exclude<PtyKind, 'agent'> | OwnKind> = ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'];
 let offered = [...OFFERED];
 
 export async function dockAvailability(): Promise<boolean> {
@@ -113,6 +115,7 @@ export function formrigDock(host: DockHost): DockAdapter<OwnKind> {
   const words = { app: 'FormRig', noun: 'character', start: './formrig' };
   return {
     words: { ...words, example: 'build the skeleton from the markers', lead: 'Chat with an assistant about this character' },
+    strings: { grok: 'Grok Build' },
     placement: {
       mode: 'own',
       storage: { key: DOCK_KEY },
@@ -122,7 +125,7 @@ export function formrigDock(host: DockHost): DockAdapter<OwnKind> {
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && (e.code === 'Backquote' || e.code === 'KeyJ') && !(host.layerOpen() && !inDock(e)),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && e.code === 'Backquote',
-    tabs: () => ({ builtin: [...offered] }),
+    tabs: () => ({ builtin: [...offered], own: host.ownTabs() }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english.replace(/\{(app|noun|start)\}/g, (_m, name: 'app' | 'noun' | 'start') => words[name])),
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
@@ -156,9 +159,9 @@ export function formrigDock(host: DockHost): DockAdapter<OwnKind> {
       let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown }>>;
       try { said = await call('/api/agent/status'); } catch { return null; }
       const out: DockAgentStatus<OwnKind> = {};
-      for (const kind of ['claude', 'codex', 'cursor', 'antigravity', 'grok'] as const) {
+      for (const kind of ['claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'] as const) {
         const s = said[kind];
-        if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
+        if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(LABELS[kind] ? { label: LABELS[kind] } : {}), ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
       }
       return out;
     },

@@ -12,8 +12,8 @@ describe('Serbian Latin table', () => {
     expect(srLatn['Undo']).toBe('Poništi');
   });
 
-  it('pluralises the same forty counted keys as the other tables with plural forms', () => {
-    expect(variantBases(srLatn)).toHaveLength(40);
+  it('pluralises the same forty-one counted keys as the other tables with plural forms', () => {
+    expect(variantBases(srLatn)).toHaveLength(41);
     expect(variantBases(srLatn)).toEqual(variantBases(pl));
   });
 

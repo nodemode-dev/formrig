@@ -9,9 +9,9 @@ from fastapi.staticfiles import StaticFiles
 from app.core import config, quiet_log
 from app.core.isolation import CrossOriginIsolation
 from app.core.local_guard import LocalGuard
-from app.routers import addons, agent, audio, cloud, engine, events, export, face, files, gof, library, models, system
+from app.routers import addons, agent, assistant, audio, cloud, engine, events, export, face, files, gof, library, models, system
 from app.services import events as bus
-from app.services import gof_return
+from app.services import gof_return, keys
 from app.routers import terminal
 from app.services import claude_code
 from app.services import terminal as terminals
@@ -25,6 +25,11 @@ mimetypes.add_type("application/wasm", ".wasm")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     quiet_log.install()
+    if not keys.started() and not config.is_android():
+        try:
+            keys.start()
+        except keys.SecretsError as err:
+            print(f"[formrig] keys: {err}", flush=True)
     bus.bind(asyncio.get_running_loop())
     gof_return.start()
     claude_code.sweep()
@@ -58,6 +63,7 @@ app.include_router(audio.lipsync_router, prefix="/api/lipsync")
 app.include_router(gof.router, prefix="/api/gof")
 app.include_router(agent.router, prefix="/api")
 app.include_router(terminal.router)
+app.include_router(assistant.router, prefix="/api")
 
 dist = config.dist_dir()
 if dist is not None:

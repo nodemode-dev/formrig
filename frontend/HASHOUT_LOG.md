@@ -577,3 +577,47 @@ Preferences > Interface > Interface size has the presets 75, 90, 100, 110, 125 a
 - logged: v0.16.0 · 2026-12-11
 
 The Home side panel already had FormDeck's header layout (`fd-home-brand`: the mark at 26 px, the app name, a muted byline); its byline now reads "by nodemode.ai" like FormDeck's, beside FormRig's own mark from `ui/brand.ts`. About already showed "Version" with `VERSION` from `src/version.ts`, so it is unchanged.
+
+## v0.17.0 · Send to and FormPortal's apps folder
+
+- refers-to: src/workspace/gof/types.ts :: `readState` (`installed`), src/workspace/gof/send-pane.ts :: `paint`
+- kind: rationale
+- logged: v0.17.0 · 2026-12-15
+
+`GET /api/gof` now says whether FormCraft, FormFabric and FormSurface are installed through FormPortal (read with the engine's `formportal_paths.py`, so a custom apps folder counts). When a target is neither running nor installed, the second line of the send pane names that instead of only "not running". The new line goes through `t()` like the others; see the note on translations below.
+
+## v0.17.0 · Providers and the Assistant
+
+- refers-to: src/engine/providers.ts, src/ui/providers-prefs.ts :: `providersSection`, src/ui/assistant.ts :: `mountAssistant`, src/ui/settings.ts (Providers), src/app.ts :: `assistantTab`, `app.assistant`, src/dock-adapter.ts :: `DockHost.ownTabs`, src/shell/menus.ts (Window), src/styles/assistant.css
+- kind: rationale
+- logged: v0.17.0 · 2026-12-15
+
+Preferences gains a Providers section: the Assistant switch (off by default), the active provider, its name (own providers only), address (editable for Ollama, LM Studio and your own; fixed for the hosted presets), model with List models, key (password field, Save key and Clear; the note shows only the last four characters and where it is sent) and Add or Remove your own provider. Every change is a `PUT /api/providers`; the rows are patched in place (`setValue`, `setText`, `setHidden`), the provider list is rebuilt only when its ids or names change. Preferences reloads the view each time it opens.
+
+The Assistant is an app tab of the shared dock (`own` tabs, so the hash-locked dock module is unchanged) and Window, Assistant (`app.assistant`) opens it. Its tools are the window's own commands: every command in the menus (flattened, submenus named "Menu, Submenu") plus the engine's catalogue commands without required inputs, minus Exit, the palette, Preferences, the terminal and the Assistant itself; a tool name is the command id with `.` written as `_`. The window runs each call through `commands.run`, so a blocked command answers "is not possible now" and nothing else happens; at most 12 rounds per question.
+
+New text from this sprint (Providers, the Assistant, the Termux and Ollama tabs, the Android notes and the save-to-device notice, the titlebar setting, the new Install commands and the Send to line) goes through `t()`, with `{name}`-style placeholders filled after translation. All 27 parent tables gained 79 keys plus the plural forms of the Ollama model count, appended before the closing brace; es-MX and fr-CA inherit. Keys that reach `t()` through variables and are not seen by `i18n check`: the command labels (Assistant, Install Grok Build, Install OpenCode, Install Ollama, the desktop titlebar command), the Android blocked reason, the Providers section and group names, the titlebar note, and the setup steps and notes that the shared `Termux.kt` returns (the Termux tab passes each through `t()`). The model list count in Preferences is phrased count-neutral in the Slavic tables and Arabic; the Ollama count uses `tn()`. `./formrig i18n check` reports 594/594 for every parent table.
+
+## v0.17.0 · the titlebar and menus by platform
+
+- refers-to: index.html (the second boot script), src/ui/caption-buttons.ts, src/shell/titlebar.ts, src/shell/titlebar-mode.ts, src/shell/window-commands.ts :: `app.desktop_titlebar`, src/shell/menus.ts (View), src/ui/native-menu.ts :: `wantsNativeMenus`, src/ui/settings.ts (Workspace, Window), src/styles/shell.css
+- kind: rationale
+- logged: v0.17.0 · 2026-12-15
+
+The window's mode is decided before the first paint by a boot script in `index.html` from `window.__FORMRIG_TITLEBAR` (set by the shell) and the platform: Android (`data-platform`, `data-form`), macOS (`has-native-menus has-overlay-titlebar`: the in-window menu row is hidden, the traffic lights get their inset), Linux and Windows (`has-own-titlebar`, or `has-desktop-titlebar` when the Linux setting is on). In a plain browser none is set and the page is as before.
+
+With `has-own-titlebar` the title row is FormRig's mark, the menu bar, the document title, the centred app name, the Preferences, theme and search buttons, then minimise, maximise or restore and close at the far right; empty title space drags the window and a double-click maximises or restores it, and eight edge strips (`.cv-edges`, hidden while maximised) start `startResizeDragging`. With `has-desktop-titlebar` the same row sits under the desktop's titlebar without the window buttons.
+
+Removed: the "Custom title bar" and "Menus in window" settings and their commands `app.custom_title_bar` and `app.menus_in_window` (their `formrig.customTitleBar` and `formrig.menusInWindow` keys are no longer read), and the run-time `setDecorations` calls. On macOS the menus can no longer be moved into the window. In their place `app.desktop_titlebar`, "Use the Desktop's Titlebar (next start)", in View on Linux only and in Preferences, Workspace, Window everywhere (disabled off Linux), reads and writes the shell's setting through `titlebar_get` and `titlebar_set`.
+
+## v0.17.0 · the window on Android
+
+- refers-to: src/ui/android.ts, src/ui/termux.ts, src/ui/ollama-tab.ts, src/styles/android.css, src/app.ts (`ownTabs`, `ANDROID_LATER`, `mountAndroid`), src/shell/file-commands.ts :: `offerDevice`
+- kind: rationale
+- logged: v0.17.0 · 2026-12-15
+
+The Android shell injects `window.__FORM_PLATFORM__ = {os: "android", form, keyboard}` before the page's scripts and again (with a `form-platform` event) when the window or its input devices change; the boot script and `mountAndroid` write `data-platform` and `data-form` on the root. Desktop mode (a window at least 1024 dp wide with a mouse or touchpad) is the desktop layout unchanged. Tablet is the same layout with a 48 px title row and touch-sized menu buttons, menu items, buttons and rail tools. Phone is one column: the tool rail becomes a row, the viewport sits above the inspector, and the document title, app name and Preferences button leave the title row. The whole menu row (File, Edit, View, Rig, Window, Help) shows on every form factor and scrolls sideways when it does not fit; nothing collapses into one button.
+
+The Android dock has no terminal or program tabs (the engine lists none there): it has the Assistant (any provider, Ollama by any address), a Termux tab and an Ollama tab. The Termux tab asks the shell's shared `Termux.probe` which of Claude Code, Codex, OpenCode and Grok Build Termux has, shows a Start button for each one found and nothing that was not found, and shows the two setup steps (the "Run commands in Termux environment" permission, with a button that asks for it, and `allow-external-apps=true`) until both are in place; the list and the steps are patched in place. The Ollama tab checks the Ollama address from Providers, says how many models answer there, and can make Ollama the Assistant's provider. New Terminal, Claude Code and the Install commands say "Not available on Android" through the command list's blocked reason, so menus, the palette and the Assistant all see it. The dock's first-run tour does not open on Android.
+
+Files: a file opened or shared from another app arrives as a full path in the data folder's Inbox (`window.__formrigOpen`) and goes through `files.openPath` like a file opened on a computer. Save As and every export land in FormRig's own storage (the Exports folder by default) and a notice offers "Save to device...", which hands the path to the shell's save sheet; the file in FormRig's storage is kept.

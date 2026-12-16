@@ -6,12 +6,13 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, field_validator
 
+from app.core import android, config
 from app.core.window_guard import exact, host_ok, require_window, require_window_read, window_origins
 from app.services import agent_programs, claude_code, terminal
 
 router = APIRouter(prefix="/api", tags=["terminal"])
 CONTRACT = "2.3.1"
-TABS = ["shell", "claude", "codex", "cursor", "antigravity", "grok"]
+TABS = ["shell", "claude", "codex", "opencode", "grok", "cursor", "antigravity", "ollama"]
 TICKET_LIFE = 30.0
 TICKETS: dict[str, float] = {}
 NO_PTY = "This system has no pseudo-terminal for the engine, so the dock has no terminal tabs here."
@@ -41,6 +42,8 @@ def origin_ok(headers) -> bool:
 
 
 def _pty() -> None:
+    if config.is_android():
+        raise HTTPException(status_code=501, detail=android.TERMINAL)
     if not terminal.available():
         raise HTTPException(status_code=503, detail=NO_PTY)
 
@@ -93,7 +96,8 @@ def window_ticket() -> dict:
 
 @router.get("/dock", dependencies=[Depends(require_window_read)])
 def dock_state() -> dict:
-    return {"contract": CONTRACT, "pty": terminal.available(), "tabs": TABS if terminal.available() else []}
+    pty = terminal.available() and not config.is_android()
+    return {"contract": CONTRACT, "pty": pty, "tabs": TABS if pty else [], **({"android": android.TERMINAL} if config.is_android() else {})}
 
 
 @router.get("/terminal", dependencies=[Depends(require_window_read)])
@@ -138,7 +142,7 @@ def close_terminal(sid: str) -> dict:
 
 @router.get("/agent/status", dependencies=[Depends(require_window_read)])
 def agent_status(fresh: bool = False) -> dict:
-    return agent_programs.status(fresh)
+    return {} if config.is_android() else agent_programs.status(fresh)
 
 
 @router.get("/agent/claude/status", dependencies=[Depends(require_window_read)])

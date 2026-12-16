@@ -14,6 +14,9 @@ NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 
 
 def notices_path() -> Path:
+    given = os.environ.get("FORMRIG_NOTICES", "").strip()
+    if given:
+        return Path(given)
     bundle = getattr(sys, "_MEIPASS", None)
     return Path(bundle) / NOTICES_NAME if getattr(sys, "frozen", False) and bundle else REPO / NOTICES_NAME
 
@@ -49,6 +52,10 @@ def data_dir() -> Path:
 
 def is_desktop() -> bool:
     return os.environ.get("FORMRIG_DESKTOP") == "1"
+
+
+def is_android() -> bool:
+    return os.environ.get("FORMRIG_PLATFORM") == "android"
 
 
 def cors_origins() -> list[str]:

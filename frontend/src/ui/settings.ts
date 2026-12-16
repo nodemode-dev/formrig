@@ -10,19 +10,19 @@ import { UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS, readScale
 import { buildKeysForm } from '../workspace/ai/keys';
 import { thirdPartyNotices } from './notices';
 import { desktopEntryRow } from '../shell/desktop-entry';
+import { providersSection } from './providers-prefs';
+import { desktopTitlebar, onDesktopTitlebar, readDesktopTitlebar, setDesktopTitlebar } from '../shell/titlebar-mode';
+import { loadProviders } from '../engine/providers';
 
-export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models'] as const;
+export const PREF_SECTIONS = ['General', 'Interface', 'Workspace', 'Performance', 'Rigging Defaults', 'File Handling', 'Plugins', 'AI Models', 'Providers'] as const;
 export type PrefSection = (typeof PREF_SECTIONS)[number];
 
 const RAIL_ICONS: Record<PrefSection, string> = {
   General: 'pfGeneral', Interface: 'pfInterface', Workspace: 'pfWorkspace', Performance: 'pfPerformance',
-  'Rigging Defaults': 'pfRig', 'File Handling': 'pfFile', Plugins: 'pfPlugins', 'AI Models': 'pfModels',
+  'Rigging Defaults': 'pfRig', 'File Handling': 'pfFile', Plugins: 'pfPlugins', 'AI Models': 'pfModels', Providers: 'agent',
 };
 
 const RAIL_KEY = 'formrig.prefsRailCollapsed';
-const TITLE_BAR_KEY = 'formrig.customTitleBar';
-const MENUS_KEY = 'formrig.menusInWindow';
-const isMac = /Mac/.test(navigator.platform);
 const NUMERIC = ['framePacingMs', 'antialias', 'maxInfluences'];
 
 function stored(key: string): boolean {
@@ -112,10 +112,11 @@ export class SettingsDialog extends Dialog {
       });
     });
 
-    const titleBar = checkOf('Use a custom title bar', () => stored(TITLE_BAR_KEY), (on) => { store(TITLE_BAR_KEY, on); this.onPrefs(loadPrefs(), ['customTitleBar']); });
-    const menusIn = checkOf('Keep the menus in the window (next start)', () => stored(MENUS_KEY), (on) => store(MENUS_KEY, on));
-    titleBar.disable(!('__TAURI_INTERNALS__' in window) || isMac);
-    menusIn.disable(!('__TAURI_INTERNALS__' in window) || !isMac);
+    const titleBar = checkOf(t("Use the desktop's titlebar (Linux, next start)"), () => desktopTitlebar.desktop, (on) => { void setDesktopTitlebar(on); });
+    const paintTitleBar = (): void => { titleBar.set(desktopTitlebar.desktop); titleBar.disable(!desktopTitlebar.setting); };
+    paintTitleBar();
+    onDesktopTitlebar(paintTitleBar);
+    void readDesktopTitlebar();
 
     const dataRow = readonlyRow('Data folder');
     this.dataDir = dataRow.input;
@@ -161,7 +162,7 @@ export class SettingsDialog extends Dialog {
 
     add('Workspace',
       grp('Viewport', pickRow('defaultView', 'View style at start', VIEW_MODES.map((m) => [m, m === 'xray' ? 'X-ray' : cap(m)] as const)).el, toggle('skeletonAtOpen', 'Show the skeleton when a character opens').el),
-      grp('Window', titleBar.el, menusIn.el));
+      grp('Window', titleBar.el, note("On Linux and Windows FormRig draws its own titlebar with the menus in it. On Linux you can use the desktop's titlebar instead, with the menus in a row under it. On a Mac the menus are in the menu bar at the top of the screen.")));
 
     add('Performance',
       grp('Graphics', toggle('useGpu', 'Use the graphics processor').el,
@@ -202,6 +203,8 @@ export class SettingsDialog extends Dialog {
     add('AI Models',
       grp('Models', toggle('localOnly', 'Local only').el, folderRow,
         note('With Local only on, FormRig makes no outbound network call for models: cloud rigging, model downloads and add-on installs are refused until you turn it off.')));
+
+    add('Providers', grp('Assistant and language model provider', providersSection()));
 
     this.pagesEl = pages;
     const wrap = el('<div class="cv-prefs"></div>');
@@ -279,6 +282,7 @@ export class SettingsDialog extends Dialog {
     setValue(this.folder, this.prefs.modelFolder);
     void this.capabilities();
     this.keysRefresh();
+    void loadProviders().catch(() => undefined);
     this.sync();
     if (section && this.sections.has(section)) this.showSection(section);
     this.open();

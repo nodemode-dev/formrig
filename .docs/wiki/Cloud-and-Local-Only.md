@@ -16,9 +16,9 @@ Add a key with Add key in the AI rigging panel or in Preferences, AI Models, Key
 
 ## Where keys are kept
 
-Keys go to the system password store through the `keyring` package (MIT): the macOS Keychain, Windows Credential Manager, or the Secret Service on Linux. Where no store exists, for example a headless Linux session, FormRig keeps the key in `<data>/keys/<provider>.key`, readable only by your account (mode 0600 in a 0700 folder), and the status says so: "No system password store is available here, so keys are kept in a plain file in the formrig data folder, readable only by your account." If a store appears later, a key found in a file is moved into it on first read and the file removed after a read-back. A store that fails leaves the key in the file, so a key is not lost.
+Keys go to the system password store through the `keyring` package (MIT) first, always: the macOS Keychain, Windows Credential Manager, or the Secret Service on Linux. Only where no store answers, for example a headless Linux session, FormRig seals the keys with AES-GCM in `[data]/secrets.sealed` (mode 0600), with the key that opens it kept apart in your config folder (`~/.config/formrig/secrets.key` on Linux), never beside it, and the status says so. A key saved in a plain `[data]/keys/[provider].key` file by an earlier FormRig is sealed the first time FormRig starts and the plain file removed. A key that cannot be opened is reported as such, never treated as missing, and nothing overwrites it. On Android the sealed file's key is held by the Android Keystore.
 
-Keys are never stored in a project, never shown again (the status reports only whether a key is set), and never written to a log. A cloud adapter gets its key in an environment variable for the duration of the job, never in a command line.
+Keys are never stored in a project, never shown again (the status reports only whether a key is set), and never written to a log. A cloud adapter gets its key as the first line on its input for the duration of the job, never in its environment or command line. The same store keeps your language model providers' keys (Preferences, Providers).
 
 Environment variable `FORMRIG_CLOUD_BASE_<ID>` overrides a provider's base address (for a test server or a proxy). It cannot be set through the window, so a page cannot redirect a key.
 

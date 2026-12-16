@@ -1,6 +1,6 @@
 # MCP
 
-FormRig has an MCP server over stdio. An agent such as Claude Code, Codex, Cursor, Antigravity or Grok can rig a character with the same commands the window uses. The server reads the engine's one command catalogue, so there is no second list to keep in step.
+FormRig has an MCP server over stdio. An agent such as Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity can rig a character with the same commands the window uses. The server reads the engine's one command catalogue, so there is no second list to keep in step.
 
 ## Start it
 
@@ -35,7 +35,8 @@ The repository carries ready configuration:
 | Client | File |
 | --- | --- |
 | Claude Code | `.mcp.json` |
-| Grok | `.mcp.json` (Grok Build reads Claude Code's project file) |
+| Grok Build | `.mcp.json` (Grok Build reads Claude Code's project file) |
+| OpenCode | `opencode.json` in the folder you ran `./formrig agents install` from (an `mcp` entry of type `local`) |
 | Codex | `.codex/config.toml` |
 | Cursor | `.cursor/mcp.json` |
 

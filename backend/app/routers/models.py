@@ -3,13 +3,13 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app.addons.registry import AddonError
-from app.core import outbound
+from app.core import android, outbound
 from app.core.window_guard import require_window, require_window_read
 from app.models import device, host, installer, jobs
 from app.models import manifest as mf
 from app.services import engine
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(android.refuse(android.MODELS))])
 STATUS = {"busy": 409, "local_only": 409, "unavailable": 409, "no_mesh": 422, "bad_mesh": 422, "unknown": 404, "running": 409, "no_result": 409, "bad_mode": 422, "engine_unavailable": 503}
 
 

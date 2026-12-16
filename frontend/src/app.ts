@@ -12,7 +12,7 @@ import { language, onLanguage, t } from './ui/i18n';
 import { MenuBar } from './ui/menu';
 import { NativeMenus, textFieldFocused, wantsNativeMenus } from './ui/native-menu';
 import { installNumberFields } from './ui/number-fields';
-import { loadPrefs, PREFS_EVENT, type Prefs } from './ui/prefs';
+import { loadPrefs, type Prefs } from './ui/prefs';
 import { SettingsDialog } from './ui/settings';
 import { ShortcutsDialog, applyShortcuts } from './ui/shortcuts';
 import { applyTheme } from './ui/themes';
@@ -31,6 +31,12 @@ import { TitleBar } from './shell/titlebar';
 import { registerWindowCommands } from './shell/window-commands';
 import { Dock } from './dock/dock';
 import { dockAvailability, formrigDock, reserveDock, type OwnKind } from './dock-adapter';
+import type { DockAppTab } from './dock/adapter';
+import { ASSISTANT, mountAssistant } from './ui/assistant';
+import { mountAndroid, onAndroid } from './ui/android';
+import { OLLAMA, mountOllama } from './ui/ollama-tab';
+import { TERMUX, mountTermux } from './ui/termux';
+import { icon } from './ui/icons';
 import { startDesktopEntry } from './shell/desktop-entry';
 
 const SHELL = '<div class="cv-app"><header class="cv-titlebar"></header><main class="cv-main"><div class="cv-stage" data-region="workspace"></div></main><footer class="cv-status"></footer></div>';
@@ -39,6 +45,8 @@ const FONT_SCALE = { small: 0.92, normal: 1, large: 1.1 };
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const RIG_WHY = 'Arrives in a later version';
 const RIG_LATER = ['rig.controls'];
+const ANDROID_LATER = /^view\.(new_terminal|claude_code|install_)/;
+const ANDROID_WHY = 'Not available on Android: agents run in Termux, from the dock';
 const TILE_KINDS: Record<string, { kind: string; face: boolean }> = {
   Humanoid: { kind: 'humanoid', face: false },
   'Humanoid with face': { kind: 'humanoid', face: true },
@@ -86,7 +94,8 @@ export function startApp(): void {
   let viewMode: ViewMode = loadPrefs().defaultView;
   let skeletonOn = true;
   let native: NativeMenus | null = null;
-  commands.blocked = (cmd) => (RIG_LATER.includes(cmd.id) ? RIG_WHY : link === 'down' && !cmd.id.startsWith('app.') && !cmd.id.startsWith('view.') ? t('The engine is not running') : '');
+  const androidOnly = onAndroid();
+  commands.blocked = (cmd) => (RIG_LATER.includes(cmd.id) ? RIG_WHY : androidOnly && ANDROID_LATER.test(cmd.id) ? ANDROID_WHY : link === 'down' && !cmd.id.startsWith('app.') && !cmd.id.startsWith('view.') ? t('The engine is not running') : '');
 
   const prefsListeners: Array<(p: Prefs, keys: string[]) => void> = [];
   const deps: ShellDeps = {
@@ -114,10 +123,8 @@ export function startApp(): void {
   });
   const shortcuts = new ShortcutsDialog(commands);
   const about = new AboutDialog();
-  const titlebar = new TitleBar(q(app, '.cv-titlebar'), commands);
-  const captions = new CaptionButtons(q(app, '.cv-titlebar'), () => { try { return localStorage.getItem('formrig.customTitleBar') === '1'; } catch { return false; } });
-  document.addEventListener('frg:title-bar', () => captions.sync());
-  document.addEventListener(PREFS_EVENT, () => captions.sync());
+  new TitleBar(q(app, '.cv-titlebar'), commands);
+  new CaptionButtons(q(app, '.cv-titlebar'));
 
   const menus = () => buildMenus(commands, () => session.items().length);
   const palette = new CommandPalette(commands, menus);
@@ -172,12 +179,21 @@ export function startApp(): void {
   );
 
   reserveDock();
+  const assistantTab: DockAppTab = { id: ASSISTANT.id, label: t(ASSISTANT.label), icon: icon('agent', 16), mount: (host) => mountAssistant(host, commands, menus, () => settings.show('Providers')) };
+  const ownTabs = onAndroid()
+    ? [assistantTab, { id: TERMUX.id, label: TERMUX.label, icon: icon('terminal', 16), mount: mountTermux }, { id: OLLAMA.id, label: OLLAMA.label, icon: icon('agent', 16), mount: (host: HTMLElement) => mountOllama(host, () => settings.show('Providers')) }]
+    : [assistantTab];
   const dock: Dock<OwnKind> = new Dock(formrigDock({
     context: () => (summary && (summary.meshes.length > 0 || summary.path) ? `FormRig window: character "${summary.name || session.name()}"${summary.path ? ` (${summary.path})` : ''}, ${summary.skeleton?.joints.length ?? 0} joints` : 'FormRig window: no character open'),
     openSettings: () => settings.show('Plugins'),
     layerOpen: () => anyDialogOpen(),
-    firstRun: () => !home.isShown && !anyDialogOpen(),
+    firstRun: () => !home.isShown && !anyDialogOpen() && !onAndroid(),
+    ownTabs: () => ownTabs,
   }));
+  const showOwnTab = (label: string): void => {
+    if (!dock.isOpen()) dock.toggle(true, 'none');
+    Array.from(app.querySelectorAll<HTMLElement>('.ft-dock-tab.is-app')).find((tab) => tab.textContent?.trim() === label)?.click();
+  };
   dock.onChange = () => native?.refresh();
   dock.mount(app, q(app, '.cv-status'));
   onEngineLink((state) => { if (state === 'up') void dockAvailability().then((changed) => { if (changed) dock.refresh(); }); });
@@ -189,7 +205,10 @@ export function startApp(): void {
     { id: 'view.install_codex', label: 'Install Codex', icon: 'agent', run: () => void dock.install('codex') },
     { id: 'view.install_cursor', label: 'Install Cursor', icon: 'agent', run: () => void dock.install('cursor') },
     { id: 'view.install_antigravity', label: 'Install Antigravity', icon: 'agent', run: () => void dock.install('antigravity') },
-    { id: 'view.install_grok', label: 'Install Grok', icon: 'agent', run: () => void dock.install('grok') },
+    { id: 'view.install_grok', label: 'Install Grok Build', icon: 'agent', run: () => void dock.install('grok') },
+    { id: 'view.install_opencode', label: 'Install OpenCode', icon: 'agent', run: () => void dock.install('opencode') },
+    { id: 'view.install_ollama', label: 'Install Ollama', icon: 'agent', run: () => void dock.install('ollama') },
+    { id: 'app.assistant', label: 'Assistant', icon: 'agent', description: "Open the Assistant in the agent dock: it runs FormRig's own commands with the provider chosen in Preferences, Providers.", run: () => showOwnTab(assistantTab.label) },
   );
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || anyDialogOpen() || e.code !== 'Backquote' || !e.shiftKey || e.altKey || !(isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
@@ -287,6 +306,7 @@ export function startApp(): void {
   stage.appendChild(overlay);
   installDrop(app, overlay, (list) => { void files.importFile(list[0]); });
 
+  mountAndroid((path) => { void files.openPath(path); });
   void bindNative({
     openPaths: (paths) => { void files.openPath(paths[0]); },
     allowExit: async () => {

@@ -1,0 +1,24 @@
+:root[data-platform="android"] .cv-titlebar { grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto auto; }
+:root[data-platform="android"] .cv-menubar { min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+:root[data-platform="android"] .cv-menubar::-webkit-scrollbar { display: none; }
+:root[data-platform="android"] .cv-menu-btn { flex: none; }
+
+:root[data-form="tablet"], :root[data-form="phone"] { --cv-titlebar-h: 48px; }
+:root[data-form="tablet"] .cv-menu-btn, :root[data-form="phone"] .cv-menu-btn { height: 40px; padding: 0 var(--space-3); font-size: var(--fs-13); }
+:root[data-form="tablet"] .cv-menu-item, :root[data-form="phone"] .cv-menu-item { min-height: 40px; }
+:root[data-form="tablet"] .cv-btn, :root[data-form="phone"] .cv-btn { min-height: 36px; }
+:root[data-form="tablet"] .cv-tt-btn, :root[data-form="phone"] .cv-tt-btn { min-width: 40px; min-height: 40px; }
+:root[data-form="tablet"] .frg-ws-btn, :root[data-form="phone"] .frg-ws-btn { min-width: 44px; min-height: 44px; }
+
+:root[data-form="phone"] .cv-tb-doc, :root[data-form="phone"] .cv-tb-app, :root[data-form="phone"] .cv-zoom { display: none; }
+:root[data-form="phone"] .frg-ws { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.9fr); }
+:root[data-form="phone"] .frg-ws-rail { flex-direction: row; overflow-x: auto; padding: 0 var(--space-2); border-right: 0; border-bottom: 1px solid var(--line-1); scrollbar-width: none; }
+:root[data-form="phone"] .frg-ws-rail .frg-ws-sep { width: 1px; height: calc(var(--ctl) * 0.6); margin: 0 var(--space-1); flex: none; }
+:root[data-form="phone"] .frg-ws-rail .frg-ws-btn { flex: none; }
+:root[data-form="phone"] .frg-ws-inspector { border-left: 0; border-top: 1px solid var(--line-1); }
+
+.frg-termux { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; min-height: 0; padding: var(--space-2) var(--space-3); overflow-y: auto; box-sizing: border-box; }
+.frg-termux p, .frg-termux ol { margin: 0; }
+.frg-termux [hidden] { display: none; }
+.frg-termux-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.frg-termux-steps { padding-left: var(--space-5); color: var(--text-secondary); font-size: var(--fs-12); }

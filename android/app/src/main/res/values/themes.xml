@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="formrig_background">#000000</color>
+
+    <style name="Theme.Formrig" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/formrig_background</item>
+        <item name="android:statusBarColor">@color/formrig_background</item>
+        <item name="android:navigationBarColor">@color/formrig_background</item>
+        <item name="colorPrimary">@color/formrig_background</item>
+        <item name="colorAccent">#DE72BA</item>
+    </style>
+</resources>

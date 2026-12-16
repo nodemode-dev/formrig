@@ -6,18 +6,22 @@ import threading
 import time
 from pathlib import Path
 
-from app.core import config
-from app.services import agent_lookup, claude_code, terminal
+from app.core import config, prefs
+from app.services import agent_extra, agent_lookup, claude_code, providers, terminal
 
 CLAUDE_INSTALL = agent_lookup.install("claude")
 PROGRAMS = {
     "codex": {"title": "Codex", "install": agent_lookup.install("codex"), "config": (".codex", "config.toml")},
+    "opencode": {"title": "OpenCode", "install": agent_lookup.install("opencode"), "config": ("", "opencode.json")},
+    "grok": {"title": "Grok Build", "install": agent_lookup.install("grok"), "config": ("", ".mcp.json")},
     "cursor": {"title": "Cursor", "install": agent_lookup.install("cursor"), "config": (".cursor", "mcp.json")},
     "antigravity": {"title": "Antigravity", "install": agent_lookup.install("antigravity"), "config": (".agents", "mcp_config.json")},
-    "grok": {"title": "Grok", "install": agent_lookup.install("grok"), "config": ("", ".mcp.json")},
+    "ollama": {"title": "Ollama", "install": agent_lookup.install("ollama"), "config": None},
 }
-OWN_FOLDER = ("antigravity", "grok")
-TITLES = {"claude": "Claude Code", **{kind: program["title"] for kind, program in PROGRAMS.items()}}
+OWN_FOLDER = ("antigravity", "grok", "opencode")
+TITLES = agent_extra.TITLES
+OPENCODE_VAR = "OPENCODE_CONFIG"
+OLLAMA_WAIT = 15.0
 TAB_ENTRY = claude_code.TAB_ENTRY
 TAB_MARK = "FORMRIG_TAB"
 _cache: dict = {"at": 0.0, "value": None}
@@ -42,9 +46,30 @@ def status(fresh: bool = False) -> dict:
            | {"signedIn": claude_signed_in(found.path) if found.state == "runs" else None, "install": CLAUDE_INSTALL, "title": "Claude Code"}}
     for kind, program in PROGRAMS.items():
         found = claude_code.located(kind, fresh)
-        out[kind] = agent_lookup.answer(found, program["install"], claude_code.otherwise(kind)) | {"signedIn": None, "install": program["install"], "title": program["title"]}
+        out[kind] = agent_lookup.answer(found, program["install"], claude_code.otherwise(kind)) | {"signedIn": None, "install": program["install"], "title": program["title"], "label": program["title"]}
+    address = ollama_entry().get("base_url") or ""
+    if address and providers.answers({**ollama_entry(), "name": "Ollama"}):
+        out["ollama"]["server"] = address
+        if not out["ollama"]["installed"]:
+            out["ollama"]["said"] = f"An Ollama server answers at {address}. Choose Ollama in Preferences, Providers to use its models in the Assistant tab."
     _cache["value"], _cache["at"] = out, time.time()
     return out
+
+
+def ollama_entry() -> dict:
+    return providers.find(providers.normalised(prefs.section("providers")), "ollama") or {}
+
+
+def ollama_model(path: str, env: dict) -> str | None:
+    chosen = ollama_entry().get("model")
+    if chosen:
+        return chosen
+    try:
+        out = agent_lookup.run([path, "list"], env, OLLAMA_WAIT)
+    except (OSError, subprocess.SubprocessError, agent_lookup.CommandLineRefused):
+        return None
+    rows = [line.split()[0] for line in (out.stdout or "").splitlines()[1:] if line.strip()]
+    return rows[0] if rows else None
 
 
 def tab_folder(kind: str) -> Path:
@@ -135,11 +160,33 @@ def write_config(kind: str, folder: Path) -> bool:
     return True
 
 
+def opencode_config(folder: Path) -> Path:
+    command = claude_code.mcp_command()
+    path = folder / "opencode.json"
+    _replace(path, {"$schema": "https://opencode.ai/config.json", "mcp": {TAB_ENTRY: {"type": "local", "command": command, "enabled": True}}})
+    return path
+
+
+def open_plain_tab(kind: str, found: agent_lookup.Found, cols: int, rows: int) -> dict:
+    env = claude_code.child_env(found.path)
+    if kind == "ollama":
+        model = ollama_model(found.path, env)
+        folder, words = claude_code.workdir(), [found.path, "run", model] if model else [found.path, "list"]
+    else:
+        folder = tab_folder(kind)
+        env[OPENCODE_VAR] = str(opencode_config(folder))
+        words = [found.path]
+    session = terminal.open_session(str(folder), cols, rows, PROGRAMS[kind]["title"], agent_lookup.start_argv(words, env), env, kind)
+    return session.describe() | {"mcpConfig": kind == "opencode"}
+
+
 def open_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
     program = PROGRAMS[kind]
     found = claude_code.usable(kind)
     if found.state != "runs":
         raise LookupError(claude_code.said(found))
+    if kind in ("opencode", "ollama"):
+        return open_plain_tab(kind, found, cols, rows)
     own = tab_folder(kind) if kind in OWN_FOLDER else None
     folder = own or claude_code.workdir()
     mark = secrets.token_hex(8)

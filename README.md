@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.16.1" src="https://img.shields.io/badge/version-0.16.1-eef0f4?style=flat-square">
+  <img alt="version 0.17.0" src="https://img.shields.io/badge/version-0.17.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v0.16.1" src="https://img.shields.io/badge/status-Live%20--%20v0.16.1-2ea043?style=flat-square">
+  <img alt="Status: Live - v0.17.0" src="https://img.shields.io/badge/status-Live%20--%20v0.17.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -103,13 +103,29 @@
 178 commands live in one registry in `native/crates/frg-commands`; the window, the palette and the MCP server all call them.
 
 ```sh
-./formrig agents install         # writes .mcp.json (Claude Code and Grok), .codex/config.toml, .cursor/mcp.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
-./formrig mcp                    # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
+./formrig agents install         # writes .mcp.json (Claude Code and Grok Build), .codex/config.toml, .cursor/mcp.json, opencode.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
+./formrig mcp                    # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
 ```
 
 `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. The `formrig-rigging` skill rigs a character end to end. See [`AGENTS.md`](AGENTS.md).
 
-Inside the app, the agent dock opens Claude Code, Codex, Cursor, Antigravity and Grok in tabs beside the viewport, each connected to FormRig's tools. A program that is not on the computer yet has an Install button that runs its maker's official installer in a dock tab, with the command shown.
+Inside the app, the agent dock opens Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity in tabs beside the viewport, each connected to FormRig's tools, and Ollama with the model you chose. A program that is not on the computer yet has an Install button that runs its maker's official installer in a dock tab, with the command shown.
+
+## Providers and the Assistant
+
+Preferences, Providers holds the language model providers: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio are ready, and you can add any OpenAI-compatible address of your own with its key and model (typed, or picked from the provider's model list). OpenCode picks the right endpoint per model. Keys live in your system's password store; where there is none, in an encrypted file readable only by you, with its key kept in your config folder. A key is sent only to its own provider. With Local only on, only a provider on this computer is reached.
+
+The Assistant is a tab of the agent dock (Window, Assistant). Ask it in words and it runs FormRig's own commands, the ones in the menus, in the open window, where you see each change and can undo it. It is off until you turn it on in Preferences, Providers.
+
+## Menus and the titlebar
+
+On Linux and Windows FormRig draws its own titlebar: its mark, the menus, the title, and minimise, maximise and close, with the window's edges to resize it. On Linux, Preferences, Workspace, "Use the desktop's titlebar" puts the desktop's titlebar back with the menus in a row under it, from the next start. On a Mac the menus are in the menu bar at the top of the screen, never inside the window.
+
+## Android
+
+FormRig for Android is the same window and the same Rust engine, run inside the app, for Android 14 and newer on 64-bit ARM. On a large screen with a mouse (DeX, Chromebook-class and desktop mode) it is the desktop layout; on a tablet it is touch-sized; on a phone it is one column. The full menu row stays on every size and scrolls sideways when it does not fit. `.frig`, `.frgreturn` and model files open from other apps, and anything you save or export can be saved to the device.
+
+AI rigging models, cloud rigging, add-ons and the terminal are not available on Android: they run programs of their own, which Android does not allow, and the app says so where you would use them. Every rigging tool of the engine works. The dock has the Assistant, Ollama by its address, and a Termux tab that starts Claude Code, Codex, OpenCode or Grok Build in Termux once Termux allows it (the tab shows the two steps). The APK is built by `setup/build_android` and released from FormCompiler; see [`android/README.md`](android/README.md).
 
 ## Under the hood
 

@@ -4,6 +4,7 @@ import { PREF_SECTIONS } from '../ui/settings';
 import { readChoice, setTheme } from '../ui/themes';
 import { zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 import type { LayoutState } from './layout';
+import { desktopTitlebar, setDesktopTitlebar } from './titlebar-mode';
 import type { Session } from './session';
 
 export interface WindowCtx {
@@ -20,15 +21,6 @@ export interface WindowCtx {
 }
 
 const inTauri = (): boolean => '__TAURI_INTERNALS__' in window;
-const isMac = /Mac/.test(navigator.platform);
-
-function flag(key: string): boolean {
-  try { return localStorage.getItem(key) === '1'; } catch { return false; }
-}
-
-function flip(key: string): void {
-  try { localStorage.setItem(key, flag(key) ? '0' : '1'); } catch { return; }
-}
 
 function edit(action: 'cut' | 'copy' | 'paste' | 'selectAll'): void {
   if (textFieldFocused()) { document.execCommand(action); return; }
@@ -54,8 +46,7 @@ export function registerWindowCommands(ctx: WindowCtx): void {
     { id: 'view.zoom_reset', label: 'Actual Size', keys: ['Mod+0'], run: () => void zoomReset() },
     { id: 'app.layout_inspector', label: 'Toggle Inspector', checked: () => layout.get() === 'inspector', run: () => layout.set(layout.get() === 'inspector' ? 'viewport' : 'inspector') },
     { id: 'app.theme_toggle', label: 'Light or Dark', run: () => setTheme(readChoice().theme === 'light' ? 'studio' : 'light') },
-    { id: 'app.custom_title_bar', label: 'Custom Title Bar', enabled: () => inTauri() && !isMac, checked: () => flag('formrig.customTitleBar'), run: () => { flip('formrig.customTitleBar'); document.dispatchEvent(new CustomEvent('frg:title-bar')); } },
-    { id: 'app.menus_in_window', label: 'Menus in Window', enabled: () => inTauri() && isMac, checked: () => flag('formrig.menusInWindow'), run: () => flip('formrig.menusInWindow') },
+    { id: 'app.desktop_titlebar', label: "Use the Desktop's Titlebar (next start)", description: "Linux only: the desktop's own titlebar with FormRig's menus in a row under it, from the next start.", enabled: () => desktopTitlebar.setting, checked: () => desktopTitlebar.desktop, run: () => void setDesktopTitlebar(!desktopTitlebar.desktop) },
     { id: 'app.clear_recent', label: 'Clear Recent', run: () => session.forget() },
     { id: 'app.exit', label: 'Exit', run: () => {
       if (inTauri()) void import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().close());

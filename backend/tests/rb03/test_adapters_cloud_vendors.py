@@ -11,10 +11,18 @@ KEY = "sk-rb03+secret/key"
 GLB = b"glTF\x02\x00\x00\x00rigged"
 
 
+LOADED = []
+
+
 def vendor(monkeypatch, name, relative):
     module = load(name, relative)
     monkeypatch.setattr(module.cancel, "wait", lambda timeout=None: False)
+    LOADED[:] = [m for m in LOADED if m.__name__ != module.__name__] + [module]
     return module
+
+
+def given_key(monkeypatch, module, value):
+    monkeypatch.setitem(module.given, "key", value.strip())
 
 
 @pytest.fixture
@@ -34,7 +42,8 @@ def anything(monkeypatch):
 
 def online(monkeypatch):
     monkeypatch.setenv("FORMRIG_LOCAL_ONLY", "0")
-    monkeypatch.setenv("FORMRIG_CLOUD_KEY", KEY)
+    for module in LOADED:
+        given_key(monkeypatch, module, KEY)
 
 
 class Server:
@@ -76,11 +85,11 @@ def go(module, monkeypatch, tmp_path, options=None, mesh_path=None):
 def test_a_cloud_vendor_is_unavailable_while_local_only_is_on_or_without_a_key(fixture, request, monkeypatch):
     module = request.getfixturevalue(fixture)
     monkeypatch.delenv("FORMRIG_LOCAL_ONLY", raising=False)
-    monkeypatch.delenv("FORMRIG_CLOUD_KEY", raising=False)
+    given_key(monkeypatch, module, "")
     out = module.probe()
     assert out["available"] is False and len(out["reasons"]) == 2 and out["device"] is None
     monkeypatch.setenv("FORMRIG_LOCAL_ONLY", "0")
-    monkeypatch.setenv("FORMRIG_CLOUD_KEY", "  ")
+    given_key(monkeypatch, module, "  ")
     assert len(module.probe()["reasons"]) == 1
     online(monkeypatch)
     assert module.probe() == {"available": True, "device": None, "reasons": [], "vram_gb": None}
@@ -90,13 +99,13 @@ def test_a_cloud_vendor_is_unavailable_while_local_only_is_on_or_without_a_key(f
 @pytest.mark.parametrize("fixture", ["tripo", "meshy", "anything"])
 def test_a_run_never_contacts_the_vendor_while_local_only_is_on(fixture, request, monkeypatch, tmp_path):
     module = request.getfixturevalue(fixture)
-    monkeypatch.setenv("FORMRIG_CLOUD_KEY", KEY)
+    given_key(monkeypatch, module, KEY)
     monkeypatch.delenv("FORMRIG_LOCAL_ONLY", raising=False)
     server = serve(monkeypatch, module, {})
     answers = go(module, monkeypatch, tmp_path)
     assert answers[-1]["error"].startswith("Local only is on") and answers[-1]["cancelled"] is False
     monkeypatch.setenv("FORMRIG_LOCAL_ONLY", "0")
-    monkeypatch.delenv("FORMRIG_CLOUD_KEY")
+    given_key(monkeypatch, module, "")
     answers = go(module, monkeypatch, tmp_path)
     assert "API key" in answers[-1]["error"]
     assert server.calls == []
@@ -115,9 +124,9 @@ def test_a_run_needs_an_existing_mesh_and_an_output_folder(fixture, request, mon
 @pytest.mark.parametrize("fixture", ["tripo", "meshy", "anything"])
 def test_scrub_hides_the_key_in_messages(fixture, request, monkeypatch):
     module = request.getfixturevalue(fixture)
-    monkeypatch.setenv("FORMRIG_CLOUD_KEY", KEY)
+    given_key(monkeypatch, module, KEY)
     assert module.scrub(f"bad key {KEY} here") == "bad key [key] here"
-    monkeypatch.delenv("FORMRIG_CLOUD_KEY")
+    given_key(monkeypatch, module, "")
     assert module.scrub("plain") == "plain"
 
 
@@ -432,7 +441,7 @@ def test_anything_world_explains_a_refused_upload(anything, monkeypatch, tmp_pat
 
 
 def test_anything_world_scrub_also_hides_the_url_encoded_key(anything, monkeypatch):
-    monkeypatch.setenv("FORMRIG_CLOUD_KEY", KEY)
+    given_key(monkeypatch, anything, KEY)
     encoded = anything.urllib.parse.quote(KEY)
     assert encoded != KEY
     assert anything.scrub(f"GET /x?key={encoded}") == "GET /x?key=[key]"

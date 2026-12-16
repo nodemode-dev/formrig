@@ -102,6 +102,17 @@
     root.style.setProperty('--ft-dock-wsize', dw + 'px');
   } catch (e) {}
 })();
+(function () {
+  var root = document.documentElement, bar = window.__FORMRIG_TITLEBAR, plat = window.__FORM_PLATFORM__;
+  if (plat && plat.os === 'android') {
+    root.dataset.platform = 'android';
+    root.dataset.form = plat.form === 'desktop' || plat.form === 'tablet' ? plat.form : 'phone';
+    return;
+  }
+  if (!('__TAURI_INTERNALS__' in window)) return;
+  if (bar === 'mac' || /Mac/.test(navigator.platform || '')) { root.classList.add('has-native-menus', 'has-overlay-titlebar'); return; }
+  root.classList.add(bar === 'desktop' ? 'has-desktop-titlebar' : 'has-own-titlebar');
+})();
   </script>
   <link rel="stylesheet" href="/src/styles/fonts.css">
   <link rel="stylesheet" href="/src/styles/tokens.css">
@@ -112,6 +123,8 @@
   <link rel="stylesheet" href="/src/styles/dock-tokens.css">
   <link rel="stylesheet" href="/src/dock/dock.css">
   <link rel="stylesheet" href="/src/styles/terminal.css">
+  <link rel="stylesheet" href="/src/styles/assistant.css">
+  <link rel="stylesheet" href="/src/styles/android.css">
   <link rel="stylesheet" href="/src/styles/scrollbars.css">
 </head>
 <body>

@@ -3,9 +3,10 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from app.addons import registry
+from app.core import android
 from app.core.window_guard import require_window, require_window_read
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(android.refuse(android.ADDONS))])
 
 
 class Accept(BaseModel):

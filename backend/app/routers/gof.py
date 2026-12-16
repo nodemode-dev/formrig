@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.core import config
 from app.core.window_guard import require_window, require_window_read
-from app.services import engine, gof_return
+from app.services import engine, formportal_paths, gof_return
 
 router = APIRouter()
 
@@ -126,9 +126,14 @@ def _probe(target: str) -> dict:
         return found
 
 
+def _installed(target: str) -> dict:
+    found = formportal_paths.installed(target)
+    return {"installed": found is not None, "install_path": str(found) if found else None, "portal_folder": str(formportal_paths.apps_folder(target) / target)}
+
+
 @router.get("", dependencies=[Depends(require_window_read)])
 def status() -> dict:
-    targets = [{"id": t, "format": f, "profile": p, **(_probe(t) if t in SERVICES else {})} for t, (f, p) in TARGETS.items()]
+    targets = [{"id": t, "format": f, "profile": p, **({**_probe(t), **_installed(t)} if t in SERVICES else {})} for t, (f, p) in TARGETS.items()]
     return {"receive": inbox(), "send": outbox(), "targets": targets, "returns": gof_return.listing()}
 
 

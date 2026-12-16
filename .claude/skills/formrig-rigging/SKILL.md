@@ -4,7 +4,7 @@ description: "Use when the person wants a character model rigged, checked, skinn
 license: Apache-2.0
 metadata:
   nodemode.author: nodemode-ai
-  nodemode.pack-version: "0.9.0"
+  nodemode.pack-version: "0.10.0"
 ---
 
 # Rigging a character with formrig
@@ -62,3 +62,7 @@ If a later step looks wrong, `history_undo` returns to the last good step; `hist
 2. Do not guess markers under 0.5 confidence and move on without looking at them.
 3. Do not report an export as good without `export_check` findings.
 4. Do not send relative paths.
+
+## Where these tools run
+
+The formrig MCP server runs on a computer, over stdio (`./formrig mcp`, or the installed app's `formrig mcp`), for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity; `./formrig agents install` writes their client files. FormRig for Android has no MCP server: there the window's Assistant runs the window's own commands with a language model provider chosen in Preferences, Providers, and agents in Termux work on files, not on this document.

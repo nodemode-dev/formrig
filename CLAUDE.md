@@ -9,7 +9,8 @@ Character rigging app of the Form family, by NodeMode: Rust engine workspace (`n
 | `native/crates/frg-*` | the engine workspace: `frg-core` (document), `frg-io` (formats), `frg-commands` (the single command registry), `frg-py` (PyO3 module `frg_engine`), and one crate per area (rig, skin, weights, quality, control, drive, helpers, face, facefit, morph, spring, lipsync, anim, convert, retarget, export, ai, blend) |
 | `backend/` | FastAPI service on 127.0.0.1:8370 (`app/`, `app/mcp_stdio.py` the MCP server, `adapters/` AI model adapters and `adapters/byo/recipes/`, `formrig_engine.py` sidecar entry, `oc_install`, `boot_backend`) |
 | `frontend/` | Vite app on 5370 (HMR 5371): `src/engine/` service client, `src/workspace/` viewport and inspector, `src/shell/` and `src/ui/` shell, `src/styles/tokens.css` |
-| `src-tauri/` | Tauri 2 desktop shell, splash, sidecar spawn |
+| `src-tauri/` | Tauri 2 desktop shell, splash, sidecar spawn, the titlebar mode (`src/titlebar.rs`) |
+| `android/` | the Android app: Kotlin shell, Chaquopy runs `backend/formrig_android.py`, built by `setup/build_android` (see `android/README.md`) |
 | `setup/` | one script per task, `lib.sh` shared helpers; `./formrig` dispatches to them |
 | `.claude/`, `.agents/`, `.mcp.json`, `.codex/`, `.cursor/` | the `formrig-harness` and `formrig-rigging` skills and the MCP client configuration |
 | `.docs/wiki/` | the wiki, published by `wiki.yml` |

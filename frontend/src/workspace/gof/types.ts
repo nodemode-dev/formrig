@@ -36,6 +36,7 @@ export interface GofState {
   sendFolder: string;
   formats: Record<string, 'glb' | 'fbx'>;
   running: Record<string, boolean>;
+  installed: Record<string, boolean>;
   returns: Returned[];
 }
 
@@ -69,14 +70,16 @@ export function readState(raw: unknown): GofState {
   }
   const formats: Record<string, 'glb' | 'fbx'> = {};
   const running: Record<string, boolean> = {};
+  const installed: Record<string, boolean> = {};
   for (const item of Array.isArray(r.targets) ? r.targets : []) {
     const t = rec(item);
     const id = str(t.id);
     if (!id) continue;
     formats[id] = str(t.format) === 'fbx' ? 'fbx' : 'glb';
     if (typeof t.running === 'boolean') running[id] = t.running;
+    if (typeof t.installed === 'boolean') installed[id] = t.installed;
   }
-  return { folder: str(inbox.folder), exists: inbox.exists !== false, received, sendFolder: str(outbox.folder), formats, running, returns: readReturns(r.returns) };
+  return { folder: str(inbox.folder), exists: inbox.exists !== false, received, sendFolder: str(outbox.folder), formats, running, installed, returns: readReturns(r.returns) };
 }
 
 export function readSent(raw: unknown): SendReply {
