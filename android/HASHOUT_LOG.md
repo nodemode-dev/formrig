@@ -13,3 +13,8 @@ Decisions and removed code for the Android shell, newest last.
 - No program is run from the APK and none is bundled (FormSlot is not bundled in FormRig), so `useLegacyPackaging` stays false.
 - `setup/build_android` (five steps: the window, the wheels, the staged engine with the window and `assets/clips`, the notices, Gradle) stops when `backend/requirements_android.txt` does not pin `frg-py` at the version in `native/Cargo.toml`, so the APK never carries an engine of another release. `setup/android_wheels.py` is FormCel's with `frg-py` from `native/crates/frg-py` (abi3, built by maturin with the NDK's clang, which also compiles `ufbx`'s C) beside pydantic-core. `setup/notices_android.py` lists the runtime, the shell's libraries and every Python package installed for Android with their texts, then appends the desktop `THIRD-PARTY-NOTICES.txt` for the window's npm packages and the engine's crates.
 - Removed code: none (new folder).
+
+## v0.17.1 · The Chaquopy runtime has a second source and a pinned hash (setup/android_wheels.py TARGET_URLS, target, runtime)
+
+- In the first suite release run, 37 Android builds fetched the same Chaquopy runtime zip from Maven Central at once, and Maven Central answered 429 Too Many Requests, so FormRig's APK was not built. `target()` now tries Maven Central and then Google's mirror of it, which serves the identical file, and refuses either copy unless its SHA-256 matches the one pinned for Chaquopy's Python 3.13.16-0.
+- Removed code: the single `TARGET_URL` constant, replaced by `TARGET_URLS` with the same Maven Central address first.

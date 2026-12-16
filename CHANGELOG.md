@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.17.1 · 2026-12-16
+
+A small fix release.
+
+### Fixed
+
+- The Android app builds again: the build fetches Android's Python runtime from a second source when the first is busy, and checks that both serve the same file.
+
 ## 0.17.0 · 2026-12-15
 
 FormRig comes to Android, gains language model providers and an Assistant that runs its own commands, adds OpenCode and Ollama to the agent dock, and draws its own titlebar on Linux and Windows.
