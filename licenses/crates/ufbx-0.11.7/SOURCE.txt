@@ -1,7 +1,7 @@
 Upstream licence files for this package, fetched from its source repository.
 Repository: https://github.com/ufbx/ufbx-rust
-Ref: 856c76840977cd504f053bf17ab4948b675b981a
+Ref: 94b7f27e6229ca384553c626474564cb94af9486
 Package folder in the repository: (root)
 Ref source: .cargo_vcs_info.json in the published crate
 Files:
-  LICENSE: https://github.com/ufbx/ufbx-rust/blob/856c76840977cd504f053bf17ab4948b675b981a/LICENSE
+  LICENSE: https://github.com/ufbx/ufbx-rust/blob/94b7f27e6229ca384553c626474564cb94af9486/LICENSE

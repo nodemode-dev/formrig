@@ -64,7 +64,8 @@ def test_check_names_a_pinned_package_whose_version_moved(copy_out):
         if section.kind == "python" and section.name == "fastapi":
             section.version = "0.0.1"
     copy_out(sections)
-    assert "python fastapi 0.165.0 is pinned but the notices list 0.0.1" in notices.check()
+    pinned = notices._pins("backend/requirements.txt")["fastapi"]
+    assert f"python fastapi {pinned} is pinned but the notices list 0.0.1" in notices.check()
 
 
 def test_check_names_a_missing_bootloader_and_a_missing_file(copy_out, tmp_path, monkeypatch):
@@ -87,7 +88,9 @@ def test_check_names_a_section_with_neither_text_nor_reason(copy_out):
 def test_build_only_requirements_are_not_listed_as_shipping():
     roots = notices.requirement_roots()
     assert "maturin" not in roots and "pyinstaller" not in roots
-    assert roots["fastapi"] == "0.165.0" and roots["uvicorn"] == "0.55.0"
+    # the versions requirements.txt pins, read from it, so a dependency update does not have to edit this test
+    pinned = notices._pins("backend/requirements.txt")
+    assert roots["fastapi"] == pinned["fastapi"] and roots["uvicorn"] == pinned["uvicorn"]
 
 
 def test_extra_requirements_keep_their_platform_marker():
