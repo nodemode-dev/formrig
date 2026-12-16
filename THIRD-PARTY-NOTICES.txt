@@ -1072,10 +1072,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 [[ end file cryptography-51.0.1.dist-info/licenses/LICENSE.BSD ]]
 
 ==============================================================================
-python: fastapi 0.165.0
+python: fastapi 0.166.0
 Licence: MIT
 Source: https://github.com/fastapi/fastapi
-[[ begin file fastapi-0.165.0.dist-info/licenses/LICENSE ]]
+[[ begin file fastapi-0.166.0.dist-info/licenses/LICENSE ]]
 The MIT License (MIT)
 
 Copyright (c) 2018 Sebastián Ramírez
@@ -1097,7 +1097,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-[[ end file fastapi-0.165.0.dist-info/licenses/LICENSE ]]
+[[ end file fastapi-0.166.0.dist-info/licenses/LICENSE ]]
 
 ==============================================================================
 python: h11 0.16.0
@@ -1703,10 +1703,10 @@ SOFTWARE.
 [[ end file typing_inspection-0.4.5.dist-info/licenses/LICENSE ]]
 
 ==============================================================================
-python: uvicorn 0.55.0
+python: uvicorn 0.56.0
 Licence: BSD-3-Clause
 Source: https://github.com/Kludex/uvicorn/releases
-[[ begin file uvicorn-0.55.0.dist-info/licenses/LICENSE.md ]]
+[[ begin file uvicorn-0.56.0.dist-info/licenses/LICENSE.md ]]
 Copyright © 2017-present, [Encode OSS Ltd](https://www.encode.io/).
 All rights reserved.
 
@@ -1734,7 +1734,7 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-[[ end file uvicorn-0.55.0.dist-info/licenses/LICENSE.md ]]
+[[ end file uvicorn-0.56.0.dist-info/licenses/LICENSE.md ]]
 
 ==============================================================================
 python: uvloop 0.24.0
@@ -2029,9 +2029,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 [[ end file websockets-17.4.dist-info/licenses/LICENSE ]]
 
 ==============================================================================
-npm: @fontsource/inter 5.3.0
+npm: @fontsource/inter 5.3.1
 Licence: OFL-1.1
-Source: https://registry.npmjs.org/@fontsource/inter/-/inter-5.3.0.tgz
+Source: https://registry.npmjs.org/@fontsource/inter/-/inter-5.3.1.tgz
 [[ begin file LICENSE ]]
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -2129,9 +2129,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 [[ end file LICENSE ]]
 
 ==============================================================================
-npm: @fontsource/jetbrains-mono 5.3.0
+npm: @fontsource/jetbrains-mono 5.3.1
 Licence: OFL-1.1
-Source: https://registry.npmjs.org/@fontsource/jetbrains-mono/-/jetbrains-mono-5.3.0.tgz
+Source: https://registry.npmjs.org/@fontsource/jetbrains-mono/-/jetbrains-mono-5.3.1.tgz
 [[ begin file LICENSE ]]
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) JetBrainsMono-Italic[wght].ttf: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
@@ -10894,6 +10894,13 @@ Source: https://github.com/serde-rs/serde
 [[ file LICENSE-MIT: shared text T8 ]]
 
 ==============================================================================
+crate: serde 1.0.230
+Licence: MIT OR Apache-2.0
+Source: https://github.com/serde-rs/serde
+[[ file LICENSE-APACHE: shared text T13 ]]
+[[ file LICENSE-MIT: shared text T8 ]]
+
+==============================================================================
 crate: serde-untagged 0.1.9
 Licence: MIT OR Apache-2.0
 Source: https://github.com/dtolnay/serde-untagged
@@ -10908,7 +10915,21 @@ Source: https://github.com/serde-rs/serde
 [[ file LICENSE-MIT: shared text T8 ]]
 
 ==============================================================================
+crate: serde_core 1.0.230
+Licence: MIT OR Apache-2.0
+Source: https://github.com/serde-rs/serde
+[[ file LICENSE-APACHE: shared text T13 ]]
+[[ file LICENSE-MIT: shared text T8 ]]
+
+==============================================================================
 crate: serde_derive 1.0.229
+Licence: MIT OR Apache-2.0
+Source: https://github.com/serde-rs/serde
+[[ file LICENSE-APACHE: shared text T13 ]]
+[[ file LICENSE-MIT: shared text T8 ]]
+
+==============================================================================
+crate: serde_derive 1.0.230
 Licence: MIT OR Apache-2.0
 Source: https://github.com/serde-rs/serde
 [[ file LICENSE-APACHE: shared text T13 ]]
@@ -10923,6 +10944,13 @@ Source: https://github.com/serde-rs/serde
 
 ==============================================================================
 crate: serde_json 1.0.154
+Licence: MIT OR Apache-2.0
+Source: https://github.com/serde-rs/json
+[[ file LICENSE-APACHE: shared text T13 ]]
+[[ file LICENSE-MIT: shared text T8 ]]
+
+==============================================================================
+crate: serde_json 1.0.157
 Licence: MIT OR Apache-2.0
 Source: https://github.com/serde-rs/json
 [[ file LICENSE-APACHE: shared text T13 ]]
@@ -12716,10 +12744,10 @@ Source: https://github.com/haraldh/rust_uds_windows
 [[ end file LICENSE ]]
 
 ==============================================================================
-crate: ufbx 0.11.5
+crate: ufbx 0.11.7
 Licence: MIT OR Unlicense
 Source: https://github.com/ufbx/ufbx-rust
-Note: The published crate carries no licence file, so the text below is kept in licenses/crates/ufbx-0.11.5 (see SOURCE.txt there). Upstream licence files: LICENSE from https://github.com/ufbx/ufbx-rust/blob/856c76840977cd504f053bf17ab4948b675b981a/LICENSE.
+Note: The published crate carries no licence file, so the text below is kept in licenses/crates/ufbx-0.11.7 (see SOURCE.txt there). Upstream licence files: LICENSE from https://github.com/ufbx/ufbx-rust/blob/94b7f27e6229ca384553c626474564cb94af9486/LICENSE.
 [[ begin file LICENSE ]]
 ------------------------------------------------------------------------------
 This software is available under 2 licenses -- choose whichever you prefer.
