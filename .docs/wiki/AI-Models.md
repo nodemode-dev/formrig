@@ -22,7 +22,7 @@ Tried on a machine with no NVIDIA GPU:
 
 ## Bring-your-own recipes
 
-Make-It-Animatable, UniRig, SkinTokens, MagicArticulate and Puppeteer are not built in. UniRig, SkinTokens, MagicArticulate and Puppeteer use or vendor code from the Michelangelo shape encoder, whose code licence (GPL-3.0) and checkpoint card (LGPL-3.0) disagree; Puppeteer's skinning stage also needs PartField under a non-commercial licence. Make-It-Animatable has no such conflict, but its environment installs `bpy` (Blender as a Python module, GPL-3.0), which FormRig will not install by itself, and it needs the gated `bones.fbx` template from the `jasongzy/Mixamo` dataset. FormRig therefore does not offer them in the model list by default. It documents each as a recipe that you install yourself, and still shows every licence note first. The recipes panel lists them with the exact install line.
+Make-It-Animatable, UniRig, SkinTokens, MagicArticulate and Puppeteer are not built in. UniRig, SkinTokens, MagicArticulate and Puppeteer use or vendor code from the Michelangelo shape encoder, whose code licence (GPL-3.0) and checkpoint card (LGPL-3.0) disagree; Puppeteer's skinning stage also needs PartField under a non-commercial licence. Make-It-Animatable has no such conflict, but its environment installs `bpy` (Blender as a Python module, GPL-3.0), which FormRig will not install by itself, and it needs the gated `bones.fbx` template from the Hugging Face dataset jasongzy/Mixamo. FormRig therefore does not offer them in the model list by default. It documents each as a recipe that you install yourself, and still shows every licence note first. The recipes panel lists them with the exact install line.
 
 For Make-It-Animatable, after installing the recipe and pressing Install, download `bones.fbx` with your own Hugging Face account and save it at `<data>/models/make_it_animatable/weights/bones.fbx`. It needs an NVIDIA GPU with 8 GB or more.
 
@@ -38,7 +38,7 @@ Install one into `<data>/models/byo/<id>/` (`<id>` is `make_it_animatable`, `uni
 backend/venv/bin/python backend/adapters/byo/loader.py install <id> --accept-license --accept-conflicts
 ```
 
-The command refuses without `--accept-license`, and refuses without `--accept-conflicts` for a recipe with a conflict note (the Michelangelo four have one; for `make_it_animatable` use `--accept-license` alone). It copies the recipe's adapter and manifest and writes `recipe.json` with your acknowledgement. Add `--force` to replace the recipe files of an earlier install; downloaded code and weights are kept. It downloads nothing.
+The command refuses without `--accept-license`, and refuses without `--accept-conflicts` for a recipe with a conflict note (the Michelangelo four have one; for `make_it_animatable` use `--accept-license` alone). It copies the recipe's adapter and manifest and writes a recipe.json file with your acknowledgement. Add `--force` to replace the recipe files of an earlier install; downloaded code and weights are kept. It downloads nothing.
 
 The service rescans the folder whenever the model list is read, so the model appears in the AI rigging panel with the kind Own without a restart. The code and weights are fetched from there with Install, which shows the licences again and asks for consent a second time. Downloads need Local only turned off.
 
@@ -56,7 +56,7 @@ backend/venv/bin/python backend/adapters/byo/loader.py check my_rigger
 backend/venv/bin/python backend/adapters/byo/loader.py list
 ```
 
-`init` writes a manifest and adapter into `<data>/models/byo/my_rigger/`. Edit the manifest (`manifest.template.json` documents each field). The tool gets the mesh as a GLB and writes either a GLB with a skin or a `result.json` with joints and weight rows. It may print `PROGRESS <0 to 1> <text>` lines. A BYO adapter must not ask FormRig to download anything: install the tool yourself. `check` validates the folder and runs a describe and probe round trip. A tool with a licence worth recording can list it in `licence_notes` (severity `info`, `warn` or `conflict`).
+`init` writes a manifest and adapter into `<data>/models/byo/my_rigger/`. Edit the manifest (`backend/adapters/byo/manifest.template.json` documents each field). The tool gets the mesh as a GLB and writes either a GLB with a skin or a result.json file with joints and weight rows. It may print `PROGRESS <0 to 1> <text>` lines. A BYO adapter must not ask FormRig to download anything: install the tool yourself. `check` validates the folder and runs a describe and probe round trip. A tool with a licence worth recording can list it in `licence_notes` (severity `info`, `warn` or `conflict`).
 
 ## Run a model
 

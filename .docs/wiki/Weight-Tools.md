@@ -39,7 +39,7 @@ The Layers panel is described on [Skin and weights](Skin-and-Weights). Every too
 
 The Weight files block has Export weights and Import weights.
 
-**Export.** Format FormRig weights writes a `.frweights.json` (format `formrig.weights`, version 1) with positions, UVs when present, the influence names, the base weights, the blend mask and, with Layers set to Every layer, the whole stack. Floats are written in the shortest form that reads back identically. glTF with weights writes the composite as a GLB. Influences per vertex (1 to 8, default 4) caps the written rows.
+**Export.** Format FormRig weights writes a .frweights.json file (format `formrig.weights`, version 1) with positions, UVs when present, the influence names, the base weights, the blend mask and, with Layers set to Every layer, the whole stack. Floats are written in the shortest form that reads back identically. glTF with weights writes the composite as a GLB. Influences per vertex (1 to 8, default 4) caps the written rows.
 
 **Import.** Reads a FormRig file, a Maya deformerWeights XML or a Maya JSON. Automatic picks by content.
 

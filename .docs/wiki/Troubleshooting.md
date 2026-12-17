@@ -6,7 +6,7 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Engine routes answer 503 "the engine module is not built" | `frg_engine` is not installed in `backend/venv`. Run `./formrig engine build`. `/api/health` shows `engine.native` as false until then |
+| Engine routes answer 503 "the engine module is not built" | `frg_engine` is not installed in the backend venv (backend/venv). Run `./formrig engine build`. `/api/health` shows `engine.native` as false until then |
 | `engine build` is slow or the machine stalls | the first build compiles every crate. On a small machine run one build at a time |
 | Rust errors about the toolchain | `rust-toolchain.toml` pins 1.99.1. Install rustup from https://rustup.rs and let it fetch the toolchain, or run `rustup toolchain install 1.99.1` |
 | Port 8370 or 5370 is in use | set `FORMRIG_PORT` or `FORMRIG_FRONTEND_PORT`. Vite uses `strictPort`, so it will not pick another port by itself |
@@ -74,7 +74,7 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | A retargeted foot is still sliding | set Foot contact to Steady; for an in place clip set Ground speed to Auto (or a number) so stances are found |
 | A four-legged retarget finds few stances | set Foot contact to Animal and Ground speed to Auto. Since 0.12.0 the Fox Walk reaches a duty of 0.55 and the Run about 0.34; a clip whose paw rolls a lot may still be sparse |
 | Retarget lengths look 10 or 100 times off | the document unit is wrong. Check the Document units card in the Check tab and press Find from the model size, or set the unit by hand |
-| Received edits shows nothing | the editor script writes to the `Return` folder of the GoF folder; with FormRig running it finds the folder through `engine.json` in the data folder (`FORMRIG_DATA_DIR` moves it). The return needs its `.frgreturn` file as well as the GLB, and appears within a second after the files stop changing |
+| Received edits shows nothing | the editor script writes to the `Return` folder of the GoF folder; with FormRig running it finds the folder through the engine.json file in the data folder (`FORMRIG_DATA_DIR` moves it). The return needs its `.frgreturn` file as well as the GLB, and appears within a second after the files stop changing |
 | Received edits says the file was sent from a different model | the document open now is not the one that was sent. Open that project first, or apply anyway if you know the two match |
 | Apply edits reads Apply by transfer | the returned mesh does not line up with this one vertex for vertex (it was re-meshed, or its vertices were welded or split). Weights are moved over by closest point, which changes some rows by more than the editor's own edits did |
 | Received edits reports more rows than you edited | an FBX holds one weight row per position, so the unedited half of a hard edge pair can read as edited. Send a GLB, or check the list of rows before you apply |
@@ -95,7 +95,7 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 | --- | --- |
 | "Local only is on" when installing or testing | turn it off in Preferences, AI Models, and back on afterwards |
 | A model says it cannot run | the reasons are listed: no NVIDIA GPU, not installed, or a missing file. Use a cloud model or the geometric bind |
-| Make-It-Animatable (recipe) says `bones.fbx` is missing | accept the terms of the Hugging Face dataset `jasongzy/Mixamo` with your own account and save `bones.fbx` as the message says |
+| Make-It-Animatable (recipe) says `bones.fbx` is missing | accept the terms of the Hugging Face dataset jasongzy/Mixamo with your own account and save `bones.fbx` as the message says |
 | A recipe install refuses | repeat with `--accept-license`, and `--accept-conflicts` for the Michelangelo-based recipes (not needed for Make-It-Animatable). See [AI models](AI-Models) |
 | The key status says a file is used | the system has no password store (a headless Linux session). The key file is readable only by you. Install a Secret Service provider such as GNOME Keyring to move it |
 
@@ -103,9 +103,17 @@ Start with `./formrig doctor`. It checks Node, Python, Rust, the venv, the engin
 
 | Symptom | Cause and fix |
 | --- | --- |
-| The MCP client cannot start the server | run `./formrig install` first; `./formrig mcp` needs `backend/venv` |
+| The MCP client cannot start the server | run `./formrig install` first; `./formrig mcp` needs the backend venv |
 | Tool calls fail with `no_skeleton` or `no_skin` | the error's hint names the tool to call first, see [MCP](MCP) |
 | An outside client cannot start `formrig-engine mcp` | give the full path of the engine program with `mcp` as the only argument; a first argument that is neither `mcp` nor an option exits with code 2 |
+
+## Android
+
+| Symptom | What to do |
+| --- | --- |
+| The Android build stopped fetching Chaquopy's Python runtime with HTTP 429 (0.17.0) | Fixed in 0.17.1: `setup/android_wheels.py` falls back to Google's mirror of Maven Central and checks the pinned SHA-256. Update the checkout |
+| The build stops with "does not match its pinned SHA-256" | A source served a different file. Do not change the pin; retry later or report it |
+| A tool says it is not available on Android | AI models, cloud rigging, add-ons and the terminal need programs Android does not let an app run. Use the desktop app for those. See [Android](Android) |
 
 ## Reporting a problem
 

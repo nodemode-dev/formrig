@@ -1,6 +1,6 @@
 # GoF
 
-GoF is the Form family's hand-off: a shared folder with the model as a GLB or FBX and a small `gof.json` that describes it. FormRig sends rigged characters out with their skeleton and skin, and receives models from formsculpt.
+GoF is the Form family's hand-off: a shared folder with the model as a GLB or FBX and a small gof.json file that describes it. FormRig sends rigged characters out with their skeleton and skin, and receives models from formsculpt.
 
 ## Send
 
@@ -12,7 +12,7 @@ File, Send to..., or the Send to block in the Export tab. Targets:
 | Unity | FBX | the Unity profile |
 | Unreal | FBX | the Unreal profile |
 
-Files go to `<data>/GoF` as `<stem>_<target>.<ext>`, so targets never overwrite each other. `gof.json` follows formsculpt's shape (`gof`, `app`, `version`, `up_axis`, `mm_per_unit`, `objects`) plus `skin`, `joints`, `profile` and `up` for each entry. The profile's check runs first; a profile with error findings writes nothing and says why. The window shows which of formcraft, formfabric and formsurface are running (a green dot) by asking their local health route; Blender, Unity, Unreal and Any show no dot.
+Files go to `<data>/GoF` as `<stem>_<target>.<ext>`, so targets never overwrite each other. The gof.json file follows formsculpt's shape (`gof`, `app`, `version`, `up_axis`, `mm_per_unit`, `objects`) plus `skin`, `joints`, `profile` and `up` for each entry. The profile's check runs first; a profile with error findings writes nothing and says why. The window shows which of formcraft, formfabric and formsurface are running (a green dot) by asking their local health route; Blender, Unity, Unreal and Any show no dot.
 
 ## Receive
 
@@ -20,13 +20,13 @@ The receive folder is `FORMSCULPT_GOF` when set, otherwise `~/Formsculpt/GoF`. E
 
 ## Unity and Unreal
 
-`integrations/unity` is an editor script that watches the GoF folder and imports the FBX into `Assets/GoF` with its skeleton and skin. `integrations/unreal` is a Python script that imports into `/Game/GoF`. Each has its own README. Neither was run inside the real editor; they follow the vendors' API references and formsculpt's receivers. The Unity script compiles with Mono's `mcs` and the return writer ran on stand-in data; the Unreal script passes `py_compile` and ran against a stand-in `unreal` module. Edits made in the editor come back through Send edits back, below.
+`integrations/unity` is an editor script that watches the GoF folder and imports the FBX into the Unity project's Assets/GoF folder with its skeleton and skin. `integrations/unreal` is a Python script that imports into `/Game/GoF`. Each has its own README. Neither was run inside the real editor; they follow the vendors' API references and formsculpt's receivers. The Unity script compiles with Mono's `mcs` and the return writer ran on stand-in data; the Unreal script passes `py_compile` and ran against a stand-in `unreal` module. Edits made in the editor come back through Send edits back, below.
 
 ## Send edits back
 
 Weights you paint, joints you move and shapes you edit in Unity or Unreal can return to the FormRig document they came from.
 
-1. In FormRig, send to Unity or Unreal as before. Every send also writes a small send record under `<data>/GoF/.sends/`: a fingerprint of the document (joint names, mesh names, vertex counts), the joint names, the morph names and a hash of every weight row. `gof.json` gains `doc` and `record` for the entry.
+1. In FormRig, send to Unity or Unreal as before. Every send also writes a small send record under `<data>/GoF/.sends/`: a fingerprint of the document (joint names, mesh names, vertex counts), the joint names, the morph names and a hash of every weight row. The gof.json file gains `doc` and `record` for the entry.
 2. In Unity choose Tools > FormRig > Send Edits Back (or Send Edits Back (selected)). In Unreal run `formrig_gof.send_back()` in the Python console with the skeletal mesh selected. Each script writes a GLB (an FBX in Unreal as a fallback) with the id of the send inside, a `<name>.frgreturn` file and an entry in a `Return` folder of the GoF folder.
 3. FormRig sees the new file within a second (the folder is polled once a second, and a file is read only after it has stopped changing). A toast says edits arrived. The Export tab has a **Received edits** card under Send.
 

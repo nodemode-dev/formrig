@@ -18,7 +18,7 @@ The installed desktop app carries the same server in its engine program. Run it 
 formrig-engine mcp
 ```
 
-It answers on stdin and stdout exactly as `./formrig mcp` does and needs no Python or venv. The client owns the lifetime: closing stdin ends the server. Any other first argument that is not an option exits with code 2 and a message on stderr. The program is the `formrig-engine` file beside the app's executable (Linux and Windows) or inside the app bundle's `Contents/Resources/engine` folder (macOS). `/api/capabilities` reports `agents.mcp` as true. Windows and macOS signing for an outside client starting it have not been checked yet.
+It answers on stdin and stdout exactly as `./formrig mcp` does and needs no Python or venv. The client owns the lifetime: closing stdin ends the server. Any other first argument that is not an option exits with code 2 and a message on stderr. The program is the `formrig-engine` file beside the app's executable (Linux and Windows) or inside the app bundle's Contents/Resources/engine folder (macOS). `/api/capabilities` reports `agents.mcp` as true. Windows and macOS signing for an outside client starting it have not been checked yet.
 
 Use the full path of that file as the command, with `mcp` as the only argument:
 
@@ -36,11 +36,11 @@ The repository carries ready configuration:
 | --- | --- |
 | Claude Code | `.mcp.json` |
 | Grok Build | `.mcp.json` (Grok Build reads Claude Code's project file) |
-| OpenCode | `opencode.json` in the folder you ran `./formrig agents install` from (an `mcp` entry of type `local`) |
+| OpenCode | opencode.json in the folder you ran `./formrig agents install` from (an `mcp` entry of type `local`) |
 | Codex | `.codex/config.toml` |
 | Cursor | `.cursor/mcp.json` |
 
-Antigravity reads one file for every project, `~/.gemini/config/mcp_config.json`. Run `./formrig agents install` to add formrig to it and to install the two skills; it also writes `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` in the folder you ran it from, keeps every other server already in those files and saves a `.bak` copy of a file before it changes it. `./formrig agents install --dry-run` shows what it would do without writing anything, and `./formrig agents sync` refreshes the skill copies and `agents/manifest.json` (add `--check` to only report drift). On Windows the Antigravity entry starts the backend venv's Python on `app/mcp_stdio.py` directly.
+Antigravity reads one file for every project, `~/.gemini/config/mcp_config.json`. Run `./formrig agents install` to add formrig to it and to install the two skills; it also writes `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` in the folder you ran it from, keeps every other server already in those files and saves a `.bak` copy of a file before it changes it. `./formrig agents install --dry-run` shows what it would do without writing anything, and `./formrig agents sync` refreshes the skill copies and `agents/manifest.json` (add `--check` to only report drift). On Windows the Antigravity entry starts the backend venv's Python on `backend/app/mcp_stdio.py` directly.
 
 Each of the repository files starts `./formrig mcp` from the repository root. Two skills teach an agent how to work: `formrig-harness` (changing FormRig's own source) and `formrig-rigging` (rigging a character end to end), in both `.claude/skills/` and `.agents/skills/`.
 
