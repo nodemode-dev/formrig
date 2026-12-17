@@ -37,7 +37,7 @@ Mouse: in paint mode the left button paints, the middle button or Alt+left orbit
 
 ## Preferences
 
-Sections: General, Interface, Workspace, Performance, Rigging Defaults, File Handling, Plugins and AI Models. Interface holds 28 themes, an accent colour, the language and the text size. The language list has 30 entries: English plus 29 translation tables. Local only and the cloud keys are in AI Models, see [Cloud and Local only](Cloud-and-Local-Only). Settings are stored in the browser or the app under the key `formrig.prefs`, and the theme under `nodemode_ui_settings`.
+Sections: General, Interface, Workspace, Performance, Rigging Defaults, File Handling, Plugins, AI Models and Providers; every setting is described on [Manual: Preferences](Manual-Preferences). Interface holds the themes of `frontend/src/ui/themes.ts` (30 at 0.17.1), an accent colour, the language and the text size. The language list has 30 entries: English plus 29 translation tables. Local only and the cloud keys are in AI Models, see [Cloud and Local only](Cloud-and-Local-Only). Settings are stored in the browser or the app under the key `formrig.prefs`, and the theme under `nodemode_ui_settings`.
 
 ## Files
 
@@ -52,6 +52,6 @@ Sections: General, Interface, Workspace, Performance, Rigging Defaults, File Han
 | USD | no | through the OpenUSD add-on |
 | `.frig` | yes | yes |
 
-Import by menu, by dropping a file on the window, or by an agent. A `.frig` project is a zip with `manifest.json` and `scene.glb`. It keeps the rig state, skin, clips, controls, drivers, correctives, helpers, face data, shapes and expressions. Candidates from AI models and spring simulation state are kept for the session only. The format and its manifest fields do not change between versions.
+Import by menu, by dropping a file on the window, or by an agent. A `.frig` project is a zip with a manifest.json and a scene.glb inside. It keeps the rig state, skin, clips, controls, drivers, correctives, helpers, face data, shapes and expressions. Candidates from AI models and spring simulation state are kept for the session only. The format and its manifest fields do not change between versions.
 
 Undo and redo keep the last 50 steps (or about 1 GiB). Importing or opening a file clears the history.

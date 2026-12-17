@@ -23,7 +23,7 @@ cd formrig
 
 `./formrig_oc_install` and `./formrig install` are the same script. It does three things in order:
 
-1. Creates `backend/venv` and installs the pinned Python packages from `backend/requirements.txt`.
+1. Creates the venv backend/venv and installs the pinned Python packages from `backend/requirements.txt`.
 2. Builds the Rust engine and installs it into that venv as the module `frg_engine` (`./formrig engine build`).
 3. Installs the pinned frontend packages in `frontend/` with `npm ci`.
 
@@ -39,7 +39,7 @@ cd formrig
 | Window (dev) | localhost:5370, HMR 5371 | `FORMRIG_FRONTEND_PORT` |
 | Data folder | `~/Formrig` | `FORMRIG_DATA_DIR` |
 
-The data folder holds imported uploads (`imports/`), lip sync audio (`audio/`), add-ons (`addons/`), AI model environments (`models/`, with your own recipes in `models/byo/<id>/`), the send folder for other apps (`GoF/`, with `.sends/` records and the `Return/` folder), `engine.json` while the service runs, the recent list, `preferences.json` (Local only, your language model providers and the Assistant switch) and, only where the system has no password store, your keys sealed in `secrets.sealed` (the key that opens it is kept apart, in your config folder).
+The data folder (not part of the repository) holds imported uploads (imports), lip sync audio (audio), add-ons (addons), AI model environments (models, with your own recipes in models/byo/&lt;id&gt;), the send folder for other apps (GoF, with .sends records and the Return folder), engine.json while the service runs, the recent list, preferences.json (Local only, your language model providers and the Assistant switch) and, only where the system has no password store, your keys sealed in `secrets.sealed` (the key that opens it is kept apart, in your config folder).
 
 Both servers answer this computer only. Vite runs with `host: false` and `strictPort`, and uvicorn binds 127.0.0.1.
 
@@ -49,9 +49,9 @@ Both servers answer this computer only. Vite runs with `host: false` and `strict
 | --- | --- |
 | `./formrig` | service and window together |
 | `./formrig backend`, `./formrig frontend` | one of the two |
-| `./formrig engine build` | cargo and maturin into `backend/venv` |
+| `./formrig engine build` | cargo and maturin into the backend venv |
 | `./formrig engine check` | cargo check and clippy |
-| `./formrig build` | production window into `frontend/dist` |
+| `./formrig build` | production window into frontend/dist |
 | `./formrig serve` | the built window served by the service on 8370 |
 | `./formrig i18n extract`, `./formrig i18n check` | collect the English strings, check every language table |
 | `./formrig mcp` | the agent server on stdio, see [MCP](MCP) |
