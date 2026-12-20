@@ -82,6 +82,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "form3d-tests"
+version = "0.17.1"
+dependencies = [
+ "frg-analyze",
+ "frg-anim",
+ "frg-control",
+ "frg-core",
+ "frg-drive",
+ "frg-face",
+ "frg-facefit",
+ "frg-morph",
+ "frg-rig",
+ "frg-skin",
+ "frg-weights",
+ "glam",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-ai"
 version = "0.17.1"
 dependencies = [

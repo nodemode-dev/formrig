@@ -1,0 +1,68 @@
+[package]
+name = "form3d-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[dev-dependencies]
+frg-core.workspace = true
+frg-drive.workspace = true
+frg-skin.workspace = true
+frg-weights.workspace = true
+frg-control.workspace = true
+frg-face.workspace = true
+frg-facefit.workspace = true
+frg-morph.workspace = true
+frg-anim.workspace = true
+frg-analyze.workspace = true
+frg-rig.workspace = true
+glam.workspace = true
+serde_json.workspace = true
+
+[[test]]
+name = "document"
+path = "frg-core/tests/document.rs"
+
+[[test]]
+name = "skinning"
+path = "frg-drive/tests/skinning.rs"
+
+[[test]]
+name = "bind"
+path = "frg-skin/tests/bind.rs"
+
+[[test]]
+name = "ops"
+path = "frg-weights/tests/ops.rs"
+
+[[test]]
+name = "build"
+path = "frg-control/tests/build.rs"
+
+[[test]]
+name = "landmarks"
+path = "frg-face/tests/landmarks.rs"
+
+[[test]]
+name = "geometry"
+path = "frg-facefit/tests/geometry.rs"
+
+[[test]]
+name = "manage"
+path = "frg-morph/tests/manage.rs"
+
+[[test]]
+name = "motion"
+path = "frg-anim/tests/motion.rs"
+
+[[test]]
+name = "fixes"
+path = "frg-analyze/tests/fixes.rs"
+
+[[test]]
+name = "edit"
+path = "frg-rig/tests/edit.rs"
