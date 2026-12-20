@@ -129,7 +129,7 @@ AI rigging models, cloud rigging, add-ons and the terminal are not available on 
 
 ## Under the hood
 
-- **Engine:** a Rust workspace with one crate per area, exposed to Python as `frg_engine` (`native/`).
+- **Engine:** a Rust workspace with one crate per area, exposed to Python as `frg_engine` (`native/`). The document, skinning, weights, controls, face and morph crates come from form3d, the Form family's shared 3D engine pack in [formai-binaries](https://github.com/nodemode-dev/formai-binaries), pinned by the record `native/form3d.json` and unpacked to `vendor/`.
 - **Window:** vanilla TypeScript and Vite with a three.js viewport, 26 themes and 30 languages (`frontend/`).
 - **Service:** a FastAPI engine service on 127.0.0.1:8370 that hosts files, jobs and the AI adapters (`backend/`).
 
@@ -158,6 +158,8 @@ cd formrig
 
 `./formrig desktop dev` opens the desktop window instead. On Windows use `formrig_oc_install.bat` and `formrig.bat`.
 
+The engine build first downloads the form3d engine pack named in `native/form3d.json`, checks its SHA-256 and unpacks it to `vendor/form3d-<version>/`; a mismatch stops the build and installs nothing. `./formrig engine fetch` does only that step.
+
 | Service | URL | Notes |
 |---|---|---|
 | Frontend | http://localhost:5370 | Vite dev server, HMR on 5371, `server.host` false |
@@ -167,6 +169,7 @@ cd formrig
 |---|---|
 | `FORMRIG_DATA_DIR` | where projects, models, received files and settings live (default `~/Formrig`) |
 | `FORMRIG_PORT` | the backend port (default 8370) |
+| `FORM3D_ARCHIVE` | a local `form3d-<version>.tar` to use instead of the download; it is still checked against `native/form3d.json` |
 
 > [!IMPORTANT]
 > **Status:** live. FormRig is built and released for macOS, Windows and Linux. See [`CHANGELOG.md`](CHANGELOG.md).
@@ -177,7 +180,8 @@ cd formrig
 
 | Path | What it is |
 |---|---|
-| `native/` | Rust engine workspace and the command registry |
+| `native/` | Rust engine workspace and the command registry; `form3d.json` pins the form3d engine pack, `form3d-tests/` holds FormRig's tests of its crates |
+| `vendor/` | the unpacked form3d pack, written by `setup/form3d.py`, not in git |
 | `frontend/` | Vite app: shell, three.js viewport, inspector tabs |
 | `backend/` · `src-tauri/` | FastAPI engine service · Tauri 2 desktop shell with the engine as a sidecar |
 

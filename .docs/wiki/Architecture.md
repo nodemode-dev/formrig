@@ -6,7 +6,8 @@ FormRig is one Rust engine with several hosts around it. The engine owns the doc
 
 | Path | What lives there |
 | --- | --- |
-| `native/` | The Rust workspace (`native/Cargo.toml`, version in `[workspace.package]`) with one crate per area in `native/crates/` |
+| `native/` | The Rust workspace (`native/Cargo.toml`, version in `[workspace.package]`) with FormRig's own crates in `native/crates/`, `native/form3d.json` (the record of the form3d engine pack) and `native/form3d-tests/` (FormRig's tests of the pack's crates) |
+| `vendor/` | The form3d engine pack, unpacked by `setup/form3d.py` after its SHA-256 matches the record; not in git and outside the Cargo workspace folder |
 | `backend/` | The FastAPI service: `backend/app/main.py`, routers in `backend/app/routers/`, services in `backend/app/services/`, settings and guards in `backend/app/core/`, the MCP server `backend/app/mcp_stdio.py`, AI model adapters in `backend/adapters/`, the desktop sidecar entry `backend/formrig_engine.py`, the Android entry `backend/formrig_android.py`, tests in `backend/tests/` |
 | `frontend/` | The window (Vite, three.js): `frontend/src/engine/` (service client and event stream), `frontend/src/workspace/` (viewport and inspector tabs), `frontend/src/shell/` and `frontend/src/ui/` (menus, dialogs, preferences, themes, languages), `frontend/src/dock/` (the shared agent dock) |
 | `src-tauri/` | Tauri 2 desktop shell: splash, the engine sidecar, the titlebar (`src-tauri/src/titlebar.rs`), window state |
@@ -20,18 +21,26 @@ FormRig is one Rust engine with several hosts around it. The engine owns the doc
 
 ## The engine crates
 
-| Crate | Area |
-| --- | --- |
-| `native/crates/frg-core` | The document: meshes, joints, animation |
-| `native/crates/frg-io` | Reading and writing the file formats |
-| `native/crates/frg-commands` | The single command registry: every command, its arguments, `dispatch`, and the undo history (`native/crates/frg-commands/src/history.rs`) |
-| `native/crates/frg-py` | The PyO3 module `frg_engine` (`Engine.dispatch`, `glb`, `weights`, `preview_pack`, `catalogue`) |
-| `native/crates/frg-rig`, `frg-skin`, `frg-weights`, `frg-quality`, `frg-analyze` | Skeleton building, binding, weight tools, quality report, mesh check |
-| `native/crates/frg-control`, `frg-drive`, `frg-helpers` | Controls, drivers and correctives, helper joints |
-| `native/crates/frg-blend` | Comparing and blending weight candidates by region |
-| `native/crates/frg-face`, `frg-facefit`, `frg-morph`, `frg-lipsync` | Face rig, landmark fitting, shapes, lip sync |
-| `native/crates/frg-spring`, `frg-anim`, `frg-retarget`, `frg-convert` | Secondary motion, clips, retargeting, adopting outside rigs |
-| `native/crates/frg-export`, `frg-raster`, `frg-ai` | Export profiles and their checks, rasterised previews, AI model inputs and results |
+Eleven crates come from form3d, the Form family's shared 3D engine pack, published from nodemode-dev/formai-binaries as a source archive. `native/form3d.json` is the pack's record (version, download address, SHA-256, crate versions, licences); `setup/form3d.py` downloads the archive, refuses it unless its SHA-256 and size match the record, and unpacks it to `vendor/form3d-<version>/`, and `[workspace.dependencies]` in `native/Cargo.toml` points at the crates there by path. `FORM3D_ARCHIVE` names a local archive instead of the download, checked the same way. The engine build, the engine check, the native tests, the Android build and CI run the step before cargo; `./formrig engine fetch` runs it alone. The pack's crates keep their own version (0.17.1), which `frg-core` reports as the engine version.
+
+| Crate | Where | Area |
+| --- | --- | --- |
+| `frg-core` | form3d | The document: meshes, joints, animation |
+| `frg-io` | `native/crates` | Reading and writing the file formats |
+| `frg-commands` | `native/crates` | The single command registry: every command, its arguments, `dispatch`, and the undo history (`native/crates/frg-commands/src/history.rs`) |
+| `frg-py` | `native/crates` | The PyO3 module `frg_engine` (`Engine.dispatch`, `glb`, `weights`, `preview_pack`, `catalogue`) |
+| `frg-rig`, `frg-skin`, `frg-weights`, `frg-analyze` | form3d | Skeleton building, binding, weight tools, mesh check |
+| `frg-quality` | `native/crates` | Quality report |
+| `frg-control`, `frg-drive` | form3d | Controls and IK, skin evaluation, drivers and correctives |
+| `frg-helpers` | `native/crates` | Helper joints |
+| `frg-blend` | `native/crates` | Comparing and blending weight candidates by region |
+| `frg-face`, `frg-facefit`, `frg-morph` | form3d | Face rig, landmark fitting, shapes |
+| `frg-lipsync` | `native/crates` | Lip sync |
+| `frg-anim` | form3d | Clips, BVH and ASF/AMC, sampling, range of motion |
+| `frg-spring`, `frg-retarget`, `frg-convert` | `native/crates` | Secondary motion, retargeting, adopting outside rigs |
+| `frg-export`, `frg-raster`, `frg-ai` | `native/crates` | Export profiles and their checks, rasterised previews, AI model inputs and results |
+
+FormRig's tests of the form3d crates are in `native/form3d-tests`, one test target per original test file. A change to a form3d crate is made in the pack as a new version, then taken here by copying its record into `native/form3d.json`; the deformer guardrails (law 13 in `CLAUDE.md`) bind it either way.
 
 ## How an action flows
 

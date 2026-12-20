@@ -15,7 +15,7 @@ formrig is the Form family character rigging app: import a model, check and fix 
 
 | Area | Location |
 | --- | --- |
-| Engine crates | `native/crates/frg-core`, `frg-io`, `frg-commands` (the one command registry), `frg-py` (PyO3 module `frg_engine`) |
+| Engine crates | `native/crates/frg-io`, `frg-commands` (the one command registry), `frg-py` (PyO3 module `frg_engine`); `frg-core` and the other shared crates come from the form3d pack in `vendor/` (record `native/form3d.json`, `./formrig engine fetch`) |
 | Service | `backend/app/`, 127.0.0.1:8370, entry `backend/formrig_engine.py` |
 | Frontend | `frontend/src/` (`engine/` client, `workspace/` viewport and inspector, `shell/` and `ui/` chrome, `styles/tokens.css`), port 5370, HMR 5371 |
 | Desktop | `src-tauri/`, id `ai.nodemode.formrig`, sidecar port 0 |

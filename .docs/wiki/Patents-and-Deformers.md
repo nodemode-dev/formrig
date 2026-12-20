@@ -4,7 +4,7 @@ FormRig deforms a character with linear blend, dual quaternion and delta mush sk
 
 ## What was checked
 
-A research pass read the full claim text of the patents nearest to the deformers, from Google Patents records (the research note itself is kept in the planning sidecar, not in this repository). Each claim was compared step by step with what FormRig does in the engine (`native/crates/frg-drive`) and in the window (`frontend/src/workspace/deform`). Searches were by keyword and by assignee, so they are not exhaustive, and non-US patents were not covered.
+A research pass read the full claim text of the patents nearest to the deformers, from Google Patents records (the research note itself is kept in the planning sidecar, not in this repository). Each claim was compared step by step with what FormRig does in the engine (`native/crates/frg-drive` at the time; since 0.18.0 the same crate, unchanged, comes from the form3d pack, where these guardrails bind it too) and in the window (`frontend/src/workspace/deform`). Searches were by keyword and by assignee, so they are not exhaustive, and non-US patents were not covered.
 
 | Patent | About | Finding |
 | --- | --- | --- |

@@ -66,10 +66,12 @@ SYSTEM_NOTE = ("Linux AppImage only. WebKitGTK, GTK, libsoup and the shared libr
                "carry none of them. Source: https://webkitgtk.org/releases/, https://download.gnome.org/sources/gtk+/, "
                "https://download.gnome.org/sources/libsoup/ and the Ubuntu source package of the same name and version. "
                "The LGPL-2.1 text follows.")
+with open(os.path.join(REPO, "native", "form3d.json"), encoding="utf-8") as _record:
+    FORM3D = f"vendor/form3d-{json.load(_record)['version']}"
 DATA = (
     ("100style-clips", "CC-BY-4.0", "https://www.ianxmason.com/100style/", ("assets/clips/CREDITS.md",)),
     ("cmu-mocap-clips", "LicenseRef-CMU-mocap", "http://mocap.cs.cmu.edu/", ()),
-    ("ict-facekit-light", "MIT", "https://github.com/ICT-VGL/ICT-FaceKit", ("native/crates/frg-facefit/assets/CREDITS.md", "NOTICE")),
+    ("ict-facekit-light", "MIT", "https://github.com/ICT-VGL/ICT-FaceKit", (f"{FORM3D}/crates/frg-facefit/assets/CREDITS.md", "NOTICE")),
 )
 DATA_NOTES = {"cmu-mocap-clips": "The terms and the required acknowledgement are in the CREDITS.md of 100style-clips above, section CMU Graphics Lab Motion Capture Database."}
 ADDON_NOTE = ("Not bundled. FormRig downloads it into the data folder only after the user accepts the licence shown in "

@@ -24,7 +24,7 @@ cd formrig
 `./formrig_oc_install` and `./formrig install` are the same script. It does three things in order:
 
 1. Creates the venv backend/venv and installs the pinned Python packages from `backend/requirements.txt`.
-2. Builds the Rust engine and installs it into that venv as the module `frg_engine` (`./formrig engine build`).
+2. Builds the Rust engine and installs it into that venv as the module `frg_engine` (`./formrig engine build`). It first downloads the form3d engine pack named in `native/form3d.json`, checks its SHA-256 against that record and unpacks it to `vendor/`; on a mismatch it stops and installs nothing. Set `FORM3D_ARCHIVE` to a local `form3d-<version>.tar` to skip the download; the file is still checked.
 3. Installs the pinned frontend packages in `frontend/` with `npm ci`.
 
 `./formrig` then starts the service on `127.0.0.1:8370` and the window on `http://localhost:5370` and stops both on Ctrl+C. Open the window address in a browser. On Windows use `formrig.bat` and `formrig_oc_install.bat`.
@@ -51,6 +51,7 @@ Both servers answer this computer only. Vite runs with `host: false` and `strict
 | `./formrig backend`, `./formrig frontend` | one of the two |
 | `./formrig engine build` | cargo and maturin into the backend venv |
 | `./formrig engine check` | cargo check and clippy |
+| `./formrig engine fetch` | the form3d engine pack into `vendor/`, checked against `native/form3d.json` |
 | `./formrig build` | production window into frontend/dist |
 | `./formrig serve` | the built window served by the service on 8370 |
 | `./formrig i18n extract`, `./formrig i18n check` | collect the English strings, check every language table |
