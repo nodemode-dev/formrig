@@ -2,6 +2,17 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.18.0 · 2026-12-20
+
+FormRig's shared engine crates now come from form3d, the Form family's 3D engine pack, so every Form app with characters builds on the same rig, skin and face code. Nothing changes in how FormRig works.
+
+Changed
+
+- Engine: the document, skinning, weights, controls, face and morph crates (`frg-core`, `frg-drive`, `frg-skin`, `frg-weights`, `frg-control`, `frg-face`, `frg-facefit`, `frg-morph`, `frg-anim`, `frg-analyze`, `frg-rig`) are no longer kept in this repository. The engine build downloads form3d 0.1.0 from formai-binaries, checks it against the SHA-256 in `native/form3d.json`, refuses it on any difference, and unpacks it to `vendor/`. `FORM3D_ARCHIVE` points at a local copy instead; `./formrig engine fetch` runs that step alone. CI and the Android build fetch it the same way.
+- Tests: FormRig's tests of those crates run unchanged from `native/form3d-tests`.
+- Engine version: the crates keep their own version, 0.17.1, so the engine version FormRig reports, saves in `.frig` projects and writes into exported glTF, VRM and FBX files stays 0.17.1 while the app is 0.18.0.
+- Notices: `NOTICE`, `LICENSES.md` and `THIRD-PARTY-NOTICES.txt` name the pack, and the face template's credits are read from it.
+
 ## 0.17.1 · 2026-12-16
 
 A small fix release.

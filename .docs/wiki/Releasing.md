@@ -15,7 +15,7 @@ FormRig builds no published release in this repository. formcompiler (nodemode-d
 
 ## Version sites
 
-From the 0.17.1 release commit (`git show --stat a39d642`):
+From the 0.17.1 release commit (`git show --stat a39d642`), and the same in 0.18.0:
 
 | Site | What changes |
 | --- | --- |
