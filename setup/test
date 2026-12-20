@@ -16,6 +16,9 @@ run_engine() {
 run_native() {
   frg_rust_env
   command -v cargo >/dev/null 2>&1 || frg_die "cargo not found; install Rust from https://rustup.rs"
+  local py
+  py="$(frg_python)" || frg_die "Python 3.12 or newer is needed to fetch the form3d engine pack"
+  "$py" -I "$FRG_ROOT/setup/form3d.py"
   frg_say "native tests (cargo test)"
   (cd "$FRG_ROOT/native" && cargo test --workspace --locked "$@")
 }

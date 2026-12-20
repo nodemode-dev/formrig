@@ -6,7 +6,7 @@ Three layers, each run where its code lives.
 | --- | --- | --- | --- |
 | Interface | `frontend/tests/unit` | vitest with happy-dom | The TypeScript logic under `frontend/src`: engine client, workspace, shell, interface logic and translations |
 | Engine | `backend/tests` | pytest | The FastAPI service in process: guards, routes, services, add-ons, models, adapters and the repository's own scripts |
-| Native | `native/crates/*` | cargo test | The Rust engine workspace: document, formats, commands and the rigging crates |
+| Native | `native/crates/*`, `native/form3d-tests` | cargo test | The Rust engine workspace: document, formats, commands and the rigging crates, including the crates taken from the form3d pack |
 
 ## Running
 
@@ -25,9 +25,13 @@ cd frontend && npx vitest run tests/unit/engine          # one folder
 cd backend && python -m pip install -r requirements-test.txt
 cd backend && python -m pytest                           # every engine test
 cd backend && python -m pytest tests/routers             # one folder
+python3 setup/form3d.py                                  # the form3d pack into vendor/, before cargo
 cd native && cargo test --workspace --locked             # every native test
-cd native && cargo test -p frg-rig                       # one crate
+cd native && cargo test -p frg-io                        # one crate
+cd native && cargo test -p form3d-tests --test edit      # one form3d crate's tests (frg-rig)
 ```
+
+The form3d pack's crates (`frg-core`, `frg-drive`, `frg-skin`, `frg-weights`, `frg-control`, `frg-face`, `frg-facefit`, `frg-morph`, `frg-anim`, `frg-analyze`, `frg-rig`) are unpacked to `vendor/` and carry no tests of their own. FormRig's tests of them live in the package `native/form3d-tests`, one test target per crate's former test file: `document` (frg-core), `skinning` (frg-drive), `bind` (frg-skin), `ops` (frg-weights), `build` (frg-control), `landmarks` (frg-face), `geometry` (frg-facefit), `manage` (frg-morph), `motion` (frg-anim), `fixes` (frg-analyze), `edit` (frg-rig). The shared test model is `native/form3d-tests/frg-core/tests/support/humanoid.rs`, which FormRig's other crates include by `#[path]`.
 
 CI runs all three in the `tests` job of `.github/workflows/ci.yml` on every push and pull request. The same job first runs `python setup/notices.py --check`, which fails when `THIRD-PARTY-NOTICES.txt` misses a package, crate or add-on that ships; regenerate it with `python3 setup/notices.py` after any dependency change.
 

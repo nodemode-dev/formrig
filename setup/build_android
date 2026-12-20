@@ -55,6 +55,7 @@ mkdir -p "$STAGE/wheels" "$STAGE/python"
 [ -d "$STAGE/venv" ] || python3.13 -m venv "$STAGE/venv"
 "$STAGE/venv/bin/python" -m pip install -q --upgrade pip
 "$STAGE/venv/bin/python" -m pip install -q maturin==1.16.0
+"$STAGE/venv/bin/python" -I setup/form3d.py
 "$STAGE/venv/bin/python" setup/android_wheels.py --ndk "$NDK_HOME" --out "$STAGE/wheels"
 
 say "3 of 5: the engine, the window and the motion library, staged for Chaquopy"

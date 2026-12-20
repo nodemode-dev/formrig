@@ -14941,7 +14941,7 @@ Note: The terms and the required acknowledgement are in the CREDITS.md of 100sty
 data: ict-facekit-light bundled
 Licence: MIT
 Source: https://github.com/ICT-VGL/ICT-FaceKit
-[[ begin file native/crates/frg-facefit/assets/CREDITS.md ]]
+[[ begin file vendor/form3d-0.1.0/crates/frg-facefit/assets/CREDITS.md ]]
 # Face template credits
 
 `ict_face.bin` is derived from ICT-FaceKit Light, https://github.com/ICT-VGL/ICT-FaceKit, released under the MIT licence (its README states "ICT-FaceKit is released under the MIT license").
@@ -14955,7 +14955,7 @@ Changes made by `setup/tools/ict_face_template.py`: scaled from centimetres to m
 Not used: the 100 identity PCA shape vectors, and the full ICT Face Model (released under a different USC licence).
 
 Reference for the paper behind the data: Li et al., "Learning Formation of Physically-Based Face Attributes", CVPR 2020, arXiv 2004.03458.
-[[ end file native/crates/frg-facefit/assets/CREDITS.md ]]
+[[ end file vendor/form3d-0.1.0/crates/frg-facefit/assets/CREDITS.md ]]
 [[ begin file NOTICE ]]
 formrig
 Copyright 2026 NodeAgentc, Inc.
@@ -15008,11 +15008,19 @@ Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu/), which states th
 mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Details in
 assets/clips/CREDITS.md.
 
-Face template. native/crates/frg-facefit/assets/ict_face.bin is derived from ICT-FaceKit
-Light (https://github.com/ICT-VGL/ICT-FaceKit), released under the MIT licence. Changes:
-converted to metres and a compact binary, some parts dropped, gums and tongue split, shapes
-renamed to ARKit names, tongueOut added. Details in
-native/crates/frg-facefit/assets/CREDITS.md. The licence text:
+Engine crates. frg-core, frg-drive, frg-skin, frg-weights, frg-control, frg-face,
+frg-facefit, frg-morph, frg-anim, frg-analyze and frg-rig are compiled into the engine from
+the form3d engine pack 0.1.0 (nodemode-dev/formai-binaries, folder form3d), the owner's own
+family code under Apache-2.0, Copyright 2026 NodeAgentc, Inc., moved there unchanged from
+FormRig's native/crates at ed87c64. setup/form3d.py downloads the pack and checks it against
+its record, native/form3d.json. The pack's NOTICE.md and THIRD-PARTY-NOTICES.txt travel
+inside it; the one third-party item they name is the face template below.
+
+Face template. crates/frg-facefit/assets/ict_face.bin in the form3d engine pack is derived
+from ICT-FaceKit Light (https://github.com/ICT-VGL/ICT-FaceKit), released under the MIT
+licence, and is compiled into the engine. Changes: converted to metres and a compact binary,
+some parts dropped, gums and tongue split, shapes renamed to ARKit names, tongueOut added.
+Details in crates/frg-facefit/assets/CREDITS.md of the pack. The licence text:
 
   MIT License
 

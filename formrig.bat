@@ -50,6 +50,7 @@ goto :done
 set "SUB=%~1"
 if "%SUB%"=="" set "SUB=build"
 if /i "%SUB%"=="build" ( call setup\engine_build.bat & goto :done )
+if /i "%SUB%"=="fetch" ( python -I setup\form3d.py %2 & goto :done )
 goto :bashonly
 
 :bashonly
@@ -60,7 +61,7 @@ goto :done
 :usage
 echo formrig.bat [command]
 echo   boot ^| install ^| install-desktop ^| backend ^| frontend ^| build ^| freeze
-echo   engine build ^| desktop dev ^| desktop build [--config FILE] ^| app ^| help
+echo   engine build ^| engine fetch ^| desktop dev ^| desktop build [--config FILE] ^| app ^| help
 echo   test [interface^|engine^|native]  run the tests, all three layers when no layer is given
 echo   agents install^|sync  set up Claude Code, Codex, Cursor and Antigravity to rig characters in plain language (install), or refresh the skills (sync)
 echo   serve, mcp, i18n, doctor, clean and engine check run from Git Bash: ./formrig

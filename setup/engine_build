@@ -16,6 +16,7 @@ else
   exit 1
 fi
 command -v maturin >/dev/null 2>&1 || pip install maturin==1.16.0
+python -I "$ROOT/setup/form3d.py"
 cd "$ROOT/native"
 cargo build --workspace --release --exclude frg-py "$@"
 say "engine built in native/target/release"

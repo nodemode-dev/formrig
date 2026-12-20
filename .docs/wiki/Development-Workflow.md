@@ -30,9 +30,9 @@ Planning files (DEV_PLAN, BUILD_NOTES, TEST_PLAN and the root HASHOUT_LOG) live 
 | Job | What it runs |
 | --- | --- |
 | `frontend` | `npm ci`, `npm audit --audit-level=high`, `npm run typecheck`, `npm run build` |
-| `engine` | `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo build --workspace --locked` in `native/` |
-| `backend` | the service venv, `./formrig engine build` (maturin), `compileall`, and `formrig_engine.py --selfcheck` |
-| `tests` | `npm test` (vitest), `python setup/notices.py --check`, `pytest` in `backend/`, `cargo test --workspace --locked` in `native/` |
+| `engine` | `setup/form3d.py` (the form3d pack, checked against `native/form3d.json`), then `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo build --workspace --locked` in `native/` |
+| `backend` | the service venv, `./formrig engine build` (the form3d pack, then maturin), `compileall`, and `formrig_engine.py --selfcheck` |
+| `tests` | `npm test` (vitest), `python setup/notices.py --check`, `pytest` in `backend/`, `setup/form3d.py`, `cargo test --workspace --locked` in `native/` |
 | `desktop-shell` | the window bundle, a sidecar placeholder and `cargo check --locked` in `src-tauri/` |
 | `scripts` | `bash -n` over the launchers and `setup/*`, `./formrig i18n check`, and the em dash and emoji scan |
 

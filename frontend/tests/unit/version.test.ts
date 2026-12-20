@@ -40,7 +40,8 @@ describe('the version sites', () => {
     const manifest = read('native/Cargo.toml');
     const workspace = /\[workspace\.package\]([\s\S]*?)(?:\n\[|$)/.exec(manifest)?.[1] ?? '';
     expect(workspace).toMatch(new RegExp(`^version = "${escaped()}"$`, 'm'));
-    const crates = lockVersions(read('native/Cargo.lock'), (name) => name.startsWith('frg-'));
+    const pack = Object.keys(JSON.parse(read('native/form3d.json')).crates);
+    const crates = lockVersions(read('native/Cargo.lock'), (name) => name.startsWith('frg-') && !pack.includes(name));
     expect(crates.length).toBeGreaterThan(0);
     for (const entry of crates) expect(entry).toMatch(new RegExp(` ${escaped()}$`));
   });

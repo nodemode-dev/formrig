@@ -6,7 +6,8 @@ Character rigging app of the Form family, by NodeMode: Rust engine workspace (`n
 
 | Path | Role |
 | --- | --- |
-| `native/crates/frg-*` | the engine workspace: `frg-core` (document), `frg-io` (formats), `frg-commands` (the single command registry), `frg-py` (PyO3 module `frg_engine`), and one crate per area (rig, skin, weights, quality, control, drive, helpers, face, facefit, morph, spring, lipsync, anim, convert, retarget, export, ai, blend) |
+| `native/crates/frg-*` | FormRig's own engine crates: `frg-io` (formats), `frg-commands` (the single command registry), `frg-py` (PyO3 module `frg_engine`), and quality, helpers, raster, spring, lipsync, convert, retarget, export, ai, blend |
+| `vendor/form3d-<version>/crates/frg-*` | the shared engine crates from the form3d pack (formai-binaries): `frg-core` (document), rig, analyze, skin, weights, anim, drive, control, face, facefit, morph. Pinned by `native/form3d.json`, unpacked by `setup/form3d.py` (`./formrig engine fetch`, `FORM3D_ARCHIVE` for a local archive), not in git and never edited in place: a change goes to form3d as a new pack version and comes back as a new record. Law 13 binds them as before. Their tests are in `native/form3d-tests` |
 | `backend/` | FastAPI service on 127.0.0.1:8370 (`app/`, `app/mcp_stdio.py` the MCP server, `adapters/` AI model adapters and `adapters/byo/recipes/`, `formrig_engine.py` sidecar entry, `oc_install`, `boot_backend`) |
 | `frontend/` | Vite app on 5370 (HMR 5371): `src/engine/` service client, `src/workspace/` viewport and inspector, `src/shell/` and `src/ui/` shell, `src/styles/tokens.css` |
 | `src-tauri/` | Tauri 2 desktop shell, splash, sidecar spawn, the titlebar mode (`src/titlebar.rs`) |

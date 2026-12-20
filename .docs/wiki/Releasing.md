@@ -15,17 +15,21 @@ FormRig builds no published release in this repository. formcompiler (nodemode-d
 
 ## Version sites
 
-From the 0.17.1 release commit (`git show --stat a39d642`):
+From the 0.17.1 release commit (`git show --stat a39d642`), and the same in 0.18.0:
 
 | Site | What changes |
 | --- | --- |
 | `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` | The desktop shell; `src-tauri/tauri.conf.json` is formcompiler's version source |
-| `native/Cargo.toml` (`[workspace.package] version`), `native/Cargo.lock` | Every engine crate |
+| `native/Cargo.toml` (`[workspace.package] version`), `native/Cargo.lock` | Every FormRig engine crate in `native/crates` and `form3d-tests`; the 11 crates from the form3d pack keep the pack's crate version, which `frg_core::ENGINE_VERSION` reports |
 | `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/version.ts` | The window |
 | `backend/app/__init__.py` | The service |
 | `backend/requirements_android.txt` | The `frg-py` pin |
 | `README.md` | The version badge, status badge and status line |
 | `CHANGELOG.md` | The new section |
+
+## The form3d engine pack
+
+formcompiler's build runs this repository's own scripts, and `setup/engine_build` (and `engine_build.bat` on Windows) downloads the form3d pack named in `native/form3d.json` and checks its SHA-256 before cargo runs; the Android build does the same. The pack version in the record must therefore be published on formai-binaries (tag `form3d-<version>`) before a FormRig release that pins it is built. Taking a new pack version is its own pull request: copy the new record from formai-binaries `form3d/records/` into `native/form3d.json` and change the paths in `native/Cargo.toml`.
 
 ## Checks before the release commit
 
