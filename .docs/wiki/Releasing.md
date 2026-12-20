@@ -15,12 +15,12 @@ FormRig builds no published release in this repository. formcompiler (nodemode-d
 
 ## Version sites
 
-From the 0.17.1 release commit (`git show --stat a39d642`), and the same in 0.18.0:
+From the 0.17.1 release commit (`git show --stat a39d642`), and the same in 0.18.0 and 0.18.1:
 
 | Site | What changes |
 | --- | --- |
 | `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` | The desktop shell; `src-tauri/tauri.conf.json` is formcompiler's version source |
-| `native/Cargo.toml` (`[workspace.package] version`), `native/Cargo.lock` | Every FormRig engine crate in `native/crates` and `form3d-tests`; the 11 crates from the form3d pack keep the pack's crate version, which `frg_core::ENGINE_VERSION` reports |
+| `native/Cargo.toml` (`[workspace.package] version`), `native/Cargo.lock` | Every FormRig engine crate in `native/crates` and `form3d-tests`; the 11 crates from the form3d pack keep the pack's crate version. `frg-io` turns the workspace version into the version FormRig writes into saved projects and exported glTF, VRM and FBX files and reports from the engine, so this site is what those say |
 | `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/version.ts` | The window |
 | `backend/app/__init__.py` | The service |
 | `backend/requirements_android.txt` | The `frg-py` pin |

@@ -1371,7 +1371,7 @@ pub fn to_vrm0(doc: &Document) -> Result<(Vec<u8>, Value), String> {
         .collect();
 
     let mut ext = Map::new();
-    ext.insert("exporterVersion".into(), json!(format!("FormRig-{}", frg_core::ENGINE_VERSION)));
+    ext.insert("exporterVersion".into(), json!(format!("FormRig-{}", crate::APP_VERSION)));
     ext.insert("meta".into(), meta0(&c.vrm["meta"]));
     ext.insert(
         "humanoid".into(),

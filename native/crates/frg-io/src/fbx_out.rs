@@ -1014,7 +1014,7 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
     out.extend_from_slice(&[0x1a, 0x00]);
     put_u32(&mut out, VERSION);
 
-    let creator = format!("FormRig {}", frg_core::ENGINE_VERSION);
+    let creator = format!("FormRig {}", crate::APP_VERSION);
     let header = N::new("FBXHeaderExtension")
         .k(leaf("FBXHeaderVersion", V::I32(1003)))
         .k(leaf("FBXVersion", V::I32(VERSION as i32)))

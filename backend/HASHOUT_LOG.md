@@ -2,6 +2,11 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-20 · v0.18.1 (the engine reports FormRig's version and the form3d pack version)
+
+- `frg_engine.version()` is FormRig's own version again (it was the form3d crates' 0.17.1 in 0.18.0); the pack version comes from the new `frg_engine.form3d_version()`. `engine.status()` gains `form3d`, read with `getattr` so an engine module built before 0.18.1 gives `None` instead of failing; `/api/health` carries it under `engine.form3d` and the sidecar self-check prints it as `form3d`. `/api/version` is unchanged (it was always `config.VERSION`).
+- Tests: the two exact-dict expectations of `status()` and `/api/health` in `rb02/test_services_engine.py` gained the `form3d: None` key; nothing else moved.
+
 ## 2026-12-15 · v0.17.0 (agents/manifest.json to formadaptor's schema: setup/agents.py)
 
 - formadaptor's check refused FormRig's manifest: `mcp` carried `server`, a sentence in place of the `tools` list, `long`, `resources` and `protocols`, and `extensions` was missing, so the family spec fell back to defaults for FormRig. `agents sync` now writes exactly `spec/agent-manifest.schema.json`'s shape: `mcp.tools` is every tool `tools/list` names, sorted (179 with the engine built), `mcp.read_only` the ones whose catalogue entry has `readOnlyHint` (47), `approval_gated` empty (no FormRig tool waits for the person), `transports` `["stdio"]`; `extensions` is `null`; `platforms` says Android (all three form factors, minSdk 34, no MCP and no skills there, the Assistant, Ollama and the four Termux agents, no FormSlot), the desktop dock's agents, the nine presets with your own, the Assistant off by default, and the menus (global on macOS, titlebar on Linux and Windows, the Linux desktop-titlebar setting).

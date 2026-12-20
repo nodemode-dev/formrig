@@ -17,7 +17,7 @@ const MAX_SCENE: u64 = 1024 * 1024 * 1024;
 pub fn save(doc: &Document, app_version: &str) -> Result<Vec<u8>, String> {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    let mut manifest = json!({"format": FORMAT, "version": VERSION, "app_version": app_version, "name": doc.name});
+    let mut manifest = json!({"format": FORMAT, "version": VERSION, "app_version": app_version, "engine": {"name": crate::ENGINE_PACK, "version": crate::engine_version()}, "name": doc.name});
     if doc.rig != frg_core::Rig::default() {
         manifest["rig"] = doc.rig.state();
     }

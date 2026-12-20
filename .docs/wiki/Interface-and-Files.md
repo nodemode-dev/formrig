@@ -52,6 +52,6 @@ Sections: General, Interface, Workspace, Performance, Rigging Defaults, File Han
 | USD | no | through the OpenUSD add-on |
 | `.frig` | yes | yes |
 
-Import by menu, by dropping a file on the window, or by an agent. A `.frig` project is a zip with a manifest.json and a scene.glb inside. It keeps the rig state, skin, clips, controls, drivers, correctives, helpers, face data, shapes and expressions. Candidates from AI models and spring simulation state are kept for the session only. The format and its manifest fields do not change between versions.
+Import by menu, by dropping a file on the window, or by an agent. A `.frig` project is a zip with a manifest.json and a scene.glb inside. It keeps the rig state, skin, clips, controls, drivers, correctives, helpers, face data, shapes and expressions. Candidates from AI models and spring simulation state are kept for the session only. The format and its manifest fields do not change between versions; a new field is only ever added, and older versions ignore it. The manifest's `version` is the project format, `app_version` the FormRig release that saved it, and since 0.18.1 `engine` names the form3d engine pack that release was built from.
 
 Undo and redo keep the last 50 steps (or about 1 GiB). Importing or opening a file clears the history.

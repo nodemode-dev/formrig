@@ -19,7 +19,7 @@ def health() -> dict:
         "version": config.VERSION,
         "data": str(config.data_dir()),
         "editor_linked": agent.link_on(),
-        "engine": {"native": status["native"], "version": status["version"]},
+        "engine": {"native": status["native"], "version": status["version"], "form3d": status["form3d"]},
     }
 
 
