@@ -2,6 +2,12 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.18.1 · 2026-12-20 · the app version and the engine version are told apart
+
+- Fault: since 0.18.0 `frg_core::ENGINE_VERSION` is the vendored `frg-core`'s own crate version, 0.17.1, so FormRig 0.18.0 wrote 0.17.1 as its own version into `.frig` manifests, glTF `asset.generator`, the VRM `exporterVersion`, the FBX `Creator` and reported it from `frg_engine.version()`, `system.version` and the catalogue.
+- Version source (frg-io `about.rs`): `frg_io::APP_VERSION` is `env!("CARGO_PKG_VERSION")` of `frg-io`, a crate FormRig owns, so it is the workspace version in `native/Cargo.toml` and moves with every FormRig release. It lives in `frg-io` because the file writers are there and every crate that reports a version (`frg-commands`, `frg-py`) already depends on it. `frg_io::ENGINE_PACK` is `form3d` and `frg_io::engine_version()` is the `version` field of `native/form3d.json`, embedded with `include_str!` at build time (cargo rebuilds `frg-io` when the record changes) and parsed once. The record, not the vendored crates' version, is the engine version: the crates keep FormRig's 0.17.1 crate version by the pack's rule, the pack version is what names what FormRig built against. An unreadable record gives an empty string rather than a build failure; `setup/form3d.py` refuses a bad record before any build anyway.
+- The pack is unchanged: `frg_core::ENGINE_VERSION` and `ENGINE_NAME` stay in form3d and FormRig no longer reads `ENGINE_VERSION`.
+
 ## v0.18.0 · 2026-12-20 · the engine crates come from the form3d pack
 
 - Fetch step: `setup/form3d.py` (standard library only) reads `native/form3d.json`, a byte copy of formai-binaries `form3d/records/form3d-0.1.0.json`, downloads the record's `url`, and refuses unless both the SHA-256 and the byte count match the record; then it unpacks the one top folder `form3d-<version>/` to `vendor/form3d-<version>/`. `FORM3D_ARCHIVE` (the pack README's name) points at a local archive instead, checked the same way. The archive is unpacked into a temporary folder inside `vendor/` and moved into place only after the check and the unpack succeed, so a refused or broken archive leaves nothing behind; members outside the top folder, links and devices are refused, and extraction uses tarfile's `data` filter. A `.form3d-sha256` stamp in the unpacked folder lets later runs skip the work; `--force` unpacks again.

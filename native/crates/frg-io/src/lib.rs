@@ -1,3 +1,4 @@
+mod about;
 mod acclaim_in;
 mod b64;
 mod bvh_out;
@@ -16,6 +17,7 @@ use std::path::Path;
 
 use frg_core::{Document, Mesh, Node};
 
+pub use about::{engine_version, APP_VERSION, ENGINE_PACK};
 pub use fbx_out::{to_fbx, to_fbx_with, write_fbx_textures, FbxAxis, FbxOptions, FbxTextures, FbxUnit};
 pub use gltf_out::{to_glb, to_gltf};
 pub use project::{open as open_project, save as save_project, EXTENSION, MIME};
