@@ -2,6 +2,12 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.18.0 · 2026-12-20 · the engine crates come from the form3d pack
+
+- Fetch step: `setup/form3d.py` (standard library only) reads `native/form3d.json`, a byte copy of formai-binaries `form3d/records/form3d-0.1.0.json`, downloads the record's `url`, and refuses unless both the SHA-256 and the byte count match the record; then it unpacks the one top folder `form3d-<version>/` to `vendor/form3d-<version>/`. `FORM3D_ARCHIVE` (the pack README's name) points at a local archive instead, checked the same way. The archive is unpacked into a temporary folder inside `vendor/` and moved into place only after the check and the unpack succeed, so a refused or broken archive leaves nothing behind; members outside the top folder, links and devices are refused, and extraction uses tarfile's `data` filter. A `.form3d-sha256` stamp in the unpacked folder lets later runs skip the work; `--force` unpacks again.
+- Where it runs: `setup/engine_build`, `setup/engine_check`, `setup/test native`, `setup/build_android`, and the batch twins `engine_build.bat` and `test.bat`; `./formrig engine fetch` (and `formrig.bat engine fetch`) runs it alone. `install_all`, `build_app` and `build_app.bat` reach it through `engine_build`, which is the release path formcompiler drives. CI runs it before cargo in the `engine` and `tests` jobs (the `backend` job through `./formrig engine build`), and `release-build.yml` runs it before `build_app`.
+- `vendor/` sits beside `native/`, outside the Cargo workspace folder, as the pack's README asks, and is ignored by git (`/vendor/`).
+
 ## v0.14.3 · 2026-11-28 · overwrite, the VRM reader and the spring bake
 
 - Overwrite (frg-commands): `file.save`, `file.export`, `export.run` and `weights.export` refuse an existing path with code `exists` unless `overwrite` is true. `file.save` skips the check when the path is the document's own project path. The window sends true after a native dialog; in the browser it tries without, and on `exists` asks and sends again with true.

@@ -94,6 +94,10 @@ jobs:
             native
             src-tauri
 
+      - name: The form3d engine pack, checked against native/form3d.json
+        shell: bash
+        run: python -I setup/form3d.py
+
       - name: Apple signing certificate (only when the APPLE_CERTIFICATE secret exists)
         if: matrix.family == 'macos' && env.HAS_APPLE_CERT == 'true'
         env:

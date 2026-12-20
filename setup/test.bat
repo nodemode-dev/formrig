@@ -39,6 +39,7 @@ exit /b %RC%
 
 :native
 where cargo >nul 2>nul || ( echo [formrig] error: cargo not found, install Rust from https://rustup.rs & exit /b 1 )
+python -I "%~dp0form3d.py" || exit /b 1
 echo [formrig] native tests (cargo test)
 pushd "%~dp0..\native"
 cargo test --workspace --locked

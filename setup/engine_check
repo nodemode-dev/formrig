@@ -7,6 +7,7 @@ export PATH
 unset RUSTC RUSTC_WORKSPACE_WRAPPER RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS CARGO_BUILD_TARGET CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR CARGO_BUILD_RUSTC
 export RUSTC_WRAPPER="" CARGO_BUILD_RUSTC_WRAPPER=""
 command -v cargo >/dev/null 2>&1 || { say "cargo not found; install Rust from https://rustup.rs"; exit 1; }
+python3 -I "$ROOT/setup/form3d.py"
 cd "$ROOT/native"
 cargo check --workspace --all-targets
 if cargo clippy --version >/dev/null 2>&1; then cargo clippy --workspace --all-targets -- -D warnings; fi
