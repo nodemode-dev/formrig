@@ -57,7 +57,7 @@ def test_without_the_native_module_calls_say_it_is_not_built(monkeypatch):
     monkeypatch.setattr(engine, "_engine", None)
     monkeypatch.setattr(engine, "frg_engine", None)
     assert engine.available() is False
-    assert engine.status() == {"native": False, "version": None, "commands": []}
+    assert engine.status() == {"native": False, "version": None, "form3d": None, "commands": []}
     with pytest.raises(engine.EngineUnavailable) as e:
         engine.dispatch("doc.summary", {})
     assert str(e.value) == engine.UNAVAILABLE
@@ -206,7 +206,7 @@ def test_system_routes_report_the_engine_and_data_folder(client, data_dir, monke
     monkeypatch.setattr(engine, "_engine", None)
     health = client.get("/api/health").json()
     assert health["ok"] is True and health["data"] == str(data_dir)
-    assert health["engine"] == {"native": False, "version": None}
+    assert health["engine"] == {"native": False, "version": None, "form3d": None}
     assert client.get("/api/version").json()["version"] == health["version"]
     caps = client.get("/api/capabilities").json()
     assert caps["dataDirSource"] == "env" and caps["native"] is False

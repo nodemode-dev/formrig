@@ -217,5 +217,5 @@ pub fn catalogue() -> Value {
             })
         })
         .collect();
-    json!({"engine": frg_core::ENGINE_NAME, "version": frg_core::ENGINE_VERSION, "commands": commands})
+    json!({"engine": frg_core::ENGINE_NAME, "version": frg_io::APP_VERSION, "form3d": frg_io::engine_version(), "commands": commands})
 }

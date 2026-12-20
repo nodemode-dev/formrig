@@ -89,7 +89,7 @@ fn save(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     if let Some(stem) = std::path::Path::new(&path).file_stem().and_then(|x| x.to_str()) {
         s.doc.name = stem.to_string();
     }
-    let bytes = frg_io::save_project(&s.doc, frg_core::ENGINE_VERSION).map_err(|e| CommandError::new("save_failed", e))?;
+    let bytes = frg_io::save_project(&s.doc, frg_io::APP_VERSION).map_err(|e| CommandError::new("save_failed", e))?;
     args::write_atomic(&path, &bytes)?;
     s.doc.path = Some(path.clone());
     s.doc.dirty = false;

@@ -29,6 +29,7 @@ def selfcheck() -> int:
         info["engine_built"] = engine.available()
         if engine.available():
             info["engine"] = engine.status()["version"]
+            info["form3d"] = engine.status()["form3d"]
             info["engine_commands"] = len(engine.catalogue()["commands"])
     except Exception as exc:
         info["app"] = f"failed: {type(exc).__name__}: {exc}"

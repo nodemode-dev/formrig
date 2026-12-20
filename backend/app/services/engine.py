@@ -37,8 +37,9 @@ def catalogue() -> dict:
 
 def status() -> dict:
     if frg_engine is None:
-        return {"native": False, "version": None, "commands": []}
-    return {"native": True, "version": frg_engine.version(), "commands": [c["name"] for c in catalogue()["commands"]]}
+        return {"native": False, "version": None, "form3d": None, "commands": []}
+    form3d = getattr(frg_engine, "form3d_version", None)
+    return {"native": True, "version": frg_engine.version(), "form3d": form3d() if form3d else None, "commands": [c["name"] for c in catalogue()["commands"]]}
 
 
 def epoch() -> int:

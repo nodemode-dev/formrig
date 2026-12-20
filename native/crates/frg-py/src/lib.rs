@@ -91,7 +91,12 @@ fn catalogue() -> String {
 
 #[pyfunction]
 fn version() -> &'static str {
-    frg_core::ENGINE_VERSION
+    frg_io::APP_VERSION
+}
+
+#[pyfunction]
+fn form3d_version() -> &'static str {
+    frg_io::engine_version()
 }
 
 #[pymodule]
@@ -99,5 +104,6 @@ fn frg_engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Engine>()?;
     m.add_function(wrap_pyfunction!(catalogue, m)?)?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
+    m.add_function(wrap_pyfunction!(form3d_version, m)?)?;
     Ok(())
 }
