@@ -2,7 +2,19 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
-## 0.18.0 · 2026-12-20
+## 0.18.1 · 2026-12-20
+
+Files saved and exported by FormRig name FormRig's own version again. In 0.18.0 they named 0.17.1, the version of the shared engine crates.
+
+Fixed
+
+- Saved `.frig` projects record the FormRig version that saved them in `app_version`, and exported glTF (`asset.generator`), VRM (`exporterVersion`) and FBX (`Creator`) files say `FormRig 0.18.1` (`FormRig-0.18.1` in VRM).
+- The engine reports FormRig's version from `system.version`, the tool catalogue and `frg_engine.version()`, and so does the service's health check.
+
+Added
+
+- The form3d engine pack version is recorded beside it: the new `engine` field of a `.frig` manifest (`{"name": "form3d", "version": "0.1.0"}`), `engine` in `system.version`, `form3d` in the catalogue, `frg_engine.form3d_version()`, and `engine.form3d` in `/api/health`. It is read from `native/form3d.json` when the engine is built.
+- Every older project opens exactly as before: opening still reads only the project format `version`, and older FormRig versions ignore the new field.
 
 FormRig's shared engine crates now come from form3d, the Form family's 3D engine pack, so every Form app with characters builds on the same rig, skin and face code. Nothing changes in how FormRig works.
 
