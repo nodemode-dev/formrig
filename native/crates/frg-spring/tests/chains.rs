@@ -1,4 +1,4 @@
-#[path = "../../frg-core/tests/support/humanoid.rs"]
+#[path = "../../../form3d-tests/frg-core/tests/support/humanoid.rs"]
 mod humanoid;
 
 use frg_spring::{add_chain, add_collider, load, remove_chain, remove_collider, validate, Overrides, Shape};

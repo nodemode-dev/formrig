@@ -1,4 +1,4 @@
-#[path = "../../frg-core/tests/support/humanoid.rs"]
+#[path = "../../../form3d-tests/frg-core/tests/support/humanoid.rs"]
 mod humanoid;
 
 use frg_blend::{blend, compare, snapshot};
