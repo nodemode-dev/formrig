@@ -678,3 +678,8 @@ Files: a file opened or shared from another app arrives as a full path in the da
 
 - Cause of S-formrig-015 (rail): `settings.ts` translates the section names through `t(name)` with a variable, so `setup/i18n.py check` never saw "Rigging Defaults", "File Handling" and "AI Models", and no table had them. Added to all 27 parent tables by hand (es-MX and fr-CA inherit).
 - Tabs: the six inspector tabs shared 288 px with ellipsis, so long translations were cut ("Prü...", "Ske..."). The strip now wraps (`flex-wrap`, each tab one row high): English stays one row, German and other long languages get a second row with every name whole. The wrap depends only on the language and the inspector width, not on content arriving, so it is not a layout jump.
+
+## v0.22.0 · Lip sync lane note (workspace/lipsync/lipsync.css)
+
+- S-formrig-017: `.frg-lip-note` was a flex box, so a note wider than the lane (the lane is as wide as the scrubber) wrapped into a second line inside a 24 px box and was cut. It is now one line with an ellipsis, vertically centred by line height.
+- S-formrig-014 (clip strip after an engine-side import) was not reproduced: with the window open, `file.import` of a GLB with two clips through `/api/engine/dispatch` refreshed the viewport and the clip list showed both clips (screenshot S-formrig-014.png). The strip shows "Rest pose" until a clip is chosen, which is how it behaves after a window import too.

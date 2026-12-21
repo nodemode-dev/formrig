@@ -57,6 +57,6 @@
 .frg-lip-cue[data-v="G"] { background: color-mix(in srgb, var(--danger-soft) 40%, var(--surface-2)); color: var(--text-primary); }
 .frg-lip-cue[data-v="H"] { background: color-mix(in srgb, var(--danger-soft) 62%, var(--surface-2)); color: var(--text-primary); }
 .frg-lip-head { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--text-primary); pointer-events: none; z-index: var(--z-raised); will-change: transform; }
-.frg-lip-note { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--space-2); color: var(--text-muted); font-size: var(--fs-11); pointer-events: none; }
+.frg-lip-note { position: absolute; inset: 0; display: block; padding: 0 var(--space-2); color: var(--text-muted); font-size: var(--fs-11); line-height: calc(var(--ctl-sm) - 2px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .frg-lip-note:empty { display: none; }
 .frg-lip-src { position: absolute; left: calc(100% - var(--lip-r) + var(--space-2)); right: var(--space-3); top: calc((var(--lip-h) - var(--fs-11)) / 2 - 1px); color: var(--text-muted); font-size: var(--fs-11); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
