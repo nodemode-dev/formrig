@@ -31,7 +31,7 @@ Full licence texts. THIRD-PARTY-NOTICES.txt, beside this file in the app and sho
 
 OpenTelemetry API. The frozen service also contains opentelemetry-api (Apache-2.0), installed only because FastAPI requires it; FormRig never imports or configures it. No OpenTelemetry SDK or exporter is installed, so it records and sends nothing.
 
-AI models and add-ons. FormRig contains no AI model code or weights. The cloud services, and the bring-your-own recipes Make-It-Animatable (MIT code, Apache-2.0 weights), UniRig, SkinTokens, MagicArticulate and Puppeteer are downloaded or installed by the user after the licences are shown. Four of them involve the Michelangelo shape encoder (GPL-3.0 code, LGPL-3.0 checkpoint) and Puppeteer's skinning involves PartField (non-commercial); they run only as separate processes in the user's data folder and are never redistributed by FormRig. The review is backend/adapters/LICENCES.md. MediaPipe, Rhubarb Lip Sync and OpenUSD are likewise installed on demand.
+AI models and add-ons. FormRig contains no AI model code or weights. The cloud services, and the bring-your-own recipes Make-It-Animatable (MIT code, Apache-2.0 weights), UniRig, SkinTokens, MagicArticulate and Puppeteer are downloaded or installed by the user after the licences are shown. Four of them involve the Michelangelo shape encoder (GPL-3.0 code, LGPL-3.0 checkpoint) and Puppeteer's skinning involves PartField (non-commercial); they run only as separate processes in the user's data folder and are never redistributed by FormRig. The review is backend/adapters/LICENCES.md. MediaPipe, Rhubarb Lip Sync, OpenUSD and the Motion library are likewise installed on demand.
 
 Fonts. Inter and JetBrains Mono are licensed under the SIL Open Font License 1.1.
 
@@ -51,11 +51,29 @@ assets/clips/CREDITS.md.
 
 Engine crates. frg-core, frg-drive, frg-skin, frg-weights, frg-control, frg-face,
 frg-facefit, frg-morph, frg-anim, frg-analyze and frg-rig are compiled into the engine from
-the form3d engine pack 0.1.0 (nodemode-dev/formai-binaries, folder form3d), the owner's own
+the form3d engine pack 0.13.0 (nodemode-dev/formai-binaries, folder form3d), the owner's own
 family code under Apache-2.0, Copyright 2026 NodeAgentc, Inc., moved there unchanged from
-FormRig's native/crates at ed87c64. setup/form3d.py downloads the pack and checks it against
-its record, native/form3d.json. The pack's NOTICE.md and THIRD-PARTY-NOTICES.txt travel
-inside it; the one third-party item they name is the face template below.
+FormRig's native/crates at ed87c64; frg-body, frg-pose and frg-motion come from the same pack
+and were written for it by the same owner. setup/form3d.py downloads the pack and checks it
+against its record, native/form3d.json. The pack's NOTICE.md and THIRD-PARTY-NOTICES.txt
+travel inside it; the third-party items they name that FormRig links are the face template
+and the Momentum Human Rig joint limits below.
+
+Momentum Human Rig. crates/frg-pose/data/mhr.json in the form3d engine pack holds joint
+limits and twist shares derived from the Momentum Human Rig v1.2.2
+(https://github.com/facebookresearch/MHR), Copyright (c) Meta Platforms, Inc. and
+affiliates, licensed under the Apache License, Version 2.0, and is compiled into the engine.
+Changes: the per-model-parameter limits and the parameter transform of the release's
+rig.npz were converted to per-joint Euler ranges in degrees and to twist shares for the
+procedural twist joints; no geometry, weights, shapes or other rig data are included. The
+licence text is the Apache License, Version 2.0 of this product (see LICENSE).
+
+Motion library. The Motion library add-on downloads the form3d-motion pack, which holds
+animation clips derived from the Microsoft Rocketbox Avatar library
+(https://github.com/microsoft/Microsoft-Rocketbox), Copyright (c) 2020 Microsoft, under the
+MIT licence; the pack's NOTICE.md lists every change. The licence text is
+licenses/rocketbox/LICENSE.md and is repeated in THIRD-PARTY-NOTICES.txt. Nothing of it is
+bundled with FormRig.
 
 Face template. crates/frg-facefit/assets/ict_face.bin in the form3d engine pack is derived
 from ICT-FaceKit Light (https://github.com/ICT-VGL/ICT-FaceKit), released under the MIT
