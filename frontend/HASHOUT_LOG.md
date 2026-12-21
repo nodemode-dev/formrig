@@ -661,3 +661,9 @@ Files: a file opened or shared from another app arrives as a full path in the da
 - S-formrig-005: Idle and Loop now pass the Name field as `name` (the engine already took it for both; only Retarget sent it).
 - S-formrig-016: with Plant feet off the result read "Plants 2"; the contacts are detected on the source either way, so the line now says "Plant feet: Off" and keeps the foot slide measurement. Existing strings only.
 - Checked in Chrome on Xvfb against the debug engine and the form3d 0.14.0 pack: the licence dialog's Accept button is the element at its own centre (elementFromPoint) and the panel is dimmed under the scrim; the Category list's top-left point is inside the list; screenshots in /home/claude/shots5/formrig.
+
+## v0.22.0 · Motion commands in the palette (ui/command-palette.ts, workspace/motionlib/index.ts)
+
+- Cause of S-formrig-018: the palette lists engine commands without required arguments (`app.ts` filters them), so `motion.library.retarget` and `motion.loop` (both need `clip`) were never there, and `motion.idle` is labelled "Procedural Idle", which the word "motion" did not match because the palette matched only the label and the menu path.
+- The palette's wider match now also reads the command's `group` (the engine's `Motion`, `Face` and the rest), ranked below a label match as before, so "motion" finds Procedural Idle. Two window commands are added by the Motion library: `motion.library.open` ("Retarget from Motion Library...", opens the panel, where the clip is chosen) and `motion.loop.current` ("Loop Clip", loops the clip playing in the strip, enabled only when one is). New ids, no engine command renamed; the engine registry is unchanged and MCP sees the same 191 tools.
+- Checked: "motion" lists Eye Motion, Motion Library, Motion Target, Eye Motion Target, Motion Library Record, Range of Motion Clip, Retarget from Motion Library, Loop Clip and Procedural Idle among the first 12.
