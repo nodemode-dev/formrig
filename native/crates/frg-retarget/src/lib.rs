@@ -923,6 +923,41 @@ pub fn chain_views(doc: &Document) -> Result<Vec<ChainView>, String> {
         .collect())
 }
 
+pub fn canonical_joints(doc: &Document) -> Result<Vec<(String, String)>, String> {
+    let rig = Rig::new(doc)?;
+    let canon = chains::target_canon(doc, &rig.names);
+    let at = |slot: &str| canon.iter().position(|c| c.as_deref() == Some(slot));
+    let mut out: Vec<(String, String)> = Vec::new();
+    if let Some(i) = at("hips") {
+        out.push(("hips".to_string(), rig.names[i].clone()));
+    }
+    for chain in chains::target_chains(doc, &rig.names, &canon) {
+        if chain.slots.is_empty() {
+            continue;
+        }
+        let aligned = chain.joints.len() == chain.slots.len();
+        for (k, &j) in chain.joints.iter().enumerate() {
+            let slot = canon[j].as_ref().filter(|c| chain.slots.contains(c)).cloned().or_else(|| if chain.edited && aligned { chain.slots.get(k).cloned() } else { None });
+            if let Some(slot) = slot {
+                if !out.iter().any(|(s, _)| *s == slot) {
+                    out.push((slot, rig.names[j].clone()));
+                }
+            }
+        }
+    }
+    if !out.iter().any(|(s, _)| s == "hips") {
+        let joint = |slot: &str| out.iter().find(|(s, _)| s == slot).and_then(|(_, n)| rig.names.iter().position(|x| x == n));
+        if let (Some(l), Some(r)) = (joint("leftUpperLeg"), joint("rightUpperLeg")) {
+            if let (Some(pl), Some(pr)) = (rig.parent[l], rig.parent[r]) {
+                if pl == pr {
+                    out.insert(0, ("hips".to_string(), rig.names[pl].clone()));
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 pub fn source_pose(motion: &Motion, time: f32) -> Vec<(String, Option<usize>, [f32; 3])> {
     let f = ((time * motion.fps).round().max(0.0) as usize).min(motion.frames.saturating_sub(1));
     let w = motion.world(if motion.frames == 0 { None } else { Some(f) });

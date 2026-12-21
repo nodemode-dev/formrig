@@ -27,6 +27,7 @@ frg-spring.workspace = true
 frg-lipsync.workspace = true
 frg-convert.workspace = true
 frg-retarget.workspace = true
+frg-motionlib.workspace = true
 frg-export.workspace = true
 frg-ai.workspace = true
 frg-blend.workspace = true

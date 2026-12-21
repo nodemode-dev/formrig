@@ -145,6 +145,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-body"
+version = "0.5.0"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-commands"
 version = "0.18.1"
 dependencies = [
@@ -163,6 +174,7 @@ dependencies = [
  "frg-io",
  "frg-lipsync",
  "frg-morph",
+ "frg-motionlib",
  "frg-quality",
  "frg-raster",
  "frg-retarget",
@@ -294,6 +306,37 @@ name = "frg-morph"
 version = "0.17.1"
 dependencies = [
  "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-motion"
+version = "0.13.0"
+dependencies = [
+ "frg-pose",
+ "glam",
+]
+
+[[package]]
+name = "frg-motionlib"
+version = "0.18.1"
+dependencies = [
+ "frg-anim",
+ "frg-core",
+ "frg-motion",
+ "frg-pose",
+ "frg-retarget",
+ "glam",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-pose"
+version = "0.7.0"
+dependencies = [
+ "frg-body",
  "glam",
  "serde",
  "serde_json",

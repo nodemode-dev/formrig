@@ -17,6 +17,7 @@ mod history_cmds;
 mod lipsync_cmds;
 mod mesh_cmds;
 mod morph_cmds;
+mod motion_cmds;
 mod pose_cmds;
 mod quality_cmds;
 mod retarget_cmds;
@@ -159,6 +160,7 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(vrm_cmds::commands());
     all.extend(convert_cmds::commands());
     all.extend(retarget_cmds::commands());
+    all.extend(motion_cmds::commands());
     all.extend(export_cmds::commands());
     all.extend(ai_cmds::commands());
     all.extend(blend_cmds::commands());
