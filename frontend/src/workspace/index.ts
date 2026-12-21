@@ -26,6 +26,7 @@ import { mountAi } from './ai';
 import { FaceController } from './face/controller';
 import { FaceOverlay } from './face/overlay';
 import { FacePane } from './face/pane';
+import { mountFaceRig } from './face/rig';
 import { mountShapes } from './face/shapes';
 import { MotionController } from './motion/controller';
 import { ExportPane } from './motion/export-pane';
@@ -140,6 +141,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   face.frameHook = () => faceOverlay.frameHead();
   new FacePane(q(inspector.pane('Face'), '[data-host="face-setup"]'), face);
   mountShapes(q(inspector.pane('Face'), '[data-host="face-shapes"]'), deps, viewport, rig, () => { if (rig.mode !== 'view') rig.setMode('view'); });
+  mountFaceRig(q(inspector.pane('Face'), '[data-host="face-rig"]'), deps, rig, clipStrip, () => viewport.redraw());
   const faceModel = viewport.onModel;
   viewport.onModel = (root, clips, joints) => { faceModel?.(root, clips, joints); faceOverlay.onModel(root); };
   const faceFrame = viewport.onFrame;
