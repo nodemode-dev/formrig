@@ -2,6 +2,22 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.21.0 · 2026-12-21
+
+The Export tab gets Game export: one GLB on a reduced humanoid skeleton with at most 4 joints per vertex, sparse morph targets and the clips you choose.
+
+Added
+
+- Game export: a section at the end of the Export tab. Options are Clips (none or all), Frame rate, Morph targets, Keep pose and Textures. Check builds the file in memory and shows the joints written of the character's joints, the influences per vertex before and after, the morph targets with the share of data stored, the size and any warnings; Export writes it. The command Export for Games... in the palette does the same.
+- What the file holds: up to 55 joints in the humanoid naming that Unity and Unreal map by themselves (Hips, Spine, Chest, Neck, Head, arms, hands, fingers, legs, feet, toes, jaw and eyes); the skin weights of merged joints added to the joint they merge into and every vertex reduced to 4 joints that sum to 1; morph targets with deltas under a micrometre dropped; the bind pose or the pose the document holds; clips as animations; materials with their PNG and JPEG images. Units are metres.
+- Commands and tools: `export.game.plan` (read only) and `export.game.run` (MCP tools `export_game_plan`, `export_game_run`); 191 commands in all. Both take `clips` (names, indices or `all`), `fps`, `morphs`, `morph_epsilon`, `keep_pose` and `textures`. The report is read back from the written file, so the influence counts, weight sums and morph counts are what the file holds.
+- Characters whose joints the chain map does not cover but that carry the names of the Momentum Human Rig or MPFB2 skeletons are mapped by those names; anything still missing of the 15 joints the humanoid avatars need is a warning that names `anim.retarget.chain.set`.
+- Languages: the new section and command are translated into every language FormRig ships.
+
+Changed
+
+- Engine: the form3d pack moves from 0.13.0 to 0.14.0 for the new `form3d-export` crate (which brings `frg-groom`, `frg-look`, `frg-measure` and `frg-mouth` into the build without FormRig calling them) and the new `frg-gameexport` crate converts the open document for it. `NOTICE`, `THIRD-PARTY-NOTICES.txt` and `LICENSES.md` carry the pack's new Alembic and game skeleton statements and the new package counts (99 packages, 37 of them the owner's own).
+
 ## 0.20.0 · 2026-12-21
 
 The Face tab gets face controls and eye motion: set an expression on the 72 controls of the face rig, and make a clip of looking, blinking eyes.
