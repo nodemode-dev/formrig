@@ -18,6 +18,7 @@ import { DeformPane } from './drive/deform-pane';
 import { DriveLive } from './drive/live';
 import { mountLipsync } from './lipsync';
 import { mountRetarget } from './retarget';
+import { mountMotionLib } from './motionlib';
 import { mountConvert } from './convert';
 import { UnitsCard } from './units';
 import { mountGof } from './gof';
@@ -130,6 +131,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   driveLive = new DriveLive(deps, drive, clipStrip.player, viewport);
   const lipsync = mountLipsync(q(host, '.frg-ws-main'), inspector.pane('Face'), deps, clipStrip, () => viewport.redraw());
   const retarget = mountRetarget(q(host, '.frg-ws-main'), deps, clipStrip, viewport);
+  const motionLib = mountMotionLib(q(host, '.frg-ws-main'), deps, clipStrip, viewport);
   const convert = mountConvert(inspector.pane('Check'), inspector.pane('Skeleton'), deps, (i) => setSelection(i, false));
   const units = new UnitsCard(q(inspector.pane('Check'), '[data-host="units"]'), deps);
   const ai = mountAi(inspector.pane('Skeleton'), deps, () => inspector.showTab('Skin'));
@@ -239,6 +241,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       controls.setSummary(hasDoc ? summary : null);
       lipsync.setSummary(hasDoc ? summary : null);
       retarget.setSummary(hasDoc ? summary : null);
+      motionLib.setSummary(hasDoc ? summary : null);
       convert.setSummary(hasDoc ? summary : null);
       units.setSummary(hasDoc ? summary : null);
       ai.setSummary(hasDoc ? summary : null);
