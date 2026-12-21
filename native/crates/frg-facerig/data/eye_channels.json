@@ -1,0 +1,14 @@
+{
+  "look_left": [["eye_left", 1.0]],
+  "look_right": [["eye_right", 1.0]],
+  "look_up": [["eye_up", 1.0]],
+  "look_down": [["eye_down", 1.0]],
+  "lid_close": [["lid_close", 1.0]],
+  "lid_widen": [["lid_widen", 1.0]],
+  "lid_relax": [["lid_close", 0.25]],
+  "lower_lid_up": [["lid_tense", 0.8]],
+  "lower_lid_down": [["lid_widen", 0.25]],
+  "cheek_lift": [["cheek_lift", 1.0]],
+  "squint_inner": [["lid_tense", 0.5], ["brow_down", 0.3]],
+  "upper_lid_up": [["lid_widen", 0.7]]
+}

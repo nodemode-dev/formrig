@@ -9,6 +9,7 @@ mod drive_cmds;
 mod export_cmds;
 mod face_ai_cmds;
 mod face_cmds;
+mod face_rig_cmds;
 mod face_shape_cmds;
 mod file_cmds;
 mod helpers_cmds;
@@ -153,6 +154,7 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(helpers_cmds::commands());
     all.extend(face_cmds::commands());
     all.extend(face_shape_cmds::commands());
+    all.extend(face_rig_cmds::commands());
     all.extend(face_ai_cmds::commands());
     all.extend(morph_cmds::commands());
     all.extend(spring_cmds::commands());

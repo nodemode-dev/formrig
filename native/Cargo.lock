@@ -170,6 +170,7 @@ dependencies = [
  "frg-export",
  "frg-face",
  "frg-facefit",
+ "frg-facerig",
  "frg-helpers",
  "frg-io",
  "frg-lipsync",
@@ -260,6 +261,29 @@ dependencies = [
 name = "frg-facefit"
 version = "0.17.1"
 dependencies = [
+ "frg-core",
+ "frg-face",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-facerig"
+version = "0.19.0"
+dependencies = [
+ "frg-core",
+ "frg-face",
+ "frg-facesolve",
+ "glam",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-facesolve"
+version = "0.8.0"
+dependencies = [
+ "frg-body",
  "frg-core",
  "frg-face",
  "glam",

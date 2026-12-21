@@ -31,6 +31,8 @@ frg-body = { path = "../vendor/form3d-0.13.0/crates/frg-body" }
 frg-pose = { path = "../vendor/form3d-0.13.0/crates/frg-pose" }
 frg-motion = { path = "../vendor/form3d-0.13.0/crates/frg-motion" }
 frg-motionlib = { path = "crates/frg-motionlib" }
+frg-facesolve = { path = "../vendor/form3d-0.13.0/crates/frg-facesolve" }
+frg-facerig = { path = "crates/frg-facerig" }
 frg-spring = { path = "crates/frg-spring" }
 frg-lipsync = { path = "crates/frg-lipsync" }
 frg-convert = { path = "crates/frg-convert" }
