@@ -29,6 +29,7 @@ frg-convert.workspace = true
 frg-retarget.workspace = true
 frg-motionlib.workspace = true
 frg-facerig.workspace = true
+frg-gameexport.workspace = true
 frg-export.workspace = true
 frg-ai.workspace = true
 frg-blend.workspace = true

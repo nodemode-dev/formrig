@@ -82,6 +82,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "form3d-export"
+version = "0.14.0"
+dependencies = [
+ "frg-body",
+ "frg-core",
+ "frg-groom",
+ "frg-look",
+ "frg-measure",
+ "frg-motion",
+ "frg-mouth",
+ "frg-pose",
+ "frg-weights",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "form3d-tests"
 version = "0.20.0"
 dependencies = [
@@ -171,6 +189,7 @@ dependencies = [
  "frg-face",
  "frg-facefit",
  "frg-facerig",
+ "frg-gameexport",
  "frg-helpers",
  "frg-io",
  "frg-lipsync",
@@ -292,6 +311,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-gameexport"
+version = "0.20.0"
+dependencies = [
+ "form3d-export",
+ "frg-anim",
+ "frg-core",
+ "frg-motion",
+ "frg-motionlib",
+ "glam",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-groom"
+version = "0.10.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-helpers"
 version = "0.20.0"
 dependencies = [
@@ -326,6 +369,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-look"
+version = "0.11.0"
+dependencies = [
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-measure"
+version = "0.5.0"
+dependencies = [
+ "frg-body",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-morph"
 version = "0.17.1"
 dependencies = [
@@ -353,6 +415,17 @@ dependencies = [
  "frg-pose",
  "frg-retarget",
  "glam",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-mouth"
+version = "0.9.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam",
+ "serde",
  "serde_json",
 ]
 

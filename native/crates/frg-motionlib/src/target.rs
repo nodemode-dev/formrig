@@ -40,6 +40,25 @@ fn slot_table() -> Vec<(String, Vec<String>)> {
     out
 }
 
+fn slots_of(by_slot: &HashMap<&str, &str>) -> Vec<(String, Vec<String>)> {
+    let mut slots: Vec<(String, Vec<String>)> = Vec::new();
+    for (slot, canonical) in slot_table() {
+        let joints: Vec<String> = canonical.iter().filter_map(|c| by_slot.get(c.as_str()).map(|n| n.to_string())).collect();
+        if !joints.is_empty() {
+            slots.push((slot, joints));
+        }
+    }
+    slots
+}
+
+/// The character's frg-motion name map alone, for callers that need the slots without a pose skeleton (the game
+/// export); the same slots `Target::from_document` builds.
+pub fn name_map(doc: &Document) -> Result<NameMap, String> {
+    let canon = frg_retarget::canonical_joints(doc)?;
+    let by_slot: HashMap<&str, &str> = canon.iter().map(|(s, j)| (s.as_str(), j.as_str())).collect();
+    Ok(NameMap { skeleton: "formrig".into(), slots: slots_of(&by_slot) })
+}
+
 fn snap(v: Vec3) -> Vec3 {
     let axes = [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y, Vec3::Z, Vec3::NEG_Z];
     let best = axes.iter().copied().max_by(|a, b| v.dot(*a).total_cmp(&v.dot(*b))).unwrap_or(Vec3::Y);
@@ -290,13 +309,7 @@ impl Target {
             }
         }
 
-        let mut slots: Vec<(String, Vec<String>)> = Vec::new();
-        for (slot, canonical) in slot_table() {
-            let joints: Vec<String> = canonical.iter().filter_map(|c| by_slot.get(c.as_str()).map(|n| n.to_string())).collect();
-            if !joints.is_empty() {
-                slots.push((slot, joints));
-            }
-        }
+        let slots = slots_of(&by_slot);
         let missing: Vec<String> = REQUIRED.iter().filter(|r| !slots.iter().any(|(s, _)| s == *r)).map(|r| r.to_string()).collect();
         Ok(Target {
             skeleton,

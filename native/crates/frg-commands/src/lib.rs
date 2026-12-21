@@ -12,6 +12,7 @@ mod face_cmds;
 mod face_rig_cmds;
 mod face_shape_cmds;
 mod file_cmds;
+mod game_export_cmds;
 mod helpers_cmds;
 mod history;
 mod history_cmds;
@@ -164,6 +165,7 @@ static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(retarget_cmds::commands());
     all.extend(motion_cmds::commands());
     all.extend(export_cmds::commands());
+    all.extend(game_export_cmds::commands());
     all.extend(ai_cmds::commands());
     all.extend(blend_cmds::commands());
     all.extend(roundtrip_cmds::commands());

@@ -7,7 +7,7 @@ use glam::Vec3;
 use serde_json::{json, Value};
 
 pub use pack::{Filter, Opened, Pack};
-pub use target::Target;
+pub use target::{name_map, Target};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {

@@ -34,6 +34,7 @@ frg-motionlib = { path = "crates/frg-motionlib" }
 frg-facesolve = { path = "../vendor/form3d-0.14.0/crates/frg-facesolve" }
 form3d-export = { path = "../vendor/form3d-0.14.0/crates/form3d-export" }
 frg-facerig = { path = "crates/frg-facerig" }
+frg-gameexport = { path = "crates/frg-gameexport" }
 frg-spring = { path = "crates/frg-spring" }
 frg-lipsync = { path = "crates/frg-lipsync" }
 frg-convert = { path = "crates/frg-convert" }
