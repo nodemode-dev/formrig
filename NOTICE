@@ -51,7 +51,7 @@ assets/clips/CREDITS.md.
 
 Engine crates. frg-core, frg-drive, frg-skin, frg-weights, frg-control, frg-face,
 frg-facefit, frg-morph, frg-anim, frg-analyze and frg-rig are compiled into the engine from
-the form3d engine pack 0.13.0 (nodemode-dev/formai-binaries, folder form3d), the owner's own
+the form3d engine pack 0.14.0 (nodemode-dev/formai-binaries, folder form3d), the owner's own
 family code under Apache-2.0, Copyright 2026 NodeAgentc, Inc., moved there unchanged from
 FormRig's native/crates at ed87c64; frg-body, frg-pose, frg-motion and frg-facesolve
 come from the same pack

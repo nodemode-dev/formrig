@@ -2,6 +2,13 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.21.0 · 2026-12-21 · the pin moves to form3d 0.14.0
+
+- `native/form3d.json` is a byte copy of the packed record (`form3d-0.14.0.json`; archive 6,000,640 bytes, 320 files, SHA-256 `ef7bf7df`). `setup/form3d.py` unpacked it to `vendor/form3d-0.14.0/` with `FORM3D_ARCHIVE`, and every path dependency in `native/Cargo.toml` follows.
+- The pack adds `form3d-export` 0.14.0 and moves `form3d-view` to 0.14.0; the shared engine crates keep their versions (0.17.1, `frg-motion` 0.13.0, `frg-pose` 0.7.0, `frg-facesolve` 0.8.0). `form3d-export` goes into the workspace dependencies here and is first used by the commit that follows. The crates it needs (`frg-groom`, `frg-look`, `frg-measure`, `frg-mouth`) take their `.workspace = true` entries from the pack's own workspace, so FormRig adds nothing for them.
+- No new crates.io dependency (the record lists the same set), so `native/Cargo.lock` does not move in this commit.
+- Notices: the engine pack paragraph of `NOTICE` and its copy in `THIRD-PARTY-NOTICES.txt`, the ICT-FaceKit credits path and the rows of `LICENSES.md` name 0.14.0. The pack's `NOTICE.md` changed only in the paragraph that adds `form3d-export`; FormRig's wording for it lands with the first code that links the crate.
+
 ## v0.20.0 · 2026-12-21 · frg-facerig and the face rig and eye commands
 
 - New crate `frg-facerig` and four commands in `Group::Face` (`face_rig_cmds.rs`): `face.rig.state`, `face.rig.set`, `face.eyes.target`, `face.eyes.motion` (catalogue 185 to 189). `frg-facesolve` 0.8.0 joins the workspace dependencies from the same form3d folder; FormRig uses only its tables (`controls`, `pose`, `pose_names`, `from_capture`, `capture_schemes`, `mirror_control`) and `frg-face`'s `EyeMotion`.
