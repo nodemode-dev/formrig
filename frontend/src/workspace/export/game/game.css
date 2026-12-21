@@ -5,6 +5,6 @@
 .frg-gx-sum { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); align-items: center; min-height: calc(var(--ctl-sm) * 4); font-size: var(--fs-11); }
 .frg-gx-sum .frg-ws-k { white-space: nowrap; }
 .frg-gx-sum .frg-ws-v { font-variant-numeric: tabular-nums; }
-.frg-gx-note { flex: none; height: calc(var(--fs-11) * 4 * 1.4); overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-muted); font-size: var(--fs-11); line-height: 1.4; }
+.frg-gx-note { flex: none; height: calc(var(--fs-11) * 2 * 1.4); padding: 0; text-align: left; overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-muted); font-size: var(--fs-11); line-height: 1.4; }
 .frg-gx-status { flex: none; height: calc(var(--fs-11) * 2 * 1.4); overflow-y: auto; overflow-wrap: anywhere; color: var(--text-secondary); font-size: var(--fs-11); line-height: 1.4; }
 .frg-gx-status.is-error { color: var(--danger-text); }

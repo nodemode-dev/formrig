@@ -25,6 +25,7 @@ export class FaceRigController {
   private readonly cbs: Array<() => void> = [];
   private ticket = 0;
   private hadMesh = false;
+  private docName = '';
 
   constructor(private readonly deps: ShellDeps, private readonly rig: RigController, private readonly strip: ClipStrip, private readonly redraw: () => void) {
     void deps.engine.catalogue().then((c) => {
@@ -32,6 +33,11 @@ export class FaceRigController {
       void this.refresh();
     }, () => undefined);
     rig.onChange(() => {
+      const doc = rig.summary?.name ?? '';
+      if (doc && doc !== this.docName) {
+        if (this.docName) { this.status = ''; this.failed = false; this.setAll({ ...RIG_DEFAULTS }, { ...EYE_DEFAULTS }); }
+        this.docName = doc;
+      }
       if (rig.hasMesh === this.hadMesh) return;
       this.hadMesh = rig.hasMesh;
       void this.refresh();
@@ -56,6 +62,13 @@ export class FaceRigController {
     this.rigOptions = { ...this.rigOptions, [key]: value };
     try { localStorage.setItem(RIG_STORE, JSON.stringify(this.rigOptions)); } catch { return; }
     this.emit();
+  }
+
+  private setAll(rig: RigOptions, eyes: EyeOptions): void {
+    this.rigOptions = rig;
+    this.eyeOptions = eyes;
+    this.emit();
+    try { localStorage.setItem(RIG_STORE, JSON.stringify(rig)); localStorage.setItem(EYE_STORE, JSON.stringify(eyes)); } catch { return; }
   }
 
   setEyes<K extends keyof EyeOptions>(key: K, value: EyeOptions[K]): void {

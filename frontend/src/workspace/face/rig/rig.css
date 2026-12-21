@@ -2,6 +2,5 @@
 .frg-fr .frg-ws-num { height: var(--ctl-sm); width: calc(var(--space-8) * 2.5); }
 .frg-fr-line { flex: none; display: flex; align-items: center; gap: var(--space-2); }
 .frg-fr-line .frg-ws-act.is-primary { flex: 1 1 auto; }
-.frg-fr-note { flex: none; height: calc(var(--fs-11) * 2 * 1.4); color: var(--text-muted); font-size: var(--fs-11); line-height: 1.4; overflow: hidden; }
-.frg-fr-status { flex: none; height: calc(var(--fs-11) * 3 * 1.4); overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-secondary); font-size: var(--fs-11); line-height: 1.4; }
-.frg-fr-status.is-error { color: var(--danger-text); }
+.frg-fr-note { flex: none; height: calc(var(--fs-11) * 1.4); padding: 0; color: var(--text-muted); font-size: var(--fs-11); line-height: 1.4; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frg-fr-status { flex: none; height: calc(var(--fs-11) * 2 * 1.4); overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-secondary); font-size: var(--fs-11); line-height: 1.4; }.frg-fr-status.is-error { color: var(--danger-text); }

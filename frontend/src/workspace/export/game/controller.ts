@@ -22,6 +22,7 @@ export class GameExportController {
   private readonly cbs: Array<() => void> = [];
   private ticket = 0;
   private hadMesh = false;
+  private docName = '';
 
   constructor(private readonly deps: ShellDeps, private readonly rig: RigController) {
     void deps.engine.catalogue().then((c) => {
@@ -29,8 +30,10 @@ export class GameExportController {
       void this.refresh();
     }, () => undefined);
     rig.onChange(() => {
-      if (rig.hasMesh === this.hadMesh) return;
+      const doc = rig.summary?.name ?? '';
+      if (rig.hasMesh === this.hadMesh && doc === this.docName) return;
       this.hadMesh = rig.hasMesh;
+      this.docName = doc;
       this.report = null;
       this.status = '';
       void this.refresh();

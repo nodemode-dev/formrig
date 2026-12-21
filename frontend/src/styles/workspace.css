@@ -395,6 +395,7 @@
 .frg-ws-mini.is-on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
 .frg-ws-mini { height: var(--ctl-sm); padding: 0 var(--space-2); font-size: var(--fs-11); }
 .frg-ws-toggle { padding: 0 var(--space-2); }
+.frg-ws-onoff { min-width: calc(var(--space-8) * 2); }
 
 .frg-ws-field { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); font-size: var(--fs-11); }
 .frg-ws-field[hidden], .frg-ws-toggle[hidden] { display: none; }

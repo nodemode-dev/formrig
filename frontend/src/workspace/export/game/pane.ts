@@ -5,7 +5,7 @@ import type { GameExportController } from './controller';
 import { sizeText } from './types';
 import './game.css';
 
-const toggle = (id: string, label: string): string => `<button type="button" class="frg-ws-toggle" data-act="${id}" aria-pressed="false" data-t="${label}"></button>`;
+const toggle = (id: string, label: string): string => `<button type="button" class="frg-ws-toggle frg-ws-onoff" data-act="${id}" aria-pressed="false" aria-label="${label}"></button>`;
 
 const KEYS = ['Joints', 'Influences', 'Morph targets', 'Size'];
 
@@ -73,6 +73,7 @@ export class GameExportPane {
     setValue(this.fps, String(o.fps));
     for (const [b, on] of [[this.morphs, o.morphs], [this.pose, o.keepPose], [this.textures, o.textures]] as Array<[HTMLButtonElement, boolean]>) {
       setClass(b, 'is-on', on);
+      setText(b, t(on ? 'On' : 'Off'));
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       setDisabled(b, off);
     }

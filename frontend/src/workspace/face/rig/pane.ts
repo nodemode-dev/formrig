@@ -8,7 +8,7 @@ import './rig.css';
 const number = (id: string, label: string, min: number, max: number, step: number): string =>
   row(label, `<input type="number" class="cv-input frg-ws-num" data-in="${id}" min="${min}" max="${max}" step="${step}" aria-label="${label}">`);
 
-const toggle = (id: string, label: string): string => `<button type="button" class="frg-ws-toggle" data-act="${id}" aria-pressed="false" data-t="${label}"></button>`;
+const toggle = (id: string, label: string): string => `<button type="button" class="frg-ws-toggle frg-ws-onoff" data-act="${id}" aria-pressed="false" aria-label="${label}"></button>`;
 
 export class FaceRigPane {
   private readonly count: HTMLElement;
@@ -105,6 +105,7 @@ export class FaceRigPane {
     setValue(this.amount, String(o.amount));
     for (const [b, on] of [[this.mirror, o.mirror], [this.replace, o.replace]] as Array<[HTMLButtonElement, boolean]>) {
       setClass(b, 'is-on', on);
+      setText(b, t(on ? 'On' : 'Off'));
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       setDisabled(b, busy || !rigReady);
     }
