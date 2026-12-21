@@ -42,7 +42,7 @@ export class MotionPanel {
       `<button type="button" class="frg-ws-act" data-act="install">${mlIcon('download')}<span data-t="Download"></span></button>` +
       `<button type="button" class="frg-ws-mini" data-act="remove">${mlIcon('trash', 12)}<span data-t="Remove"></span></button></div>` +
       '<div class="frg-ml-filters"><input type="search" class="cv-input frg-ml-q" spellcheck="false" autocomplete="off"><select class="cv-input frg-ml-catsel" aria-label="Category"></select></div>' +
-      '<div class="frg-ws-head"><span class="frg-ws-head-l" data-total></span></div>' +
+      '<div class="frg-ws-head frg-ml-total"><span class="frg-ws-head-l" data-total></span></div>' +
       '<div class="frg-ml-listwrap"><div class="frg-ws-list frg-ml-list"></div><div class="frg-ws-note frg-ml-note"></div></div>' +
       '<button type="button" class="frg-ws-mini frg-ml-more" data-act="more" data-t="Show more"></button>' +
       '<div class="frg-ml-opts">' +
@@ -114,10 +114,11 @@ export class MotionPanel {
 
   private place(): void {
     const r = this.anchor.getBoundingClientRect();
-    const h = this.pop.offsetHeight;
+    const floor = Math.round((document.querySelector('.cv-titlebar')?.getBoundingClientRect().bottom ?? 0) + 4);
+    setStyleVar(this.pop, '--ml-room', `${Math.max(160, Math.round(r.top - 4 - floor))}px`);
     const w = this.pop.offsetWidth;
     this.pop.style.left = `${Math.round(Math.max(4, Math.min(r.right - w, window.innerWidth - w - 4)))}px`;
-    this.pop.style.top = `${Math.round(Math.max(4, r.top - 4 - h))}px`;
+    this.pop.style.bottom = `${Math.round(window.innerHeight - r.top + 4)}px`;
   }
 
   open(): void {
@@ -180,6 +181,8 @@ export class MotionPanel {
     setDisabled(this.cat, busy || !ready);
     setDisabled(this.search, busy || !ready);
     setText(q(this.pop, '[data-total]'), ready ? c.total() : '');
+    const absent = !ready && info !== null && !info.installed;
+    for (const part of ['.frg-ml-filters', '.frg-ml-total', '.frg-ml-listwrap']) setHidden(q(this.pop, part), absent);
 
     patchList<LibEntry>(this.list, c.items, {
       key: (r) => r.name,
@@ -219,7 +222,7 @@ export class MotionPanel {
     setClass(this.prog, 'is-run', busy && !det);
     setClass(this.prog, 'is-det', det);
     setStyleVar(this.prog, '--p', String(c.fraction));
-    setText(this.status, c.status || reason);
+    setText(this.status, [c.status, busy ? '' : reason].filter((line, i, all) => line !== '' && all.indexOf(line) === i).join('\n'));
     setClass(this.status, 'is-error', c.failed);
     setValue(this.search, c.query);
   }

@@ -595,7 +595,7 @@
 
 .frg-ws-lib {
   position: fixed;
-  z-index: var(--z-context);
+  z-index: var(--z-panel);
   display: flex;
   flex-direction: column;
   width: calc(var(--space-8) * 10);
