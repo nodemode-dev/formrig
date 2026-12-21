@@ -2,6 +2,12 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.19.0 · 2026-12-21 · the form3d pin moves to 0.13.0
+
+- `native/form3d.json` is a byte copy of the packed record `form3d-0.13.0.json` (SHA-256 `ca07dbeab6c28285926aef18fb3d8882cccec2e4ea7923fe55d8c0ab86feeda9`, 5,836,800 bytes, 300 files); `setup/form3d.py` is unchanged and checked it against a local archive through `FORM3D_ARCHIVE`. The 11 shared crates keep their 0.17.1 crate versions in 0.13.0, so nothing in FormRig's own crates changed to follow the pin; `cargo check -p frg-commands -p frg-retarget` passes unchanged.
+- `[workspace.dependencies]` gains `frg-body`, `frg-pose` and `frg-motion` from the same folder: `frg-motion` retargets onto a `frg_pose::Skeleton`, which depends on `frg-body`. `form3d-view` and the other crates of the pack stay unlinked.
+- The pack's `frg-pose` carries MHR joint limits derived from Meta's Momentum Human Rig (Apache-2.0), so FormRig's notices gain that row once the crate is linked.
+
 ## v0.18.1 · 2026-12-20 · the app version and the engine version are told apart
 
 - Fault: since 0.18.0 `frg_core::ENGINE_VERSION` is the vendored `frg-core`'s own crate version, 0.17.1, so FormRig 0.18.0 wrote 0.17.1 as its own version into `.frig` manifests, glTF `asset.generator`, the VRM `exporterVersion`, the FBX `Creator` and reported it from `frg_engine.version()`, `system.version` and the catalogue.
