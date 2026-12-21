@@ -20,7 +20,7 @@ The rigging chapters follow the order of a normal session, one page per area of 
 | Animator controls and posing (Controls tab) | [Controls](Controls), [Advanced limbs](Advanced-Limbs) |
 | Twist joints, correctives, drivers, live deform | [Deform](Deform), [Live deform preview](Live-Deform-Preview) |
 | Quadrupeds, birds, tentacles, machines, props | [Creatures](Creatures) |
-| The face rig, shapes and expressions, lip sync (Face tab) | [Face](Face), [Shapes](Shapes), [Lip sync](Lip-Sync) |
+| The face rig, shapes and expressions, face controls and eye motion, lip sync (Face tab) | [Face](Face), [Shapes](Shapes), [Face controls and eyes](Face-Controls-and-Eyes), [Lip sync](Lip-Sync) |
 | Hair, tails and cloth that follow the body | [Secondary motion](Secondary-Motion) |
 | Adopting a rig made elsewhere | [Convert](Convert) |
 | Moving animation onto your character (clip strip) | [Retarget](Retarget), [Motion library](Motion-Library) |

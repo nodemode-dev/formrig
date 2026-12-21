@@ -22815,7 +22815,8 @@ Engine crates. frg-core, frg-drive, frg-skin, frg-weights, frg-control, frg-face
 frg-facefit, frg-morph, frg-anim, frg-analyze and frg-rig are compiled into the engine from
 the form3d engine pack 0.13.0 (nodemode-dev/formai-binaries, folder form3d), the owner's own
 family code under Apache-2.0, Copyright 2026 NodeAgentc, Inc., moved there unchanged from
-FormRig's native/crates at ed87c64; frg-body, frg-pose and frg-motion come from the same pack
+FormRig's native/crates at ed87c64; frg-body, frg-pose, frg-motion and frg-facesolve
+come from the same pack
 and were written for it by the same owner. setup/form3d.py downloads the pack and checks it
 against its record, native/form3d.json. The pack's NOTICE.md and THIRD-PARTY-NOTICES.txt
 travel inside it; the third-party items they name that FormRig links are the face template

@@ -89,7 +89,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>Controls and motion</h4>
-      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains and bone grids for skirts (export to VRM today) · Lip sync · Retarget FBX and BVH motions; 11 clips are bundled and you bring your own motions · A motion library add-on of 471 Rocketbox clips (MIT) with procedural idles and loops
+      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains and bone grids for skirts (export to VRM today) · Lip sync · Retarget FBX and BVH motions; 11 clips are bundled and you bring your own motions · A motion library add-on of 471 Rocketbox clips (MIT) with procedural idles and loops · Face controls (18 poses on 72 controls, tracker names) and seeded eye motion clips
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>

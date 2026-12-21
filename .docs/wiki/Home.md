@@ -37,6 +37,7 @@ Using FormRig? Read the [User manual](User-Manual). Building it? Start with [Get
 | Quadrupeds, birds, tentacles, machines, props | Skeleton | [Creatures](Creatures) |
 | Face parts, landmarks, face joints | Face | [Face](Face) |
 | ARKit shapes, expressions, sculpting | Face | [Shapes](Shapes) |
+| Expression poses on the 72 face controls, blinking and looking eyes | Face | [Face controls and eyes](Face-Controls-and-Eyes) |
 | Viseme tracks from audio | Face | [Lip sync](Lip-Sync) |
 | Hair, tails and cloth that follow the body | Controls | [Secondary motion](Secondary-Motion) |
 | Adopt a rig made elsewhere | Check, Skeleton | [Convert](Convert) |

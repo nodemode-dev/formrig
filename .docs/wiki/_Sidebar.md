@@ -31,6 +31,7 @@
 
 - [Face](Face)
 - [Shapes](Shapes)
+- [Face controls and eyes](Face-Controls-and-Eyes)
 - [Lip sync](Lip-Sync)
 - [Secondary motion](Secondary-Motion)
 - [Convert](Convert)
