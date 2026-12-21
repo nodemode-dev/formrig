@@ -2,6 +2,20 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.22.0 · 2026-12-21
+
+Fixes from the round 4 review of the motion library, face controls and game export: characters on the Momentum Human Rig skeleton work with the motion library, and the panels, dialogs and sections behave.
+
+Fixed
+
+- Motion library on MHR characters: the convention detector knows the Momentum Human Rig names (`root`, `c_spine0` to `c_spine3`, `c_neck`, `c_head`, `l_upleg`, `l_uparm`, `l_wrist` and the rest), so the characters FormFabric and FormCharacter make are found in the Check tab, fill the Retarget chains and can take library clips, idles and loops. Game export maps them through the same table.
+- The Motion library, Retarget and pose Library panels sit on their own layer under dialogs and lists: the add-on licence dialog shows above the panel with its Accept button, and the Category list opens above it.
+- The Motion library panel is as tall as its content and never covers the button that opened it; before the add-on is installed it shows no empty list. The category column is aligned, the reason a greyed Retarget cannot run is shown under the options, Idle and Loop use the Name field, and with Plant feet off the result says so instead of counting plants.
+- The command palette finds commands by their group, and lists Retarget from Motion Library (opens the panel) and Loop Clip; searching "motion" finds Procedural Idle.
+- Opening another character resets the VRM meta Name, the Face controls and Eye motion fields and status, and the Game export readout to the new character. Game export is the last section of the Export tab, and toggles in the Face controls and Game export sections say On or Off.
+- Preferences section names (Rigging Defaults, File Handling, AI Models) are translated in every language, and inspector tabs wrap onto a second row instead of cutting long names.
+- The lip sync lane note stays on one line.
+
 ## 0.21.0 · 2026-12-21
 
 The Export tab gets Game export: one GLB on a reduced humanoid skeleton with at most 4 joints per vertex, sparse morph targets and the clips you choose.
