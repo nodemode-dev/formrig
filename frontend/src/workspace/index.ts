@@ -18,13 +18,16 @@ import { DeformPane } from './drive/deform-pane';
 import { DriveLive } from './drive/live';
 import { mountLipsync } from './lipsync';
 import { mountRetarget } from './retarget';
+import { mountMotionLib } from './motionlib';
 import { mountConvert } from './convert';
 import { UnitsCard } from './units';
+import { mountGameExport } from './export/game';
 import { mountGof } from './gof';
 import { mountAi } from './ai';
 import { FaceController } from './face/controller';
 import { FaceOverlay } from './face/overlay';
 import { FacePane } from './face/pane';
+import { mountFaceRig } from './face/rig';
 import { mountShapes } from './face/shapes';
 import { MotionController } from './motion/controller';
 import { ExportPane } from './motion/export-pane';
@@ -130,6 +133,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   driveLive = new DriveLive(deps, drive, clipStrip.player, viewport);
   const lipsync = mountLipsync(q(host, '.frg-ws-main'), inspector.pane('Face'), deps, clipStrip, () => viewport.redraw());
   const retarget = mountRetarget(q(host, '.frg-ws-main'), deps, clipStrip, viewport);
+  const motionLib = mountMotionLib(q(host, '.frg-ws-main'), deps, clipStrip, viewport);
   const convert = mountConvert(inspector.pane('Check'), inspector.pane('Skeleton'), deps, (i) => setSelection(i, false));
   const units = new UnitsCard(q(inspector.pane('Check'), '[data-host="units"]'), deps);
   const ai = mountAi(inspector.pane('Skeleton'), deps, () => inspector.showTab('Skin'));
@@ -138,6 +142,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   face.frameHook = () => faceOverlay.frameHead();
   new FacePane(q(inspector.pane('Face'), '[data-host="face-setup"]'), face);
   mountShapes(q(inspector.pane('Face'), '[data-host="face-shapes"]'), deps, viewport, rig, () => { if (rig.mode !== 'view') rig.setMode('view'); });
+  mountFaceRig(q(inspector.pane('Face'), '[data-host="face-rig"]'), deps, rig, clipStrip, () => viewport.redraw());
   const faceModel = viewport.onModel;
   viewport.onModel = (root, clips, joints) => { faceModel?.(root, clips, joints); faceOverlay.onModel(root); };
   const faceFrame = viewport.onFrame;
@@ -146,6 +151,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   new SpringLive(deps, motion, clipStrip.player, viewport, () => rig.mode, view);
   const exportPane = new ExportPane(inspector.pane('Export'), deps, rig);
   const gof = mountGof(q(inspector.pane('Export'), '.frg-ws-gof-host'), deps, () => inspector.showTab('Export'));
+  mountGameExport(q(inspector.pane('Export'), '[data-host="game-export"]'), deps, rig);
 
   let lastMode: RigMode = 'view';
   const syncRig = (): void => {
@@ -239,6 +245,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       controls.setSummary(hasDoc ? summary : null);
       lipsync.setSummary(hasDoc ? summary : null);
       retarget.setSummary(hasDoc ? summary : null);
+      motionLib.setSummary(hasDoc ? summary : null);
       convert.setSummary(hasDoc ? summary : null);
       units.setSummary(hasDoc ? summary : null);
       ai.setSummary(hasDoc ? summary : null);

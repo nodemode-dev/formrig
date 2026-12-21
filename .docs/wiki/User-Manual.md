@@ -1,6 +1,6 @@
 # FormRig User Manual
 
-This manual is for the person rigging characters in FormRig v0.18.1. It explains every part of the window in the words the app shows, and walks through the common jobs step by step. You do not need to read code or run commands to use it, except where a page says so.
+This manual is for the person rigging characters in FormRig v0.21.0. It explains every part of the window in the words the app shows, and walks through the common jobs step by step. You do not need to read code or run commands to use it, except where a page says so.
 
 ## How the manual is organised
 
@@ -20,11 +20,11 @@ The rigging chapters follow the order of a normal session, one page per area of 
 | Animator controls and posing (Controls tab) | [Controls](Controls), [Advanced limbs](Advanced-Limbs) |
 | Twist joints, correctives, drivers, live deform | [Deform](Deform), [Live deform preview](Live-Deform-Preview) |
 | Quadrupeds, birds, tentacles, machines, props | [Creatures](Creatures) |
-| The face rig, shapes and expressions, lip sync (Face tab) | [Face](Face), [Shapes](Shapes), [Lip sync](Lip-Sync) |
+| The face rig, shapes and expressions, face controls and eye motion, lip sync (Face tab) | [Face](Face), [Shapes](Shapes), [Face controls and eyes](Face-Controls-and-Eyes), [Lip sync](Lip-Sync) |
 | Hair, tails and cloth that follow the body | [Secondary motion](Secondary-Motion) |
 | Adopting a rig made elsewhere | [Convert](Convert) |
-| Moving animation onto your character (clip strip) | [Retarget](Retarget) |
-| Exporting for game engines and other tools (Export tab) | [Export profiles](Export-Profiles) |
+| Moving animation onto your character (clip strip) | [Retarget](Retarget), [Motion library](Motion-Library) |
+| Exporting for game engines and other tools (Export tab) | [Export profiles](Export-Profiles), [Game export](Game-Export) |
 | Sending to and receiving from other apps | [GoF](GoF) |
 | AI rigging models and your own recipes | [AI models](AI-Models) |
 | Local only, keys and the network | [Cloud and Local only](Cloud-and-Local-Only) |
@@ -47,7 +47,7 @@ The rigging chapters follow the order of a normal session, one page per area of 
 
 **Send to another app.** File > Send to... lists formcraft, formfabric, formsurface, Blender, Unity, Unreal and Any app. See [GoF](GoF).
 
-**Put a motion on your character.** Load a clip in the clip strip under the viewport and retarget it. See [Retarget](Retarget).
+**Put a motion on your character.** Load a clip in the clip strip under the viewport and retarget it. See [Retarget](Retarget). For walks, runs, idles, sits and talks without a file of your own, open Motion library in the same strip; see [Motion library](Motion-Library).
 
 **Ask the Assistant to do it.** Turn the Assistant on in Preferences > Providers, then Window > Assistant and describe the job in words. See [Manual: Assistant and agents](Manual-Assistant-and-Agents).
 

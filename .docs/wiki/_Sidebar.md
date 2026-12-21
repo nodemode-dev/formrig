@@ -31,14 +31,17 @@
 
 - [Face](Face)
 - [Shapes](Shapes)
+- [Face controls and eyes](Face-Controls-and-Eyes)
 - [Lip sync](Lip-Sync)
 - [Secondary motion](Secondary-Motion)
 - [Convert](Convert)
 - [Retarget](Retarget)
+- [Motion library](Motion-Library)
 
 **Output and services**
 
 - [Export profiles](Export-Profiles)
+- [Game export](Game-Export)
 - [GoF](GoF)
 - [AI models](AI-Models)
 - [Cloud and Local only](Cloud-and-Local-Only)

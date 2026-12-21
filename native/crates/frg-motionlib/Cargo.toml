@@ -1,0 +1,17 @@
+[package]
+name = "frg-motionlib"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+frg-core.workspace = true
+frg-anim.workspace = true
+frg-retarget.workspace = true
+frg-pose.workspace = true
+frg-motion.workspace = true
+glam.workspace = true
+serde_json.workspace = true

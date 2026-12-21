@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.18.1" src="https://img.shields.io/badge/version-0.18.1-eef0f4?style=flat-square">
+  <img alt="version 0.21.0" src="https://img.shields.io/badge/version-0.21.0-eef0f4?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99.1-f97316?style=flat-square&logo=rust&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/typescript-vite-3178c6?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v0.18.1" src="https://img.shields.io/badge/status-Live%20--%20v0.18.1-2ea043?style=flat-square">
+  <img alt="Status: Live - v0.21.0" src="https://img.shields.io/badge/status-Live%20--%20v0.21.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>Agent-ready</h3>
-      The window, the palette and an MCP server call the same 178 commands from one registry.
+      The window, the palette and an MCP server call the same 191 commands from one registry.
     </td>
   </tr>
 </table>
@@ -89,18 +89,18 @@
     </td>
     <td width="33%" valign="top">
       <h4>Controls and motion</h4>
-      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains and bone grids for skirts (export to VRM today) · Lip sync · Retarget FBX and BVH motions; 11 clips are bundled and you bring your own motions
+      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains and bone grids for skirts (export to VRM today) · Lip sync · Retarget FBX and BVH motions; 11 clips are bundled and you bring your own motions · A motion library add-on of 471 Rocketbox clips (MIT) with procedural idles and loops · Face controls (18 poses on 72 controls, tracker names) and seeded eye motion clips
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>
-      Opens: GLB · glTF · FBX · OBJ · STL · PLY · VRM · BVH as a motion in Retarget · Saves: GLB · glTF · FBX · VRM · BVH · USD with the OpenUSD add-on · Native: <code>.frig</code>
+      Opens: GLB · glTF · FBX · OBJ · STL · PLY · VRM · BVH as a motion in Retarget · Saves: GLB · glTF · FBX · VRM · BVH · USD with the OpenUSD add-on · A game GLB on a reduced humanoid skeleton with 4 influences, sparse morphs and clips · Native: <code>.frig</code>
     </td>
   </tr>
 </table>
 
 ## Built for agents
 
-178 commands live in one registry in `native/crates/frg-commands`; the window, the palette and the MCP server all call them.
+191 commands live in one registry in `native/crates/frg-commands`; the window, the palette and the MCP server all call them.
 
 ```sh
 ./formrig agents install         # writes .mcp.json (Claude Code and Grok Build), .codex/config.toml, .cursor/mcp.json, opencode.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
@@ -170,6 +170,8 @@ The engine build first downloads the form3d engine pack named in `native/form3d.
 | `FORMRIG_DATA_DIR` | where projects, models, received files and settings live (default `~/Formrig`) |
 | `FORMRIG_PORT` | the backend port (default 8370) |
 | `FORM3D_ARCHIVE` | a local `form3d-<version>.tar` to use instead of the download; it is still checked against `native/form3d.json` |
+| `FORM3D_MOTION_ARCHIVE` | a local `form3d-motion-<version>.tar` for the Motion library add-on and `./formrig motion fetch`; it is still checked against `native/form3d-motion.json` |
+| `FORMRIG_MOTION_PACK` | an already unpacked form3d-motion folder for the engine to read instead of `<data>/addons/motion/` |
 
 > [!IMPORTANT]
 > **Status:** live. FormRig is built and released for macOS, Windows and Linux. See [`CHANGELOG.md`](CHANGELOG.md).
@@ -180,7 +182,7 @@ The engine build first downloads the form3d engine pack named in `native/form3d.
 
 | Path | What it is |
 |---|---|
-| `native/` | Rust engine workspace and the command registry; `form3d.json` pins the form3d engine pack, `form3d-tests/` holds FormRig's tests of its crates |
+| `native/` | Rust engine workspace and the command registry; `form3d.json` pins the form3d engine pack, `form3d-motion.json` pins the motion library download, `form3d-tests/` holds FormRig's tests of its crates |
 | `vendor/` | the unpacked form3d pack, written by `setup/form3d.py`, not in git |
 | `frontend/` | Vite app: shell, three.js viewport, inspector tabs |
 | `backend/` · `src-tauri/` | FastAPI engine service · Tauri 2 desktop shell with the engine as a sidecar |

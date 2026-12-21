@@ -1,6 +1,6 @@
 [package]
 name = "formrig"
-version = "0.18.1"
+version = "0.21.0"
 description = "FormRig desktop shell"
 authors = ["nodemode-ai"]
 license = "Apache-2.0"

@@ -18,6 +18,7 @@ if /i "%CMD%"=="app" ( call build_app.bat %1 %2 %3 & goto :done )
 if /i "%CMD%"=="agents" ( python -I setup\agents.py %1 %2 %3 %4 & goto :done )
 if /i "%CMD%"=="desktop" goto :desktop
 if /i "%CMD%"=="engine" goto :engine
+if /i "%CMD%"=="motion" ( python -I setup\form3d_motion.py %2 & goto :done )
 if /i "%CMD%"=="help" ( call :usage & set "RC=0" & goto :done )
 if /i "%CMD%"=="serve" goto :bashonly
 if /i "%CMD%"=="mcp" goto :bashonly
@@ -61,7 +62,7 @@ goto :done
 :usage
 echo formrig.bat [command]
 echo   boot ^| install ^| install-desktop ^| backend ^| frontend ^| build ^| freeze
-echo   engine build ^| engine fetch ^| desktop dev ^| desktop build [--config FILE] ^| app ^| help
+echo   engine build ^| engine fetch ^| motion fetch ^| desktop dev ^| desktop build [--config FILE] ^| app ^| help
 echo   test [interface^|engine^|native]  run the tests, all three layers when no layer is given
 echo   agents install^|sync  set up Claude Code, Codex, Cursor and Antigravity to rig characters in plain language (install), or refresh the skills (sync)
 echo   serve, mcp, i18n, doctor, clean and engine check run from Git Bash: ./formrig

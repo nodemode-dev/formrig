@@ -117,7 +117,7 @@ def test_addons_are_listed_with_the_versions_the_app_installs():
     assert found["mediapipe"].version == "0.10.32"
     assert found["usd"].version == "26.11"
     assert found["rhubarb"].version == "latest-release"
-    assert all("Not bundled" in s.note and not s.files for s in found.values())
+    assert all("Not bundled" in s.note and (not s.files or s.name == "motion") for s in found.values())
 
 
 def test_a_crate_without_licence_files_takes_the_vendored_text(tmp_path):

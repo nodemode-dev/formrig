@@ -21,7 +21,7 @@ DESKTOP_REQUIREMENTS = "backend/requirements_desktop.txt"
 BUILD_ONLY = frozenset({"maturin", "pyinstaller"})
 WORKSPACES = (("native", "frg-py"), ("src-tauri", "formrig"))
 VENDORED_CRATE_TEXTS = os.path.join(REPO, "licenses", "crates")
-ADDONS = ("rhubarb", "mediapipe", "usd")
+ADDONS = ("rhubarb", "mediapipe", "usd", "motion")
 TARGETS = (
     {"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix", "python_version": "3.12", "implementation_name": "cpython", "platform_python_implementation": "CPython"},
     {"sys_platform": "linux", "platform_system": "Linux", "os_name": "posix", "python_version": "3.12", "implementation_name": "cpython", "platform_python_implementation": "CPython"},
@@ -68,10 +68,14 @@ SYSTEM_NOTE = ("Linux AppImage only. WebKitGTK, GTK, libsoup and the shared libr
                "The LGPL-2.1 text follows.")
 with open(os.path.join(REPO, "native", "form3d.json"), encoding="utf-8") as _record:
     FORM3D = f"vendor/form3d-{json.load(_record)['version']}"
+with open(os.path.join(REPO, "native", "form3d-motion.json"), encoding="utf-8") as _motion:
+    MOTION = json.load(_motion)["version"]
+ADDON_FILES = {"motion": (("licences/ROCKETBOX-LICENSE.md", "licenses/rocketbox/LICENSE.md"),)}
 DATA = (
     ("100style-clips", "CC-BY-4.0", "https://www.ianxmason.com/100style/", ("assets/clips/CREDITS.md",)),
     ("cmu-mocap-clips", "LicenseRef-CMU-mocap", "http://mocap.cs.cmu.edu/", ()),
     ("ict-facekit-light", "MIT", "https://github.com/ICT-VGL/ICT-FaceKit", (f"{FORM3D}/crates/frg-facefit/assets/CREDITS.md", "NOTICE")),
+    ("momentum-human-rig-joint-limits", "Apache-2.0", "https://github.com/facebookresearch/MHR", ("NOTICE",)),
 )
 DATA_NOTES = {"cmu-mocap-clips": "The terms and the required acknowledgement are in the CREDITS.md of 100style-clips above, section CMU Graphics Lab Motion Capture Database."}
 ADDON_NOTE = ("Not bundled. FormRig downloads it into the data folder only after the user accepts the licence shown in "
@@ -312,8 +316,9 @@ def addon_sections() -> List[Section]:
     sections = []
     for module in ADDONS:
         values = _constants(f"backend/app/addons/{module}.py")
-        version = values["PACKAGE"].split("==", 1)[1] if "==" in values.get("PACKAGE", "") else "latest-release"
-        sections.append(Section("addon", values["ID"], version, values["LICENSE_NAME"], values["LICENSE_URL"], [],
+        version = values["PACKAGE"].split("==", 1)[1] if "==" in values.get("PACKAGE", "") else MOTION if values["ID"] == "motion" else "latest-release"
+        files = [(name, _read(rel)) for name, rel in ADDON_FILES.get(values["ID"], ())]
+        sections.append(Section("addon", values["ID"], version, values["LICENSE_NAME"], values["LICENSE_URL"], files,
                                 f"{values['NAME']}. {ADDON_NOTE}"))
     return sections
 

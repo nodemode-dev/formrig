@@ -48,6 +48,10 @@ export interface ProfileExport {
   route?: (route: string, path: string) => Promise<void>;
 }
 
+export interface GameExport {
+  options?: Record<string, unknown>;
+}
+
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 export async function writeOrAsk<T>(send: (overwrite: boolean) => Promise<T>, path: string, asked: boolean): Promise<T | null> {
@@ -247,6 +251,23 @@ export class Files {
     });
   }
 
+  async exportGame(req: GameExport): Promise<unknown> {
+    const s = this.c.session;
+    if (!s.active) return undefined;
+    const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
+    const path = await this.target('glb', null, `${base}-game.glb`);
+    if (!path) return undefined;
+    return this.guard('Exporting', async () => {
+      const reply = await writeOrAsk((overwrite) => this.c.engine.call<Record<string, unknown>>('export.game.run', { ...(req.options ?? {}), path, overwrite }), path, nativeDialogs());
+      if (!reply) return undefined;
+      this.c.session.addOutput(path);
+      this.c.toast(`${t('Exported')}: ${path}`);
+      this.c.status.setHint(`${t('Exported')} · ${path}`);
+      offerDevice(path);
+      return { ...reply, path };
+    });
+  }
+
   async history(which: 'undo' | 'redo'): Promise<void> {
     if (!this.c.session.active) return;
     await this.guard(which === 'undo' ? 'Undo' : 'Redo', async () => {
@@ -270,6 +291,7 @@ export function fileCommands(files: Files, session: Session): Command[] {
     { id: 'file.export_vrm', label: 'Export VRM...', icon: 'export', enabled: has, run: () => files.exportAs('vrm') },
     { id: 'file.export_bvh', label: 'Export BVH...', icon: 'export', enabled: has, run: () => files.exportAs('bvh') },
     { id: 'file.export_profile', label: 'Export for a Target...', icon: 'export', enabled: has, run: (p) => (p && typeof p.profile === 'string' ? files.exportProfile(p as unknown as ProfileExport) : undefined) },
+    { id: 'file.export_game', label: 'Export for Games...', icon: 'export', enabled: has, run: (p) => files.exportGame((p ?? {}) as unknown as GameExport) },
     { id: 'history.undo', label: 'Undo', keys: ['Mod+Z'], icon: 'undo', enabled: has, run: () => files.history('undo') },
     { id: 'history.redo', label: 'Redo', keys: ['Mod+Shift+Z', 'Mod+Y'], icon: 'redo', enabled: has, run: () => files.history('redo') },
   ];

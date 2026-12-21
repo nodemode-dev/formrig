@@ -2,6 +2,54 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.21.0 · 2026-12-21
+
+The Export tab gets Game export: one GLB on a reduced humanoid skeleton with at most 4 joints per vertex, sparse morph targets and the clips you choose.
+
+Added
+
+- Game export: a section at the end of the Export tab. Options are Clips (none or all), Frame rate, Morph targets, Keep pose and Textures. Check builds the file in memory and shows the joints written of the character's joints, the influences per vertex before and after, the morph targets with the share of data stored, the size and any warnings; Export writes it. The command Export for Games... in the palette does the same.
+- What the file holds: up to 55 joints in the humanoid naming that Unity and Unreal map by themselves (Hips, Spine, Chest, Neck, Head, arms, hands, fingers, legs, feet, toes, jaw and eyes); the skin weights of merged joints added to the joint they merge into and every vertex reduced to 4 joints that sum to 1; morph targets with deltas under a micrometre dropped; the bind pose or the pose the document holds; clips as animations; materials with their PNG and JPEG images. Units are metres.
+- Commands and tools: `export.game.plan` (read only) and `export.game.run` (MCP tools `export_game_plan`, `export_game_run`); 191 commands in all. Both take `clips` (names, indices or `all`), `fps`, `morphs`, `morph_epsilon`, `keep_pose` and `textures`. The report is read back from the written file, so the influence counts, weight sums and morph counts are what the file holds.
+- Characters whose joints the chain map does not cover but that carry the names of the Momentum Human Rig or MPFB2 skeletons are mapped by those names; anything still missing of the 15 joints the humanoid avatars need is a warning that names `anim.retarget.chain.set`.
+- Languages: the new section and command are translated into every language FormRig ships.
+
+Changed
+
+- Engine: the form3d pack moves from 0.13.0 to 0.14.0 for the new `form3d-export` crate (which brings `frg-groom`, `frg-look`, `frg-measure` and `frg-mouth` into the build without FormRig calling them) and the new `frg-gameexport` crate converts the open document for it. `NOTICE`, `THIRD-PARTY-NOTICES.txt` and `LICENSES.md` carry the pack's new Alembic and game skeleton statements and the new package counts (99 packages, 37 of them the owner's own).
+
+## 0.20.0 · 2026-12-21
+
+The Face tab gets face controls and eye motion: set an expression on the 72 controls of the face rig, and make a clip of looking, blinking eyes.
+
+Added
+
+- Face controls: a section of the Face tab with 18 built-in expressions (smile, grin, frown, surprise, fear, anger, disgust, sadness, contempt, kiss, blow, wide open, squint, blink, wink left, wink right, pout, sneer left), Amount, Mirror and Replace, and Reset. It works on characters that carry the face rig's controls as morph targets, such as characters made in FormFabric or FormCharacter, and says so when a character does not.
+- Eye motion: a section of the Face tab that makes a clip of eyes that look around and blink, from a seed, a length, how often to blink and how often to look away. The same seed gives the same clip. Each eye turns its joint and drives the lid, look, cheek and squint shapes the character has, either the face rig's controls or ARKit shapes (for example the ones Generate shapes makes).
+- Commands and tools: `face.rig.state`, `face.rig.set`, `face.eyes.target` and `face.eyes.motion` (MCP tools `face_rig_state`, `face_rig_set`, `face_eyes_target`, `face_eyes_motion`); 189 commands in all. `face_rig_set` also takes values from a face tracker in ARKit or FACS names, and `face_eyes_motion` takes every setting of the generator and a point for the eyes to follow. The rigging skill tells agents how to use them.
+- Languages: the new sections are translated into every language FormRig ships.
+
+Changed
+
+- Engine: the form3d crate `frg-facesolve` joins the build for the face rig's control table, poses and tracker naming, and the new `frg-facerig` crate joins it and the eye motion generator of `frg-face` to FormRig's document. The form3d pack stays at 0.13.0.
+
+## 0.19.0 · 2026-12-21
+
+FormRig gets a motion library: 471 walk, run, idle, sit, talk, gesture and other clips that retarget onto your character in one click, with the feet kept on the floor.
+
+Added
+
+- Motion library: a button after Retarget in the workspace opens a panel that lists the clips by name and category, retargets the chosen one onto the open character as a new clip, makes a looping idle from a stance, and makes a looping copy of a clip. Options: keep or remove the root's travel (in place), body IK and plant feet; the command also takes a point for the head to look at.
+- Add-on: the clips come from the form3d-motion pack (Microsoft Rocketbox, MIT, 82 MB). It is downloaded after you accept its licence, never while Local only is on, checked against its SHA-256 and kept in the data folder. `./formrig motion fetch` installs it from the command line, and `FORM3D_MOTION_ARCHIVE` points it at a local copy.
+- Commands and tools: `motion.library`, `motion.library.record`, `motion.target`, `motion.library.retarget`, `motion.idle` and `motion.loop` (MCP tools `motion_library`, `motion_library_record`, `motion_target`, `motion_library_retarget`, `motion_idle`, `motion_loop`); 185 commands in all. The rigging skill tells agents how to use them.
+- Characters whose joints are not named like a standard skeleton work through the retarget chains: give the legs, spine, neck and head to `anim.retarget.chain.set` and the library uses them.
+- Languages: the panel is translated into every language FormRig ships.
+
+Changed
+
+- Engine: form3d moves from 0.1.0 to 0.13.0, which adds the `frg-body`, `frg-pose` and `frg-motion` crates; the new `frg-motionlib` crate joins them to FormRig's document.
+- Notices: `NOTICE`, `LICENSES.md` and `THIRD-PARTY-NOTICES.txt` add the Momentum Human Rig joint limits (Apache-2.0, Meta) that `frg-pose` carries, and the Rocketbox licence for the add-on.
+
 ## 0.18.1 · 2026-12-20
 
 Files saved and exported by FormRig name FormRig's own version again. In 0.18.0 they named 0.17.1, the version of the shared engine crates.

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "form3d-tests"]
 
 [workspace.package]
-version = "0.18.1"
+version = "0.21.0"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["nodemode-ai"]
@@ -11,22 +11,30 @@ rust-version = "1.88"
 publish = false
 
 [workspace.dependencies]
-frg-core = { path = "../vendor/form3d-0.1.0/crates/frg-core" }
+frg-core = { path = "../vendor/form3d-0.14.0/crates/frg-core" }
 frg-io = { path = "crates/frg-io" }
 frg-commands = { path = "crates/frg-commands" }
-frg-rig = { path = "../vendor/form3d-0.1.0/crates/frg-rig" }
-frg-analyze = { path = "../vendor/form3d-0.1.0/crates/frg-analyze" }
-frg-skin = { path = "../vendor/form3d-0.1.0/crates/frg-skin" }
+frg-rig = { path = "../vendor/form3d-0.14.0/crates/frg-rig" }
+frg-analyze = { path = "../vendor/form3d-0.14.0/crates/frg-analyze" }
+frg-skin = { path = "../vendor/form3d-0.14.0/crates/frg-skin" }
 frg-quality = { path = "crates/frg-quality" }
-frg-weights = { path = "../vendor/form3d-0.1.0/crates/frg-weights" }
-frg-anim = { path = "../vendor/form3d-0.1.0/crates/frg-anim" }
-frg-drive = { path = "../vendor/form3d-0.1.0/crates/frg-drive" }
-frg-control = { path = "../vendor/form3d-0.1.0/crates/frg-control" }
+frg-weights = { path = "../vendor/form3d-0.14.0/crates/frg-weights" }
+frg-anim = { path = "../vendor/form3d-0.14.0/crates/frg-anim" }
+frg-drive = { path = "../vendor/form3d-0.14.0/crates/frg-drive" }
+frg-control = { path = "../vendor/form3d-0.14.0/crates/frg-control" }
 frg-helpers = { path = "crates/frg-helpers" }
-frg-face = { path = "../vendor/form3d-0.1.0/crates/frg-face" }
-frg-facefit = { path = "../vendor/form3d-0.1.0/crates/frg-facefit" }
+frg-face = { path = "../vendor/form3d-0.14.0/crates/frg-face" }
+frg-facefit = { path = "../vendor/form3d-0.14.0/crates/frg-facefit" }
 frg-raster = { path = "crates/frg-raster" }
-frg-morph = { path = "../vendor/form3d-0.1.0/crates/frg-morph" }
+frg-morph = { path = "../vendor/form3d-0.14.0/crates/frg-morph" }
+frg-body = { path = "../vendor/form3d-0.14.0/crates/frg-body" }
+frg-pose = { path = "../vendor/form3d-0.14.0/crates/frg-pose" }
+frg-motion = { path = "../vendor/form3d-0.14.0/crates/frg-motion" }
+frg-motionlib = { path = "crates/frg-motionlib" }
+frg-facesolve = { path = "../vendor/form3d-0.14.0/crates/frg-facesolve" }
+form3d-export = { path = "../vendor/form3d-0.14.0/crates/form3d-export" }
+frg-facerig = { path = "crates/frg-facerig" }
+frg-gameexport = { path = "crates/frg-gameexport" }
 frg-spring = { path = "crates/frg-spring" }
 frg-lipsync = { path = "crates/frg-lipsync" }
 frg-convert = { path = "crates/frg-convert" }

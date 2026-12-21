@@ -82,8 +82,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "form3d-export"
+version = "0.14.0"
+dependencies = [
+ "frg-body",
+ "frg-core",
+ "frg-groom",
+ "frg-look",
+ "frg-measure",
+ "frg-motion",
+ "frg-mouth",
+ "frg-pose",
+ "frg-weights",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "form3d-tests"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-analyze",
  "frg-anim",
@@ -102,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "frg-ai"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-convert",
  "frg-core",
@@ -131,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "frg-blend"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-ai",
  "frg-convert",
@@ -145,8 +163,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-body"
+version = "0.5.0"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-commands"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-ai",
  "frg-analyze",
@@ -159,10 +188,13 @@ dependencies = [
  "frg-export",
  "frg-face",
  "frg-facefit",
+ "frg-facerig",
+ "frg-gameexport",
  "frg-helpers",
  "frg-io",
  "frg-lipsync",
  "frg-morph",
+ "frg-motionlib",
  "frg-quality",
  "frg-raster",
  "frg-retarget",
@@ -189,7 +221,7 @@ dependencies = [
 
 [[package]]
 name = "frg-convert"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-anim",
  "frg-core",
@@ -220,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "frg-export"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-convert",
  "frg-core",
@@ -256,8 +288,55 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-facerig"
+version = "0.21.0"
+dependencies = [
+ "frg-core",
+ "frg-face",
+ "frg-facesolve",
+ "glam",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-facesolve"
+version = "0.8.0"
+dependencies = [
+ "frg-body",
+ "frg-core",
+ "frg-face",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-gameexport"
+version = "0.21.0"
+dependencies = [
+ "form3d-export",
+ "frg-anim",
+ "frg-core",
+ "frg-motion",
+ "frg-motionlib",
+ "glam",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-groom"
+version = "0.10.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-helpers"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -267,7 +346,7 @@ dependencies = [
 
 [[package]]
 name = "frg-io"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-anim",
  "frg-core",
@@ -281,10 +360,29 @@ dependencies = [
 
 [[package]]
 name = "frg-lipsync"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-core",
  "frg-facefit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-look"
+version = "0.11.0"
+dependencies = [
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-measure"
+version = "0.5.0"
+dependencies = [
+ "frg-body",
+ "glam",
  "serde",
  "serde_json",
 ]
@@ -300,8 +398,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-motion"
+version = "0.13.0"
+dependencies = [
+ "frg-pose",
+ "glam",
+]
+
+[[package]]
+name = "frg-motionlib"
+version = "0.21.0"
+dependencies = [
+ "frg-anim",
+ "frg-core",
+ "frg-motion",
+ "frg-pose",
+ "frg-retarget",
+ "glam",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-mouth"
+version = "0.9.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-pose"
+version = "0.7.0"
+dependencies = [
+ "frg-body",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-py"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-commands",
  "frg-core",
@@ -314,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "frg-quality"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -324,7 +464,7 @@ dependencies = [
 
 [[package]]
 name = "frg-raster"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-core",
  "frg-face",
@@ -335,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "frg-retarget"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-anim",
  "frg-control",
@@ -366,7 +506,7 @@ dependencies = [
 
 [[package]]
 name = "frg-spring"
-version = "0.18.1"
+version = "0.21.0"
 dependencies = [
  "frg-core",
  "frg-drive",

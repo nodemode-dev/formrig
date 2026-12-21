@@ -70,9 +70,9 @@ Long operations (mesh check and fix, skin bind, face fit, AI apply) are marked `
 3. `rig_template`, `rig_guess`, `rig_state` to read marker confidence, `rig_build`.
 4. `skin_bind`, `skin_report`, and weights tools only where the report points.
 5. `helpers_add`, `control_build`, `control_state`.
-6. `face_build`, `face_landmarks`, `face_fit`, `face_shapes_generate`, `face_qa`.
+6. `face_build`, `face_landmarks`, `face_fit`, `face_shapes_generate`, `face_qa`; then `face_rig_state` and `face_rig_set` for the face rig's controls and `face_eyes_target` and `face_eyes_motion` for eye clips.
 7. `anim_retarget` with a library clip, `anim_list`.
-8. `export_check`, then `export_run` per profile (`vrm_state` before VRM).
+8. `export_check`, then `export_run` per profile (`vrm_state` before VRM); for one game-ready GLB, `export_game_plan` then `export_game_run`.
 
 The `formrig-rigging` skill has the details, the arguments that matter and what to check after each step. For a model that already has a rig, call `rig_detect` and `rig_convert` instead of building a skeleton.
 

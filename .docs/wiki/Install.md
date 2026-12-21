@@ -29,6 +29,8 @@ cd formrig
 
 `./formrig` then starts the service on `127.0.0.1:8370` and the window on `http://localhost:5370` and stops both on Ctrl+C. Open the window address in a browser. On Windows use `formrig.bat` and `formrig_oc_install.bat`.
 
+The motion library (82 MB of Rocketbox clips) is not part of the install. Download it from Motion library in the clip strip, or run `./formrig motion fetch`, which checks the archive against `native/form3d-motion.json` and unpacks it to `<data>/addons/motion/`. `FORM3D_MOTION_ARCHIVE` names a local `form3d-motion-<version>.tar` to use instead of the download. See [Motion library](Motion-Library).
+
 `./formrig doctor` checks the toolchain, the installs and the two ports. It prints `ready` when nothing needs fixing.
 
 ## Ports and folders
@@ -98,5 +100,6 @@ These install on demand, after you accept each licence, into `<data>/addons/<nam
 | MediaPipe | face landmarks from images (about 372 MB; 371.5 MB measured) | Apache-2.0; its environment also holds LGPL FFmpeg libraries and GCC-runtime libraries inside the OpenCV and numpy wheels, each listed in the dialog and in `LICENSES.md` |
 | Rhubarb Lip Sync | better viseme timing (v1.14.0 installs and runs on Linux) | MIT, with BSD, Boost and WTFPL parts, each listed in the dialog |
 | OpenUSD (`usd-core`) | USD export (about 224 MB) | TOST-1.0 |
+| Motion library | 471 retargetable walk, run, idle, sit, talk, gesture and other clips (82 MB); see [Motion library](Motion-Library) | MIT (Microsoft Rocketbox), text in `licenses/rocketbox/LICENSE.md` |
 
 Add-ons need Local only turned off while they download. See [Cloud and Local only](Cloud-and-Local-Only).

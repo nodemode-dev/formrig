@@ -2,7 +2,7 @@
 
 FormRig is a character rigging app of the Form family, by NodeMode. It opens a character mesh, checks it, places rig markers, builds a skeleton, binds the skin, adds controls, a face rig, shape keys and secondary motion, adopts rigs made elsewhere, retargets animation, and exports for game engines and DCC tools. Everything runs on your computer: the engine listens on 127.0.0.1 only, nothing is sent anywhere unless you turn Local only off, and there is no telemetry.
 
-**Current version:** v0.18.1 · **Stack:** Rust 1.99.1 engine exposed to Python as `frg_engine`, Python 3.12 FastAPI service, vanilla TypeScript and Vite window with a three.js viewport, Tauri 2 desktop shell, Kotlin and Chaquopy Android shell · **Platforms:** macOS, Windows, Linux, Android (14 and later, arm64), plus the window in a browser when run from source
+**Current version:** v0.21.0 · **Stack:** Rust 1.99.1 engine exposed to Python as `frg_engine`, Python 3.12 FastAPI service, vanilla TypeScript and Vite window with a three.js viewport, Tauri 2 desktop shell, Kotlin and Chaquopy Android shell · **Platforms:** macOS, Windows, Linux, Android (14 and later, arm64), plus the window in a browser when run from source
 
 Using FormRig? Read the [User manual](User-Manual). Building it? Start with [Getting Started](Getting-Started), then [Architecture](Architecture). The workflow pages below follow the order of a normal rigging session.
 
@@ -37,11 +37,14 @@ Using FormRig? Read the [User manual](User-Manual). Building it? Start with [Get
 | Quadrupeds, birds, tentacles, machines, props | Skeleton | [Creatures](Creatures) |
 | Face parts, landmarks, face joints | Face | [Face](Face) |
 | ARKit shapes, expressions, sculpting | Face | [Shapes](Shapes) |
+| Expression poses on the 72 face controls, blinking and looking eyes | Face | [Face controls and eyes](Face-Controls-and-Eyes) |
 | Viseme tracks from audio | Face | [Lip sync](Lip-Sync) |
 | Hair, tails and cloth that follow the body | Controls | [Secondary motion](Secondary-Motion) |
 | Adopt a rig made elsewhere | Check, Skeleton | [Convert](Convert) |
 | Move animation onto your character | clip strip | [Retarget](Retarget) |
+| Walks, runs, idles, sits and talks from a clip library | clip strip | [Motion library](Motion-Library) |
 | Export for Unity, Unreal, Godot, VRChat and more | Export | [Export profiles](Export-Profiles) |
+| One game-ready GLB: reduced skeleton, 4 influences, sparse morphs, clips | Export | [Game export](Game-Export) |
 | Rigging models and bring-your-own recipes | Skeleton, AI rigging | [AI models](AI-Models) |
 | Keys, Local only, network rules | Preferences | [Cloud and Local only](Cloud-and-Local-Only) |
 | Send rigs to other apps | Export, Home | [GoF](GoF) |
