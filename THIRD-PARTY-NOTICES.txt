@@ -22815,12 +22815,22 @@ Engine crates. frg-core, frg-drive, frg-skin, frg-weights, frg-control, frg-face
 frg-facefit, frg-morph, frg-anim, frg-analyze and frg-rig are compiled into the engine from
 the form3d engine pack 0.14.0 (nodemode-dev/formai-binaries, folder form3d), the owner's own
 family code under Apache-2.0, Copyright 2026 NodeAgentc, Inc., moved there unchanged from
-FormRig's native/crates at ed87c64; frg-body, frg-pose, frg-motion and frg-facesolve
+FormRig's native/crates at ed87c64; frg-body, frg-pose, frg-motion, frg-facesolve and
+form3d-export (with frg-groom, frg-look, frg-measure and frg-mouth, which it needs)
 come from the same pack
 and were written for it by the same owner. setup/form3d.py downloads the pack and checks it
 against its record, native/form3d.json. The pack's NOTICE.md and THIRD-PARTY-NOTICES.txt
 travel inside it; the third-party items they name that FormRig links are the face template
 and the Momentum Human Rig joint limits below.
+
+Game export. form3d-export (form3d's own, 0.14.0) writes glTF 2.0, Wavefront OBJ, CSV and
+Alembic (Ogawa) with its own code, and FormRig calls its game GLB writer. The Alembic layout
+was learned from ogawa-rs (MIT OR Apache-2.0) and the Alembic library's source
+(BSD-3-Clause, Lucasfilm Ltd. and Sony Pictures Imageworks) read as format documentation;
+no Alembic or ogawa-rs code is copied or linked. Its game skeleton names are its own table
+in the anatomical humanoid convention; no Mixamo names, data or format are used. FormRig
+adds a converter from its document to that writer and carries the document's own PNG and
+JPEG images into the file unchanged.
 
 Momentum Human Rig. crates/frg-pose/data/mhr.json in the form3d engine pack holds joint
 limits and twist shares derived from the Momentum Human Rig v1.2.2

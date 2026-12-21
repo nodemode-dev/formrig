@@ -93,7 +93,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>
-      Opens: GLB · glTF · FBX · OBJ · STL · PLY · VRM · BVH as a motion in Retarget · Saves: GLB · glTF · FBX · VRM · BVH · USD with the OpenUSD add-on · Native: <code>.frig</code>
+      Opens: GLB · glTF · FBX · OBJ · STL · PLY · VRM · BVH as a motion in Retarget · Saves: GLB · glTF · FBX · VRM · BVH · USD with the OpenUSD add-on · A game GLB on a reduced humanoid skeleton with 4 influences, sparse morphs and clips · Native: <code>.frig</code>
     </td>
   </tr>
 </table>

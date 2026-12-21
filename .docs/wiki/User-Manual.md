@@ -24,7 +24,7 @@ The rigging chapters follow the order of a normal session, one page per area of 
 | Hair, tails and cloth that follow the body | [Secondary motion](Secondary-Motion) |
 | Adopting a rig made elsewhere | [Convert](Convert) |
 | Moving animation onto your character (clip strip) | [Retarget](Retarget), [Motion library](Motion-Library) |
-| Exporting for game engines and other tools (Export tab) | [Export profiles](Export-Profiles) |
+| Exporting for game engines and other tools (Export tab) | [Export profiles](Export-Profiles), [Game export](Game-Export) |
 | Sending to and receiving from other apps | [GoF](GoF) |
 | AI rigging models and your own recipes | [AI models](AI-Models) |
 | Local only, keys and the network | [Cloud and Local only](Cloud-and-Local-Only) |

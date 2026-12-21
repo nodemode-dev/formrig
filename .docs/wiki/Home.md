@@ -44,6 +44,7 @@ Using FormRig? Read the [User manual](User-Manual). Building it? Start with [Get
 | Move animation onto your character | clip strip | [Retarget](Retarget) |
 | Walks, runs, idles, sits and talks from a clip library | clip strip | [Motion library](Motion-Library) |
 | Export for Unity, Unreal, Godot, VRChat and more | Export | [Export profiles](Export-Profiles) |
+| One game-ready GLB: reduced skeleton, 4 influences, sparse morphs, clips | Export | [Game export](Game-Export) |
 | Rigging models and bring-your-own recipes | Skeleton, AI rigging | [AI models](AI-Models) |
 | Keys, Local only, network rules | Preferences | [Cloud and Local only](Cloud-and-Local-Only) |
 | Send rigs to other apps | Export, Home | [GoF](GoF) |

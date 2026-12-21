@@ -1,6 +1,6 @@
 # Export profiles
 
-The Export tab writes the document for a target. A profile sets names, axes, units and influence limits on a copy of the document, checks the copy, and writes it. The open document is never changed.
+The Export tab writes the document for a target. A profile sets names, axes, units and influence limits on a copy of the document, checks the copy, and writes it. The open document is never changed. For one GLB with a reduced humanoid skeleton, 4 influences and sparse morph targets, see [Game export](Game-Export).
 
 ## Formats
 
