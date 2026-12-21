@@ -89,7 +89,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>Controls and motion</h4>
-      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains and bone grids for skirts (export to VRM today) · Lip sync · Retarget FBX and BVH motions; 11 clips are bundled and you bring your own motions
+      IK and FK · Space switching · Spline spines · Foot roll · Faces and ARKit shapes · Spring chains and bone grids for skirts (export to VRM today) · Lip sync · Retarget FBX and BVH motions; 11 clips are bundled and you bring your own motions · A motion library add-on of 471 Rocketbox clips (MIT) with procedural idles and loops
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>
@@ -170,6 +170,8 @@ The engine build first downloads the form3d engine pack named in `native/form3d.
 | `FORMRIG_DATA_DIR` | where projects, models, received files and settings live (default `~/Formrig`) |
 | `FORMRIG_PORT` | the backend port (default 8370) |
 | `FORM3D_ARCHIVE` | a local `form3d-<version>.tar` to use instead of the download; it is still checked against `native/form3d.json` |
+| `FORM3D_MOTION_ARCHIVE` | a local `form3d-motion-<version>.tar` for the Motion library add-on and `./formrig motion fetch`; it is still checked against `native/form3d-motion.json` |
+| `FORMRIG_MOTION_PACK` | an already unpacked form3d-motion folder for the engine to read instead of `<data>/addons/motion/` |
 
 > [!IMPORTANT]
 > **Status:** live. FormRig is built and released for macOS, Windows and Linux. See [`CHANGELOG.md`](CHANGELOG.md).
@@ -180,7 +182,7 @@ The engine build first downloads the form3d engine pack named in `native/form3d.
 
 | Path | What it is |
 |---|---|
-| `native/` | Rust engine workspace and the command registry; `form3d.json` pins the form3d engine pack, `form3d-tests/` holds FormRig's tests of its crates |
+| `native/` | Rust engine workspace and the command registry; `form3d.json` pins the form3d engine pack, `form3d-motion.json` pins the motion library download, `form3d-tests/` holds FormRig's tests of its crates |
 | `vendor/` | the unpacked form3d pack, written by `setup/form3d.py`, not in git |
 | `frontend/` | Vite app: shell, three.js viewport, inspector tabs |
 | `backend/` · `src-tauri/` | FastAPI engine service · Tauri 2 desktop shell with the engine as a sidecar |

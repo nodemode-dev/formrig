@@ -23,7 +23,7 @@ The rigging chapters follow the order of a normal session, one page per area of 
 | The face rig, shapes and expressions, lip sync (Face tab) | [Face](Face), [Shapes](Shapes), [Lip sync](Lip-Sync) |
 | Hair, tails and cloth that follow the body | [Secondary motion](Secondary-Motion) |
 | Adopting a rig made elsewhere | [Convert](Convert) |
-| Moving animation onto your character (clip strip) | [Retarget](Retarget) |
+| Moving animation onto your character (clip strip) | [Retarget](Retarget), [Motion library](Motion-Library) |
 | Exporting for game engines and other tools (Export tab) | [Export profiles](Export-Profiles) |
 | Sending to and receiving from other apps | [GoF](GoF) |
 | AI rigging models and your own recipes | [AI models](AI-Models) |
@@ -47,7 +47,7 @@ The rigging chapters follow the order of a normal session, one page per area of 
 
 **Send to another app.** File > Send to... lists formcraft, formfabric, formsurface, Blender, Unity, Unreal and Any app. See [GoF](GoF).
 
-**Put a motion on your character.** Load a clip in the clip strip under the viewport and retarget it. See [Retarget](Retarget).
+**Put a motion on your character.** Load a clip in the clip strip under the viewport and retarget it. See [Retarget](Retarget). For walks, runs, idles, sits and talks without a file of your own, open Motion library in the same strip; see [Motion library](Motion-Library).
 
 **Ask the Assistant to do it.** Turn the Assistant on in Preferences > Providers, then Window > Assistant and describe the job in words. See [Manual: Assistant and agents](Manual-Assistant-and-Agents).
 

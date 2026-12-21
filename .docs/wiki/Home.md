@@ -41,6 +41,7 @@ Using FormRig? Read the [User manual](User-Manual). Building it? Start with [Get
 | Hair, tails and cloth that follow the body | Controls | [Secondary motion](Secondary-Motion) |
 | Adopt a rig made elsewhere | Check, Skeleton | [Convert](Convert) |
 | Move animation onto your character | clip strip | [Retarget](Retarget) |
+| Walks, runs, idles, sits and talks from a clip library | clip strip | [Motion library](Motion-Library) |
 | Export for Unity, Unreal, Godot, VRChat and more | Export | [Export profiles](Export-Profiles) |
 | Rigging models and bring-your-own recipes | Skeleton, AI rigging | [AI models](AI-Models) |
 | Keys, Local only, network rules | Preferences | [Cloud and Local only](Cloud-and-Local-Only) |

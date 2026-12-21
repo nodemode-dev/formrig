@@ -35,6 +35,7 @@
 - [Secondary motion](Secondary-Motion)
 - [Convert](Convert)
 - [Retarget](Retarget)
+- [Motion library](Motion-Library)
 
 **Output and services**
 
