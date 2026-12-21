@@ -2,6 +2,23 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.19.0 · 2026-12-21
+
+FormRig gets a motion library: 471 walk, run, idle, sit, talk, gesture and other clips that retarget onto your character in one click, with the feet kept on the floor.
+
+Added
+
+- Motion library: a button after Retarget in the workspace opens a panel that lists the clips by name and category, retargets the chosen one onto the open character as a new clip, makes a looping idle from a stance, and makes a looping copy of a clip. Options: keep or remove the root's travel (in place), body IK and plant feet; the command also takes a point for the head to look at.
+- Add-on: the clips come from the form3d-motion pack (Microsoft Rocketbox, MIT, 82 MB). It is downloaded after you accept its licence, never while Local only is on, checked against its SHA-256 and kept in the data folder. `./formrig motion fetch` installs it from the command line, and `FORM3D_MOTION_ARCHIVE` points it at a local copy.
+- Commands and tools: `motion.library`, `motion.library.record`, `motion.target`, `motion.library.retarget`, `motion.idle` and `motion.loop` (MCP tools `motion_library`, `motion_library_record`, `motion_target`, `motion_library_retarget`, `motion_idle`, `motion_loop`); 185 commands in all. The rigging skill tells agents how to use them.
+- Characters whose joints are not named like a standard skeleton work through the retarget chains: give the legs, spine, neck and head to `anim.retarget.chain.set` and the library uses them.
+- Languages: the panel is translated into every language FormRig ships.
+
+Changed
+
+- Engine: form3d moves from 0.1.0 to 0.13.0, which adds the `frg-body`, `frg-pose` and `frg-motion` crates; the new `frg-motionlib` crate joins them to FormRig's document.
+- Notices: `NOTICE`, `LICENSES.md` and `THIRD-PARTY-NOTICES.txt` add the Momentum Human Rig joint limits (Apache-2.0, Meta) that `frg-pose` carries, and the Rocketbox licence for the add-on.
+
 ## 0.18.1 · 2026-12-20
 
 Files saved and exported by FormRig name FormRig's own version again. In 0.18.0 they named 0.17.1, the version of the shared engine crates.
