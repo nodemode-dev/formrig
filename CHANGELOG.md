@@ -2,6 +2,21 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.20.0 · 2026-12-21
+
+The Face tab gets face controls and eye motion: set an expression on the 72 controls of the face rig, and make a clip of looking, blinking eyes.
+
+Added
+
+- Face controls: a section of the Face tab with 18 built-in expressions (smile, grin, frown, surprise, fear, anger, disgust, sadness, contempt, kiss, blow, wide open, squint, blink, wink left, wink right, pout, sneer left), Amount, Mirror and Replace, and Reset. It works on characters that carry the face rig's controls as morph targets, such as characters made in FormFabric or FormCharacter, and says so when a character does not.
+- Eye motion: a section of the Face tab that makes a clip of eyes that look around and blink, from a seed, a length, how often to blink and how often to look away. The same seed gives the same clip. Each eye turns its joint and drives the lid, look, cheek and squint shapes the character has, either the face rig's controls or ARKit shapes (for example the ones Generate shapes makes).
+- Commands and tools: `face.rig.state`, `face.rig.set`, `face.eyes.target` and `face.eyes.motion` (MCP tools `face_rig_state`, `face_rig_set`, `face_eyes_target`, `face_eyes_motion`); 189 commands in all. `face_rig_set` also takes values from a face tracker in ARKit or FACS names, and `face_eyes_motion` takes every setting of the generator and a point for the eyes to follow. The rigging skill tells agents how to use them.
+- Languages: the new sections are translated into every language FormRig ships.
+
+Changed
+
+- Engine: the form3d crate `frg-facesolve` joins the build for the face rig's control table, poses and tracker naming, and the new `frg-facerig` crate joins it and the eye motion generator of `frg-face` to FormRig's document. The form3d pack stays at 0.13.0.
+
 ## 0.19.0 · 2026-12-21
 
 FormRig gets a motion library: 471 walk, run, idle, sit, talk, gesture and other clips that retarget onto your character in one click, with the feet kept on the floor.
