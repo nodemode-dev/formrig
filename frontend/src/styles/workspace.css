@@ -163,13 +163,15 @@
 .frg-ws-tabs {
   display: flex;
   flex: none;
-  height: var(--ctl-lg);
+  flex-wrap: wrap;
+  min-height: var(--ctl-lg);
   border-bottom: 1px solid var(--line-1);
 }
 
 .frg-ws-tab {
   flex: 1 1 auto;
   min-width: 0;
+  height: var(--ctl-lg);
   padding: 0 var(--space-1);
   border: 0;
   border-bottom: 2px solid transparent;
