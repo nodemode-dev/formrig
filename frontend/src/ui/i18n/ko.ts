@@ -2107,4 +2107,9 @@ export const ko: Record<string, string> = {
   "Generate": "생성",
   "No face controls on this character": "이 캐릭터에는 얼굴 컨트롤이 없습니다",
   "No eyes or lids to drive": "움직일 눈이나 눈꺼풀이 없습니다",
+  "Game export": "게임 내보내기",
+  "Morph targets": "모프 타깃",
+  "Keep pose": "포즈 유지",
+  "All clips": "모든 클립",
+  "Export for Games...": "게임용으로 내보내기...",
 };

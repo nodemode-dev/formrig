@@ -2189,4 +2189,9 @@ export const cs: Record<string, string> = {
   "Generate": "Vytvořit",
   "No face controls on this character": "Tato postava nemá žádné ovladače obličeje",
   "No eyes or lids to drive": "Žádné oči ani víčka k ovládání",
+  "Game export": "Export pro hry",
+  "Morph targets": "Cíle morfů",
+  "Keep pose": "Ponechat pózu",
+  "All clips": "Všechny klipy",
+  "Export for Games...": "Exportovat pro hry...",
 };

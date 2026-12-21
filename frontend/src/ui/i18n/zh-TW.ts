@@ -2107,4 +2107,9 @@ export const zhTW: Record<string, string> = {
   "Generate": "產生",
   "No face controls on this character": "此角色沒有臉部控制",
   "No eyes or lids to drive": "沒有可驅動的眼睛或眼瞼",
+  "Game export": "遊戲匯出",
+  "Morph targets": "變形目標",
+  "Keep pose": "保持姿勢",
+  "All clips": "所有剪輯",
+  "Export for Games...": "為遊戲匯出...",
 };

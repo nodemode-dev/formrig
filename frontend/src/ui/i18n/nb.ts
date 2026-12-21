@@ -2107,4 +2107,9 @@ export const nb: Record<string, string> = {
   "Generate": "Lag",
   "No face controls on this character": "Denne figuren har ingen ansiktskontroller",
   "No eyes or lids to drive": "Ingen øyne eller øyelokk å styre",
+  "Game export": "Spilleksport",
+  "Morph targets": "Morph-mål",
+  "Keep pose": "Behold positur",
+  "All clips": "Alle klipp",
+  "Export for Games...": "Eksporter for spill...",
 };

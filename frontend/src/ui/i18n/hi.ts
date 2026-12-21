@@ -2107,4 +2107,9 @@ export const hi: Record<string, string> = {
   "Generate": "बनाएँ",
   "No face controls on this character": "इस किरदार में चेहरे के नियंत्रण नहीं हैं",
   "No eyes or lids to drive": "चलाने के लिए कोई आँख या पलक नहीं है",
+  "Game export": "गेम निर्यात",
+  "Morph targets": "मॉर्फ लक्ष्य",
+  "Keep pose": "पोज़ रखें",
+  "All clips": "सभी क्लिप",
+  "Export for Games...": "गेम के लिए निर्यात करें...",
 };

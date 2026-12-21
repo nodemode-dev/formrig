@@ -2107,4 +2107,9 @@ export const el: Record<string, string> = {
   "Generate": "Δημιουργία",
   "No face controls on this character": "Αυτός ο χαρακτήρας δεν έχει χειριστήρια προσώπου",
   "No eyes or lids to drive": "Δεν υπάρχουν μάτια ή βλέφαρα για κίνηση",
+  "Game export": "Εξαγωγή για παιχνίδια",
+  "Morph targets": "Στόχοι morph",
+  "Keep pose": "Διατήρηση πόζας",
+  "All clips": "Όλα τα κλιπ",
+  "Export for Games...": "Εξαγωγή για παιχνίδια...",
 };

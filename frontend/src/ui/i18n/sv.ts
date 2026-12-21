@@ -2107,4 +2107,9 @@ export const sv: Record<string, string> = {
   "Generate": "Skapa",
   "No face controls on this character": "Den här figuren har inga ansiktskontroller",
   "No eyes or lids to drive": "Inga ögon eller ögonlock att styra",
+  "Game export": "Spelexport",
+  "Morph targets": "Morph-mål",
+  "Keep pose": "Behåll pose",
+  "All clips": "Alla klipp",
+  "Export for Games...": "Exportera för spel...",
 };

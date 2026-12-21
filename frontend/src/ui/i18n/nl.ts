@@ -2107,4 +2107,9 @@ export const nl: Record<string, string> = {
   "Generate": "Genereren",
   "No face controls on this character": "Dit personage heeft geen gezichtsbesturing",
   "No eyes or lids to drive": "Geen ogen of oogleden om aan te sturen",
+  "Game export": "Game-export",
+  "Morph targets": "Morph-doelen",
+  "Keep pose": "Pose behouden",
+  "All clips": "Alle clips",
+  "Export for Games...": "Exporteren voor games...",
 };

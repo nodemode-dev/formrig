@@ -2189,4 +2189,9 @@ export const ru: Record<string, string> = {
   "Generate": "Создать",
   "No face controls on this character": "У этого персонажа нет управления лицом",
   "No eyes or lids to drive": "Нет глаз или век для анимации",
+  "Game export": "Экспорт для игр",
+  "Morph targets": "Цели морфов",
+  "Keep pose": "Сохранить позу",
+  "All clips": "Все клипы",
+  "Export for Games...": "Экспорт для игр...",
 };

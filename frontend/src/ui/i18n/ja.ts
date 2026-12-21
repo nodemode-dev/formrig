@@ -2107,4 +2107,9 @@ export const ja: Record<string, string> = {
   "Generate": "生成",
   "No face controls on this character": "このキャラクターには顔のコントロールがありません",
   "No eyes or lids to drive": "動かせる目やまぶたがありません",
+  "Game export": "ゲーム書き出し",
+  "Morph targets": "モーフターゲット",
+  "Keep pose": "ポーズを保持",
+  "All clips": "すべてのクリップ",
+  "Export for Games...": "ゲーム用に書き出し...",
 };

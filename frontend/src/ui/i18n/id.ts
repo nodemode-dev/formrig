@@ -2107,4 +2107,9 @@ export const id: Record<string, string> = {
   "Generate": "Buat",
   "No face controls on this character": "Karakter ini tidak punya kontrol wajah",
   "No eyes or lids to drive": "Tidak ada mata atau kelopak untuk digerakkan",
+  "Game export": "Ekspor game",
+  "Morph targets": "Target morph",
+  "Keep pose": "Pertahankan pose",
+  "All clips": "Semua klip",
+  "Export for Games...": "Ekspor untuk game...",
 };

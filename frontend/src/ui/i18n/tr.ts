@@ -2107,4 +2107,9 @@ export const tr: Record<string, string> = {
   "Generate": "Oluştur",
   "No face controls on this character": "Bu karakterin yüz kontrolleri yok",
   "No eyes or lids to drive": "Hareket ettirilecek göz veya göz kapağı yok",
+  "Game export": "Oyun dışa aktarımı",
+  "Morph targets": "Morph hedefleri",
+  "Keep pose": "Pozu koru",
+  "All clips": "Tüm klipler",
+  "Export for Games...": "Oyunlar için dışa aktar...",
 };

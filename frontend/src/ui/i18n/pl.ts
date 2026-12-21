@@ -2189,4 +2189,9 @@ export const pl: Record<string, string> = {
   "Generate": "Generuj",
   "No face controls on this character": "Ta postać nie ma sterowania twarzą",
   "No eyes or lids to drive": "Brak oczu lub powiek do sterowania",
+  "Game export": "Eksport do gier",
+  "Morph targets": "Cele morfów",
+  "Keep pose": "Zachowaj pozę",
+  "All clips": "Wszystkie klipy",
+  "Export for Games...": "Eksportuj do gier...",
 };

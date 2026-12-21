@@ -2107,4 +2107,9 @@ export const zhCN: Record<string, string> = {
   "Generate": "生成",
   "No face controls on this character": "此角色没有面部控制",
   "No eyes or lids to drive": "没有可驱动的眼睛或眼睑",
+  "Game export": "游戏导出",
+  "Morph targets": "变形目标",
+  "Keep pose": "保持姿势",
+  "All clips": "所有剪辑",
+  "Export for Games...": "为游戏导出...",
 };

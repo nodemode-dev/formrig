@@ -2189,4 +2189,9 @@ export const srLatn: Record<string, string> = {
   "Generate": "Napravi",
   "No face controls on this character": "Ovaj lik nema kontrole lica",
   "No eyes or lids to drive": "Nema očiju ni kapaka za pokretanje",
+  "Game export": "Izvoz za igre",
+  "Morph targets": "Morph ciljevi",
+  "Keep pose": "Zadrži pozu",
+  "All clips": "Svi klipovi",
+  "Export for Games...": "Izvezi za igre...",
 };

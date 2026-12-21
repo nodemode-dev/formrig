@@ -2107,4 +2107,9 @@ export const th: Record<string, string> = {
   "Generate": "สร้าง",
   "No face controls on this character": "ตัวละครนี้ไม่มีตัวควบคุมใบหน้า",
   "No eyes or lids to drive": "ไม่มีดวงตาหรือหนังตาให้ขยับ",
+  "Game export": "ส่งออกสำหรับเกม",
+  "Morph targets": "เป้าหมายมอร์ฟ",
+  "Keep pose": "คงท่าทาง",
+  "All clips": "คลิปทั้งหมด",
+  "Export for Games...": "ส่งออกสำหรับเกม...",
 };

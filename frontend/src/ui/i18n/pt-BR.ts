@@ -2107,4 +2107,9 @@ export const ptBR: Record<string, string> = {
   "Generate": "Gerar",
   "No face controls on this character": "Este personagem não tem controles do rosto",
   "No eyes or lids to drive": "Não há olhos nem pálpebras para mover",
+  "Game export": "Exportação para jogos",
+  "Morph targets": "Alvos de morph",
+  "Keep pose": "Manter a pose",
+  "All clips": "Todos os clipes",
+  "Export for Games...": "Exportar para jogos...",
 };

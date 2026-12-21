@@ -2107,4 +2107,9 @@ export const hu: Record<string, string> = {
   "Generate": "Létrehozás",
   "No face controls on this character": "Ennek a karakternek nincsenek arcvezérlői",
   "No eyes or lids to drive": "Nincs mozgatható szem vagy szemhéj",
+  "Game export": "Játékexport",
+  "Morph targets": "Morph célok",
+  "Keep pose": "Póz megtartása",
+  "All clips": "Összes klip",
+  "Export for Games...": "Exportálás játékokhoz...",
 };

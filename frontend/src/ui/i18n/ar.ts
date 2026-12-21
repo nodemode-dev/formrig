@@ -2312,4 +2312,9 @@ export const ar: Record<string, string> = {
   "Generate": "إنشاء",
   "No face controls on this character": "لا توجد عناصر تحكم للوجه في هذه الشخصية",
   "No eyes or lids to drive": "لا توجد عيون أو جفون لتحريكها",
+  "Game export": "تصدير الألعاب",
+  "Morph targets": "أهداف المورف",
+  "Keep pose": "الإبقاء على الوضعية",
+  "All clips": "كل المقاطع",
+  "Export for Games...": "تصدير للألعاب...",
 };

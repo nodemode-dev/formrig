@@ -2107,4 +2107,9 @@ export const fi: Record<string, string> = {
   "Generate": "Luo",
   "No face controls on this character": "Tällä hahmolla ei ole kasvojen säätimiä",
   "No eyes or lids to drive": "Ei silmiä tai luomia ohjattavaksi",
+  "Game export": "Pelivienti",
+  "Morph targets": "Morph-kohteet",
+  "Keep pose": "Säilytä asento",
+  "All clips": "Kaikki klipit",
+  "Export for Games...": "Vie peleihin...",
 };

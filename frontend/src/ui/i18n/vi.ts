@@ -2107,4 +2107,9 @@ export const vi: Record<string, string> = {
   "Generate": "Tạo",
   "No face controls on this character": "Nhân vật này không có điều khiển khuôn mặt",
   "No eyes or lids to drive": "Không có mắt hoặc mi để điều khiển",
+  "Game export": "Xuất cho game",
+  "Morph targets": "Đích morph",
+  "Keep pose": "Giữ tư thế",
+  "All clips": "Tất cả clip",
+  "Export for Games...": "Xuất cho game...",
 };

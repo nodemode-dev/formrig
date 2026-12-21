@@ -2107,4 +2107,9 @@ export const da: Record<string, string> = {
   "Generate": "Opret",
   "No face controls on this character": "Denne figur har ingen ansigtskontroller",
   "No eyes or lids to drive": "Ingen øjne eller øjenlåg at styre",
+  "Game export": "Spileksport",
+  "Morph targets": "Morph-mål",
+  "Keep pose": "Behold positur",
+  "All clips": "Alle klip",
+  "Export for Games...": "Eksportér til spil...",
 };

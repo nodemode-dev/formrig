@@ -21,6 +21,7 @@ import { mountRetarget } from './retarget';
 import { mountMotionLib } from './motionlib';
 import { mountConvert } from './convert';
 import { UnitsCard } from './units';
+import { mountGameExport } from './export/game';
 import { mountGof } from './gof';
 import { mountAi } from './ai';
 import { FaceController } from './face/controller';
@@ -150,6 +151,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
   new SpringLive(deps, motion, clipStrip.player, viewport, () => rig.mode, view);
   const exportPane = new ExportPane(inspector.pane('Export'), deps, rig);
   const gof = mountGof(q(inspector.pane('Export'), '.frg-ws-gof-host'), deps, () => inspector.showTab('Export'));
+  mountGameExport(q(inspector.pane('Export'), '[data-host="game-export"]'), deps, rig);
 
   let lastMode: RigMode = 'view';
   const syncRig = (): void => {
