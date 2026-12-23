@@ -73,6 +73,7 @@ def run(request: dict, cancel: threading.Event) -> dict:
     process = subprocess.Popen(
         command,
         cwd=m.get("cwd") or str(HERE),
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
