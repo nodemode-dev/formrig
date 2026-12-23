@@ -29,6 +29,9 @@ def agents(tmp_path, monkeypatch):
 def write_server(agents, resources=("formrig://a", "formrig://b"), long=("zeta", "alpha"), protocols=("2025-11-25", "2024-11-05")):
     path = agents.SERVER
     path.parent.mkdir(parents=True, exist_ok=True)
+    for rel in ("src-tauri/tauri.conf.json", "backend/formrig_engine.py"):
+        (agents.ROOT / rel).parent.mkdir(parents=True, exist_ok=True)
+        (agents.ROOT / rel).write_text((REPO / rel).read_text(encoding="utf-8"), encoding="utf-8")
     rows = ", ".join(f'{{"uri": "{u}"}}' for u in resources)
     path.write_text(f"RESOURCES = [{rows}]\nLONG = frozenset({set(long)!r})\nPROTOCOLS = {tuple(protocols)!r}\n", encoding="utf-8")
     agents.catalogue = lambda: [{"name": n, "annotations": {"readOnlyHint": n == "alpha"}} for n in long]
@@ -298,7 +301,8 @@ def test_manifest_data_reads_the_server_module_without_importing_it(agents):
     (agents.ROOT / ".claude" / "skills" / "no-skill-file").mkdir()
     data = agents.manifest_data()
     assert data["format"] == "form-agent-manifest"
-    assert data["mcp"] == {"tools": ["alpha", "zeta"], "read_only": ["alpha"], "approval_gated": [], "transports": ["stdio"]}
+    assert data["mcp"] == {"tools": ["alpha", "zeta"], "read_only": ["alpha"], "approval_gated": [], "transports": ["stdio"],
+                           "launch": {"binary": "formrig-engine", "args": ["run", "mcp"]}}
     assert data["skills"] == [{"name": "formrig-harness", "sub_skills": ["aa", "zz"]}]
     assert data["dock"] == agents.DOCK
     assert data["extensions"] is None

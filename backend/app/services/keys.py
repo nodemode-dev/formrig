@@ -46,6 +46,8 @@ def migrate() -> None:
 
 def start(android_key=None) -> None:
     form_secrets.configure(APP_ID, config.data_dir(), android_key=android_key)
+    key_index._held.clear()
+    key_index._asked["once"] = False
     _started["done"] = True
     migrate()
 
