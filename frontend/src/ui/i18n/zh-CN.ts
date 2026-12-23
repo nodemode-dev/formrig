@@ -1,4 +1,7 @@
 export const zhCN: Record<string, string> = {
+  "Show agent dock tour again": "再次显示智能体停靠栏导览",
+  "The tour starts the next time you open the agent dock.": "下次打开智能体停靠栏时会开始导览。",
+  "More looks": "更多外观",
   "Seam": "缝合",
   "Free Seam": "自由缝合",
   "Edit Seam": "编辑缝合",

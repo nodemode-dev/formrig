@@ -1,4 +1,7 @@
 export const hu: Record<string, string> = {
+  "Show agent dock tour again": "Az ügynökpanel bemutatójának újbóli megjelenítése",
+  "The tour starts the next time you open the agent dock.": "A bemutató az ügynökpanel következő megnyitásakor indul.",
+  "More looks": "További megjelenések",
   "Seam": "Varrás",
   "Free Seam": "Szabad varrás",
   "Edit Seam": "Varrás szerkesztése",

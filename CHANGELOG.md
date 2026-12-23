@@ -2,6 +2,33 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.23.0 · 2026-12-23
+
+The window lines up with the rest of the Form family, a start that goes wrong says why, and one command runs the MCP server.
+
+Added
+
+- Agents: `formrig run mcp` starts the MCP server from the launcher, the installed app and its engine, with no window open. `run mcp --check` prints the app, its version and the number of tools, then ends. `formrig mcp` and `--mcp` do the same.
+- Preferences: all 26 themes of the Form family, in the same order in every app; FormRig's own are under More looks.
+- Preferences: Workspace has "Show agent dock tour again". The tour now shows once, the first time the agent dock opens, and has a Skip button. It does not come back after a restart or an update.
+- Home: the side panel can be sized with the keyboard, and a double click on its edge puts the width back.
+- The engine writes a log, `formrig-engine.log`, in the Logs folder of FormRig's data folder.
+
+Changed
+
+- Every list in the window is FormRig's own, in the colours of the theme, instead of the one the system draws.
+- The Preferences button is the family's gear and is the last button of the title row.
+- Windows: the engine is installed as a folder of files instead of one file that unpacked itself at every start.
+- The start window has the family's dark ground, and its bar runs through the colours of FormRig's mark.
+- Preferences: the section tabs answer to the arrow keys, Home and End.
+
+Fixed
+
+- The window no longer waits for ever for an engine that does not start, and no longer closes without a word when the engine is missing. After 90 seconds at most it says what went wrong, with the engine's last lines and where its log is.
+- The theme, the panel sizes and other window choices are kept when FormRig is closed and opened again.
+- Windows: two ways a start could hang are closed. The engine no longer asks a Windows service (WMI) that may never answer, and nothing it loads or starts can wait on the pipe to its window, which stopped FormWav on one PC. A rigging model you install yourself is protected the same way while it works. None of this was reported for FormRig.
+- Keys: opening FormRig or its Preferences no longer opens the system's password store. It is asked only when a key is saved, removed or used.
+
 ## 0.22.0 · 2026-12-21
 
 Fixes from the round 4 review of the motion library, face controls and game export: characters on the Momentum Human Rig skeleton work with the motion library, and the panels, dialogs and sections behave.

@@ -1,4 +1,7 @@
 export const nb: Record<string, string> = {
+  "Show agent dock tour again": "Vis omvisningen i agentpanelet på nytt",
+  "The tour starts the next time you open the agent dock.": "Omvisningen starter neste gang du åpner agentpanelet.",
+  "More looks": "Flere utseender",
   "Seam": "Søm",
   "Free Seam": "Fri søm",
   "Edit Seam": "Rediger søm",

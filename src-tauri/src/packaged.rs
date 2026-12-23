@@ -25,8 +25,10 @@ pub fn engine_folder() -> Option<std::path::PathBuf> {
 pub fn command_line() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
     let first = args.next()?;
+    let rest: Vec<OsString> = args.collect();
     match first.to_str()? {
-        "mcp" => Some(hand_over(first, args.collect())),
+        "mcp" | "--mcp" => Some(hand_over(first, rest)),
+        "run" if rest.first().is_some_and(|word| word == "mcp") => Some(hand_over(first, rest)),
         _ => None,
     }
 }

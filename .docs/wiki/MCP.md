@@ -5,20 +5,23 @@ FormRig has an MCP server over stdio. An agent such as Claude Code, Codex, OpenC
 ## Start it
 
 ```
-./formrig mcp
+./formrig run mcp
+./formrig run mcp --check
 ```
 
-This runs `python -m app.mcp_stdio` in the backend venv and speaks JSON-RPC, one message per line, on stdin and stdout. Logs go to stderr. Install first (`./formrig install`) so the venv and the engine exist.
+The second line prints one JSON line with the app, its version, the number of tools and the transports, then stops. `mcp` and `--mcp` still start the server too.
+
+This runs `formrig_engine.py run mcp` in the backend venv and speaks JSON-RPC, one message per line, on stdin and stdout. Logs go to stderr. Install first (`./formrig install`) so the venv and the engine exist.
 
 ### In the installed app
 
-The installed desktop app carries the same server in its engine program. Run it with the `mcp` argument and no port is opened:
+The installed desktop app carries the same server in its engine program. Run it with `run mcp` and no port is opened:
 
 ```
-formrig-engine mcp
+formrig-engine run mcp
 ```
 
-It answers on stdin and stdout exactly as `./formrig mcp` does and needs no Python or venv. The client owns the lifetime: closing stdin ends the server. Any other first argument that is not an option exits with code 2 and a message on stderr. The program is the `formrig-engine` file beside the app's executable (Linux and Windows) or inside the app bundle's Contents/Resources/engine folder (macOS). `/api/capabilities` reports `agents.mcp` as true. Windows and macOS signing for an outside client starting it have not been checked yet.
+It answers on stdin and stdout exactly as `./formrig run mcp` does and needs no Python or venv. The client owns the lifetime: closing stdin ends the server. Any other first argument that is not an option exits with code 2 and a message on stderr. The program is the `formrig-engine` file beside the app's executable (Linux and Windows) or inside the app bundle's Contents/Resources/engine folder (macOS). `/api/capabilities` reports `agents.mcp` as true. Windows and macOS signing for an outside client starting it have not been checked yet.
 
 Use the full path of that file as the command, with `mcp` as the only argument:
 
@@ -80,7 +83,7 @@ The `formrig-rigging` skill has the details, the arguments that matter and what 
 
 - Commands run one at a time in arrival order; `ping` and resource lists are still answered while one runs.
 - `notifications/cancelled` drops a request that is still queued. A command that is already running finishes.
-- The configuration files start the Unix script `./formrig`. On Windows point the client at `formrig.bat mcp`.
+- The configuration files start the Unix script `./formrig`. On Windows point the client at `formrig.bat run mcp`.
 - There are no prompts, no logging capability and no resource subscriptions.
 - Before `./formrig install` has built the engine, the server still starts and lists one tool, `formrig_setup`, that tells the agent to ask you to run `./formrig install` (the first run builds the engine and takes several minutes) and then restart the server.
 

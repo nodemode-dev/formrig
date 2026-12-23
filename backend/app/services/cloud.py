@@ -75,7 +75,7 @@ def status() -> dict:
     items = []
     for pid, info in PROVIDERS.items():
         try:
-            configured, problem = bool(keys.get(pid)), None
+            configured, problem = keys.summary(pid)[0], None
         except keys.SecretsError as err:
             configured, problem = False, str(err)
         items.append({"id": pid, "name": info["name"], "configured": configured, "docs": info["docs"], **({"problem": problem} if problem else {})})

@@ -1,4 +1,7 @@
 export const srLatn: Record<string, string> = {
+  "Show agent dock tour again": "Ponovo prikaži obilazak doka agenata",
+  "The tour starts the next time you open the agent dock.": "Obilazak počinje sledeći put kada otvoriš dok agenata.",
+  "More looks": "Još izgleda",
   "Seam": "Šav",
   "Free Seam": "Slobodan šav",
   "Edit Seam": "Izmeni šav",

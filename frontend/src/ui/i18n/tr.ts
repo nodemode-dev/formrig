@@ -1,4 +1,7 @@
 export const tr: Record<string, string> = {
+  "Show agent dock tour again": "Aracı paneli turunu yeniden göster",
+  "The tour starts the next time you open the agent dock.": "Tur, aracı panelini bir sonraki açışınızda başlar.",
+  "More looks": "Diğer görünümler",
   "Seam": "Dikiş",
   "Free Seam": "Serbest dikiş",
   "Edit Seam": "Dikişi düzenle",

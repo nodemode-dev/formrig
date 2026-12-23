@@ -1,4 +1,7 @@
 export const it: Record<string, string> = {
+  "Show agent dock tour again": "Mostra di nuovo la visita guidata del pannello agenti",
+  "The tour starts the next time you open the agent dock.": "La visita inizia la prossima volta che apri il pannello agenti.",
+  "More looks": "Altri aspetti",
   "Seam": "Cucitura",
   "Free Seam": "Cucitura libera",
   "Edit Seam": "Modifica cucitura",

@@ -2,6 +2,8 @@ import json
 import os
 import sys
 
+import engine_start
+
 
 def resource_dir() -> str:
     return getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -102,14 +104,23 @@ def run_mcp() -> int:
 
 
 def main() -> int:
-    first = sys.argv[1:2]
-    if first == ["mcp"]:
+    if engine_start.prepare():
         return run_mcp()
+    first = sys.argv[1:2]
     if first and not first[0].startswith("-"):
-        print(f"formrig-engine: unknown command {first[0]!r}; use 'mcp' or no arguments.", file=sys.stderr)
+        print(f"formrig-engine: unknown command {first[0]!r}; use 'run mcp' or no arguments.", file=sys.stderr)
         return 2
     if "--selfcheck" in sys.argv:
         return selfcheck()
+    from app.core import config, engine_log
+
+    try:
+        data = config.data_dir()
+        engine_log.start(data)
+    except OSError as err:
+        print(f"formrig cannot use its data folder: {err}", file=sys.stderr)
+        return 5
+    starting = engine_start.watch_start("formrig")
     watch_parent()
     bundled = os.path.join(resource_dir(), "frontend_dist")
     if os.path.isdir(bundled):
@@ -121,7 +132,8 @@ def main() -> int:
 
     from app.main import app as fastapi_app
 
-    uvicorn.run(fastapi_app, host="127.0.0.1", port=port, log_level="info")
+    starting.set()
+    uvicorn.run(fastapi_app, host="127.0.0.1", port=port, log_level="info", log_config=engine_log.server_config(data))
     return 0
 
 

@@ -6,7 +6,7 @@ key that cannot be sealed stays in its plain file and is reported when read, nev
 """
 
 from app.core import config
-from app.services import form_secrets
+from app.services import form_secrets, key_index
 
 APP_ID = "formrig"
 LEGACY_FOLDER = "keys"
@@ -34,6 +34,7 @@ def migrate() -> None:
             continue
         try:
             form_secrets.migrate_plain(name, value)
+            key_index.get(name)
         except SecretsError as err:
             _failed[name] = str(err)
             continue
@@ -45,6 +46,8 @@ def migrate() -> None:
 
 def start(android_key=None) -> None:
     form_secrets.configure(APP_ID, config.data_dir(), android_key=android_key)
+    key_index._held.clear()
+    key_index._asked["once"] = False
     _started["done"] = True
     migrate()
 
@@ -63,31 +66,38 @@ def _ready() -> None:
 
 def get(name: str) -> str | None:
     _ready()
-    value = form_secrets.get(name)
+    value = key_index.get(name)
     if value is None and name in _failed:
         raise SecretsError(_failed[name])
     return value or None
 
 
+def summary(name: str) -> tuple[bool, str]:
+    _ready()
+    present, last4 = key_index.summary(name)
+    if not present and name in _failed:
+        raise SecretsError(_failed[name])
+    return present, last4
+
+
 def put(name: str, value: str) -> None:
     _ready()
-    form_secrets.set(name, value)
+    key_index.put(name, value)
     _failed.pop(name, None)
     (config.data_dir() / LEGACY_FOLDER / f"{name}.key").unlink(missing_ok=True)
 
 
 def delete(name: str) -> None:
     _ready()
-    form_secrets.delete(name)
+    key_index.delete(name)
     _failed.pop(name, None)
     (config.data_dir() / LEGACY_FOLDER / f"{name}.key").unlink(missing_ok=True)
 
 
 def where() -> dict:
     _ready()
-    found = form_secrets.where()
-    if found["store"] == "system":
-        return {**found, "message": "Keys are kept in this computer's password store."}
     if config.is_android():
-        return {**found, "message": "Keys are kept in an encrypted file in FormRig's own storage, its key held by the Android Keystore."}
-    return {**found, "message": "No system password store answers here, so keys are kept in an encrypted file in the FormRig data folder, readable only by your account, with its key in your config folder."}
+        return {"store": "file", "message": "Keys are kept in an encrypted file in FormRig's own storage, its key held by the Android Keystore."}
+    if key_index.store() == "system":
+        return {"store": "system", "message": "Keys are kept in this computer's password store."}
+    return {"store": "file", "message": "No system password store answers here, so keys are kept in an encrypted file in the FormRig data folder, readable only by your account, with its key in your config folder."}

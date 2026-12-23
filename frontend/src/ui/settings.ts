@@ -4,7 +4,8 @@ import { el, q, setClass, setHidden, setText, setValue } from './dom';
 import { icon } from './icons';
 import { language, languages, onLanguage, setLanguage, t, type Lang } from './i18n';
 import { BIND_METHODS, DEFAULT_PREFS, EXPORT_FORMATS, EXPORT_PROFILES, FINGER_DETAILS, FONT_SIZES, VIEW_MODES, loadPrefs, resetPrefs, updatePrefs, type Prefs } from './prefs';
-import { THEMES, menuThemes, readChoice, setAccent, setIntensity, setTheme } from './themes';
+import { OWN_THEMES, THEMES, readChoice, setAccent, setIntensity, setTheme, themeList } from './themes';
+import { onAndroid } from './android';
 import { checkOf, numberRow, selectRow, sliderRow, toggleRow, type Row } from './controls';
 import { UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS, readScale, setScale, syncScale } from './ui-scale';
 import { buildKeysForm } from '../workspace/ai/keys';
@@ -64,8 +65,12 @@ export class SettingsDialog extends Dialog {
   private capsAsked = false;
   private keysRefresh: () => void = () => undefined;
 
-  constructor(private readonly onPrefs: (p: Prefs, keys: string[]) => void) {
+  private readonly tourSay = el('<p class="cv-note cv-tour-say" role="status"></p>');
+
+  constructor(private readonly onPrefs: (p: Prefs, keys: string[]) => void, private readonly showTour: () => boolean) {
     super('Preferences', 620);
+    this.onClose = () => this.markOpeners(false);
+    this.nav.addEventListener('keydown', (e) => this.railKey(e));
     const pages = el('<div class="cv-prefs-pages"></div>');
     const grp = (label: string, ...content: HTMLElement[]): HTMLElement => {
       const g = el('<section class="cv-prefs-group"><h3 class="cv-prefs-label"></h3></section>');
@@ -129,12 +134,20 @@ export class SettingsDialog extends Dialog {
       grp('Reset', reset),
       grp('About FormRig', thirdPartyNotices()));
 
-    for (const [id, th] of menuThemes(readChoice().theme)) {
+    for (const [id, th] of themeList()) {
+      if (id === OWN_THEMES[0]) {
+        const more = el('<p class="nm-theme-more"></p>');
+        const paintMore = (): void => setText(more, t('More looks'));
+        paintMore();
+        onLanguage(paintMore);
+        this.grid.append(more);
+      }
       const sw = document.createElement('button');
       sw.className = 'nm-theme-swatch';
       sw.type = 'button';
       sw.dataset.themeId = id;
       sw.title = th.label;
+      sw.setAttribute('aria-label', th.label);
       sw.style.background = th.vars['--bg-secondary'];
       sw.style.borderColor = th.vars['--border-color'];
       this.grid.append(sw);
@@ -142,7 +155,7 @@ export class SettingsDialog extends Dialog {
     const accentRow = el('<label class="cv-field"><span>Accent</span></label>');
     accentRow.appendChild(this.accent);
     this.intensity = sliderRow('Accent intensity (%)', 0, 150, 5, (v) => setIntensity(v / 100), 100);
-    const listed = menuThemes(readChoice().theme, this.prefs.themeLight, this.prefs.themeDark);
+    const listed = themeList();
     const presets: readonly number[] = UI_SCALE_PRESETS;
     const sizePick = selectRow('Interface size', [...presets.map((s) => [String(s), `${Math.round(s * 100)}%`] as const), ['custom', 'Custom']], (v) => { if (v !== 'custom') void setScale(Number(v)); });
     const sizeCustom = numberRow('Custom size (%)', UI_SCALE_MIN * 100, UI_SCALE_MAX * 100, 5, (v) => void setScale(v / 100));
@@ -160,9 +173,19 @@ export class SettingsDialog extends Dialog {
       grp('Interface size', cols(sizePick.el, sizeCustom.el)),
       grp('Motion and Notices', toggle('animations', 'Enable animations').el, slider('noticeSeconds', 'Notice stays (seconds, 0 is automatic)', 0, 30, 1).el));
 
+    const tourAgain = el<HTMLButtonElement>('<button class="cv-btn" type="button"></button>');
+    const paintTour = (): void => setText(tourAgain, t('Show agent dock tour again'));
+    paintTour();
+    onLanguage(() => { paintTour(); setText(this.tourSay, ''); });
+    tourAgain.addEventListener('click', () => {
+      if (this.showTour()) { this.close(); return; }
+      setText(this.tourSay, t('The tour starts the next time you open the agent dock.'));
+    });
+
     add('Workspace',
       grp('Viewport', pickRow('defaultView', 'View style at start', VIEW_MODES.map((m) => [m, m === 'xray' ? 'X-ray' : cap(m)] as const)).el, toggle('skeletonAtOpen', 'Show the skeleton when a character opens').el),
-      grp('Window', titleBar.el, note("On Linux and Windows FormRig draws its own titlebar with the menus in it. On Linux you can use the desktop's titlebar instead, with the menus in a row under it. On a Mac the menus are in the menu bar at the top of the screen.")));
+      grp('Window', titleBar.el, note("On Linux and Windows FormRig draws its own titlebar with the menus in it. On Linux you can use the desktop's titlebar instead, with the menus in a row under it. On a Mac the menus are in the menu bar at the top of the screen.")),
+      ...(onAndroid() ? [] : [grp('Agents', tourAgain, this.tourSay)]));
 
     add('Performance',
       grp('Graphics', toggle('useGpu', 'Use the graphics processor').el,
@@ -252,6 +275,21 @@ export class SettingsDialog extends Dialog {
     this.showSection('General');
   }
 
+  private markOpeners(on: boolean): void {
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>('[data-prefs-open]'))) b.setAttribute('aria-expanded', String(on));
+  }
+
+  private railKey(e: KeyboardEvent): void {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const names = Array.from(this.sections.keys()), at = names.indexOf(this.current);
+    const to = e.key === 'ArrowDown' ? (at + 1) % names.length : e.key === 'ArrowUp' ? (at + names.length - 1) % names.length : e.key === 'Home' ? 0 : e.key === 'End' ? names.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.showSection(names[to], 'smooth');
+    (this.nav.children[to] as HTMLElement).focus({ preventScroll: true });
+  }
+
   private keep<T>(key: keyof Prefs, row: Row<T>): Row<T> {
     this.rows.set(key, row as unknown as Row<never>);
     return row;
@@ -284,8 +322,10 @@ export class SettingsDialog extends Dialog {
     this.keysRefresh();
     void loadProviders().catch(() => undefined);
     this.sync();
+    setText(this.tourSay, '');
     if (section && this.sections.has(section)) this.showSection(section);
     this.open();
+    this.markOpeners(true);
     if (section && this.sections.has(section)) this.scrollToSection(section, 'auto');
     this.queueWire();
   }
@@ -302,6 +342,7 @@ export class SettingsDialog extends Dialog {
       const id = b.dataset.themeId ?? '';
       const active = id === c.theme;
       setClass(b, 'is-active', active);
+      b.setAttribute('aria-pressed', String(active));
       const fav = this.prefs.favouriteThemes.includes(id);
       setClass(b, 'is-fav', fav);
       const order = fav ? '-1' : '0';
@@ -323,7 +364,7 @@ export class SettingsDialog extends Dialog {
     if (this.current === name) return;
     this.current = name;
     for (const [n, page] of this.sections) setClass(page, 'is-current', n === name);
-    for (const tab of Array.from(this.nav.children) as HTMLElement[]) { const on = tab.dataset.section === name; setClass(tab, 'is-active', on); tab.setAttribute('aria-selected', String(on)); }
+    for (const tab of Array.from(this.nav.children) as HTMLElement[]) { const on = tab.dataset.section === name; setClass(tab, 'is-active', on); tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; }
     this.queueWire();
   }
 

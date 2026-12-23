@@ -63,7 +63,7 @@ export class HomeScreen {
     const formats = FORMATS.map((f) => `<span class="cv-home-format">${f}</span>`).join('');
     const tiles = TEMPLATES.map((tpl, i) => `<button class="cv-home-size" type="button" data-tpl="${i}"><span class="cv-home-size-box">${tpl.art}</span><span class="cv-home-size-body"><span class="cv-home-size-name">${tpl.name}</span><span class="cv-home-size-meta">Empty rig</span></span></button>`).join('');
     this.root.innerHTML = `<nav class="cv-home-nav" aria-label="Home">
-      <div class="cv-home-brand">${brandMark(26)}FormRig <span translate="no">by nodemode.ai</span></div>
+      <div class="cv-home-brand">${brandMark(26)}<span class="cv-home-brand-text" translate="no" data-no-i18n><b>FormRig</b><span>by nodemode.ai</span></span></div>
       ${navItem('start', 'image', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Projects')}${navItem('outputs', 'download', 'Outputs')}
       <div class="cv-home-open" hidden><div class="cv-home-nav-sep"></div><div class="cv-home-nav-title">Open rig</div><button class="cv-home-nav-item" type="button" data-back title="Back to Workspace">${icon('skeleton', 16)}<span class="cv-home-open-name" translate="no" data-no-i18n></span></button></div>
       <div class="cv-home-nav-sep"></div>
@@ -71,14 +71,15 @@ export class HomeScreen {
       ${cmdItem('file.new', 'newFile', 'New rig')}${cmdItem('file.import', 'import', 'Import character')}${cmdItem('file.open', 'folderOpen', 'Open project')}
       <div class="cv-home-nav-sep"></div>
       <div class="cv-home-nav-title">Agents</div>
-      <button class="cv-home-nav-item" type="button" data-a="agents">${icon('agent', 16)}<span translate="no">Claude Code, Codex, Cursor, Antigravity, Grok</span></button>
+      <button class="cv-home-nav-item cv-home-nav-agents" type="button" data-a="agents">${icon('agent', 16)}<span translate="no">Claude Code, Codex, Cursor, Antigravity, Grok Build</span></button>
       <div class="cv-home-nav-foot">
         <button class="cv-home-nav-item" type="button" data-a="local" title="Your rigs stay on this computer">${icon('cloudOff', 16)}<span>Local only</span></button>
-        ${cmdItem('app.settings', 'settings', 'Preferences')}${cmdItem('app.about', 'info', 'About')}
         <div class="cv-home-version"><span>Version</span> <span translate="no">${VERSION}</span></div>
+        ${cmdItem('app.about', 'info', 'About')}
+        <button class="cv-home-nav-item" type="button" data-cmd="app.settings" data-prefs-open aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}<span>Preferences</span></button>
       </div>
     </nav>
-    <div class="cv-home-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel"></div>
+    <div class="cv-home-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0" aria-valuemin="180" aria-valuemax="420" aria-valuenow="232"></div>
     <button class="cv-home-nav-hide" type="button" title="Hide the side panel" aria-label="Hide the side panel">${icon('chevronLeft', 14)}</button>
     <button class="cv-home-nav-show" type="button" title="Show the side panel" aria-label="Show the side panel">${icon('chevronRight', 14)}</button>
     <div class="cv-home-main" tabindex="-1">
@@ -158,14 +159,30 @@ export class HomeScreen {
       save();
       q(root, on ? '.cv-home-nav-show' : '.cv-home-nav-hide').focus();
     };
+    let width = 232;
+    const paint = (w: number): void => {
+      width = Math.round(Math.max(180, Math.min(420, w)));
+      root.style.setProperty('--cv-home-nav-w', `${width}px`);
+      bar.setAttribute('aria-valuenow', String(width));
+    };
     try {
-      const w = localStorage.getItem(NAV_W);
-      if (w) root.style.setProperty('--cv-home-nav-w', w.trim());
+      const w = parseFloat(localStorage.getItem(NAV_W) ?? '');
+      if (Number.isFinite(w)) paint(w);
       if (localStorage.getItem(NAV_HIDDEN) === '1') root.classList.add('is-nav-hidden');
     } catch { void 0; }
     q(root, '.cv-home-nav-hide').addEventListener('click', () => hide(true));
     q(root, '.cv-home-nav-show').addEventListener('click', () => hide(false));
+    bar.addEventListener('dblclick', () => { paint(232); save(); });
+    bar.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 32 : 8;
+      const to = e.key === 'ArrowRight' ? width + step : e.key === 'ArrowLeft' ? width - step : e.key === 'Home' ? 180 : e.key === 'End' ? 420 : e.key === 'Enter' ? 232 : Number.NaN;
+      if (Number.isNaN(to)) return;
+      e.preventDefault();
+      paint(to);
+      save();
+    });
     bar.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       e.preventDefault();
       const x0 = e.clientX;
       const start = q(root, '.cv-home-nav').getBoundingClientRect().width || 232;
@@ -174,16 +191,18 @@ export class HomeScreen {
         const raw = start + ev.clientX - x0;
         const collapse = raw < 120;
         if (root.classList.contains('is-nav-hidden') !== collapse) setClass(root, 'is-nav-hidden', collapse);
-        if (!collapse) root.style.setProperty('--cv-home-nav-w', `${Math.round(Math.max(180, Math.min(420, raw)))}px`);
+        if (!collapse) paint(raw);
       };
       const up = (): void => {
         bar.classList.remove('is-dragging');
         window.removeEventListener('pointermove', mv);
         window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
         save();
       };
       window.addEventListener('pointermove', mv);
       window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     });
   }
 

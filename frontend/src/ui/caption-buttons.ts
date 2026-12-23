@@ -24,7 +24,7 @@ export class CaptionButtons {
       `<button class="cv-caption-btn is-close" type="button" data-cap="close" title="Close" aria-label="Close">${icon('close', 16)}</button>`;
     header.append(this.box);
     if (wantsOverlayTitleBar()) {
-      for (const n of [header, ...header.querySelectorAll('.cv-tb-doc, .cv-tb-app, .cv-zoom, .cv-title-tools')]) n.setAttribute('data-tauri-drag-region', '');
+      for (const n of [header, ...header.querySelectorAll('.cv-tb-doc, .cv-tb-app, .cv-title-tools')]) n.setAttribute('data-tauri-drag-region', '');
     }
     if (!this.on) return;
     const edges = document.createElement('div');
@@ -50,7 +50,7 @@ export class CaptionButtons {
 
   private empty(e: Event): boolean {
     const t = e.target;
-    return t === this.header || (t instanceof HTMLElement && (t.classList.contains('cv-menubar') || t.classList.contains('cv-zoom') || t.classList.contains('cv-tb-doc') || t.classList.contains('cv-tb-app')));
+    return t === this.header || (t instanceof HTMLElement && (t.classList.contains('cv-menubar') || t.classList.contains('cv-tb-doc') || t.classList.contains('cv-tb-app')));
   }
 
   private async use<T>(run: (w: Win) => Promise<T>): Promise<T | undefined> {

@@ -23,7 +23,7 @@ usage: ./formrig [command] [options]
   freeze              freeze the backend into the Tauri sidecar
   desktop dev|build   run or bundle the desktop app; extra arguments such as --config FILE go to tauri
   app [flags]         build the installable desktop app start to finish (same as ./build_app)
-  mcp                 formrig over MCP's stdio transport (backend/venv python, app.mcp_stdio)
+  run mcp [--check]   formrig over MCP's stdio transport; --check prints its name, version and tool count (mcp alone works too)
   agents install|sync set up Claude Code, Codex, Cursor and Antigravity to rig characters in plain language (install), or refresh the skills and agents/manifest.json (sync)
   i18n extract|check  collect the English interface strings, or check each language table against them
   test [layer]        run the tests: interface (vitest), engine (pytest), native (cargo test), or all three when no layer is given
@@ -34,6 +34,8 @@ EOT
 }
 cmd="${1:-boot}"
 [ $# -gt 0 ] && shift
+if [ "$cmd" = --mcp ]; then cmd=mcp; fi
+if [ "$cmd" = run ] && [ "${1:-}" = mcp ]; then cmd=mcp; shift; fi
 case "$cmd" in
   boot|dev) exec setup/boot_all "$@" ;;
   install) exec setup/install_all "$@" ;;
@@ -73,7 +75,7 @@ case "$cmd" in
     [ -x "backend/$py" ] || py=venv/Scripts/python.exe
     [ -e "backend/$py" ] || { printf '[formrig] backend venv missing, run ./formrig install\n' >&2; exit 1; }
     cd backend
-    exec "$py" -m app.mcp_stdio "$@" ;;
+    exec "$py" formrig_engine.py run mcp "$@" ;;
   agents) exec python3 -I setup/agents.py "$@" ;;
   i18n) exec python3 -I setup/i18n.py "$@" ;;
   test) exec setup/test "$@" ;;

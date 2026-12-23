@@ -1,4 +1,7 @@
 export const ko: Record<string, string> = {
+  "Show agent dock tour again": "에이전트 도크 둘러보기 다시 보기",
+  "The tour starts the next time you open the agent dock.": "다음에 에이전트 도크를 열면 둘러보기가 시작됩니다.",
+  "More looks": "다른 모양",
   "Seam": "솔기",
   "Free Seam": "자유 솔기",
   "Edit Seam": "솔기 편집",

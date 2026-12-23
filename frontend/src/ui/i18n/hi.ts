@@ -1,4 +1,7 @@
 export const hi: Record<string, string> = {
+  "Show agent dock tour again": "एजेंट डॉक का परिचय फिर से दिखाएँ",
+  "The tour starts the next time you open the agent dock.": "अगली बार एजेंट डॉक खोलने पर परिचय शुरू होगा।",
+  "More looks": "और रूप",
   "Seam": "सीम",
   "Free Seam": "फ्री सीम",
   "Edit Seam": "सीम संपादित करें",

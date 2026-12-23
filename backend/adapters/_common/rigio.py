@@ -104,6 +104,7 @@ class Job:
             [str(c) for c in command],
             cwd=str(cwd),
             env=merged,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -141,7 +142,31 @@ class Job:
         return list(tail)
 
 
+def own_stdin() -> None:
+    if sys.platform == "win32" and "GFORTRAN_STDIN_UNIT" not in os.environ:
+        os.putenv("GFORTRAN_STDIN_UNIT", "-1")
+    try:
+        if sys.stdin.fileno() != 0 or sys.stdin.isatty():
+            return
+        pipe = os.dup(0)
+    except (AttributeError, OSError, ValueError):
+        return
+    if pipe < 3:
+        os.close(pipe)
+        return
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)
+    os.close(empty)
+    if sys.platform == "win32":
+        import ctypes
+        import msvcrt
+
+        ctypes.windll.kernel32.SetStdHandle(-10, ctypes.c_void_p(msvcrt.get_osfhandle(0)))
+    sys.stdin = open(pipe, encoding=sys.stdin.encoding, errors=sys.stdin.errors)
+
+
 def serve(describe, probe, run) -> None:
+    own_stdin()
     state: dict = {"job": None, "thread": None}
 
     def answer(fn) -> None:
