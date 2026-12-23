@@ -4,12 +4,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use tauri::{Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
 #[cfg(target_os = "linux")]
 mod desktop_entry;
+mod engine_start;
 mod packaged;
 mod reveal;
 #[cfg(target_os = "linux")]
@@ -117,6 +118,35 @@ fn close_splash(handle: &tauri::AppHandle) {
     if let Some(splash) = handle.get_webview_window("splash") {
         let _ = splash.close();
     }
+}
+
+enum Step {
+    Event(CommandEvent),
+    Ended,
+    Late,
+}
+
+fn start_limit(late: &tauri::async_runtime::Sender<Step>, limit: std::time::Duration) {
+    let late = late.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(limit);
+        let _ = late.blocking_send(Step::Late);
+    });
+}
+
+fn engine_failed(handle: &tauri::AppHandle, failure: engine_start::Failure, tail: &engine_start::Tail) {
+    let args: Vec<String> = std::env::args().collect();
+    let text = engine_start::message(&failure, &tail.lines(), engine_start::engine_log(user_data_dir_arg(&args)).as_deref());
+    eprintln!("formrig: {text}");
+    close_splash(handle);
+    let _ = handle
+        .dialog()
+        .message(text)
+        .title(engine_start::APP)
+        .kind(MessageDialogKind::Error)
+        .blocking_show();
+    kill_backend(handle);
+    handle.exit(1);
 }
 
 fn open_exit_gate(handle: &tauri::AppHandle) {
@@ -405,48 +435,89 @@ fn main() {
             let launch_dir = std::env::current_dir().ok().map(|dir| dir.to_string_lossy().into_owned());
             open_paths(&handle, paths_from_args(&launch_args, launch_dir.as_deref()));
             let engine = match packaged::engine_folder() {
-                Some(program) => app.shell().command(program),
+                Some(program) => Ok(app.shell().command(program)),
                 None => app
                     .shell()
                     .sidecar("formrig-engine")
-                    .expect("the FormRig engine sidecar is missing; bundle its binary"),
+                    .map_err(|_| engine_start::Failure::Missing),
             };
             let token = window_token();
-            let mut sidecar = engine
-                .env("FORMRIG_PORT", "0")
-                .env("FORMRIG_DESKTOP", "1")
-                .env("FORMRIG_PARENT_PID", std::process::id().to_string())
-                .env("FRG_WINDOW_TOKEN", &token);
-            if let Some(path) = packaged::launcher() {
-                sidecar = sidecar.env("FORMRIG_LAUNCHER", path);
-            }
-            if let Some(dir) = user_data_dir_arg(&launch_args) {
-                sidecar = sidecar.env("FORMRIG_DATA_DIR", dir);
-            }
-            let (mut rx, child) = sidecar
-                .spawn()
-                .expect("the FormRig engine failed to spawn");
+            let started = engine.and_then(|engine| {
+                let mut sidecar = engine
+                    .env("FORMRIG_PORT", "0")
+                    .env("FORMRIG_DESKTOP", "1")
+                    .env("FORMRIG_PARENT_PID", std::process::id().to_string())
+                    .env("FRG_WINDOW_TOKEN", &token);
+                if let Some(path) = packaged::launcher() {
+                    sidecar = sidecar.env("FORMRIG_LAUNCHER", path);
+                }
+                if let Some(dir) = user_data_dir_arg(&launch_args) {
+                    sidecar = sidecar.env("FORMRIG_DATA_DIR", dir);
+                }
+                sidecar
+                    .spawn()
+                    .map_err(|err| engine_start::Failure::NotStarted(err.to_string()))
+            });
+            let (mut rx, child) = match started {
+                Ok(pair) => pair,
+                Err(failure) => {
+                    std::thread::spawn(move || {
+                        engine_failed(&handle, failure, &engine_start::Tail::default())
+                    });
+                    return Ok(());
+                }
+            };
             *app.state::<Backend>().0.lock().unwrap() = Some(child);
 
             tauri::async_runtime::spawn(async move {
                 let pattern = regex::Regex::new(r"http://127\.0\.0\.1:(\d+)").unwrap();
+                let (tx, mut events) = tauri::async_runtime::channel::<Step>(64);
+                let late = tx.clone();
+                tauri::async_runtime::spawn(async move {
+                    while let Some(event) = rx.recv().await {
+                        if tx.send(Step::Event(event)).await.is_err() {
+                            break;
+                        }
+                    }
+                    let _ = tx.send(Step::Ended).await;
+                });
+                start_limit(&late, engine_start::ADDRESS_WAIT);
                 let mut port: Option<u16> = None;
-                while let Some(event) = rx.recv().await {
-                    let text = match event {
-                        CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes) => {
+                let mut stopped = false;
+                let mut tail = engine_start::Tail::default();
+                let mut failure = engine_start::Failure::Stopped(None);
+                while let Some(step) = events.recv().await {
+                    let text = match step {
+                        Step::Event(CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes)) => {
                             String::from_utf8_lossy(&bytes).into_owned()
                         }
-                        CommandEvent::Terminated(_) => break,
-                        _ => continue,
+                        Step::Event(CommandEvent::Terminated(ended)) => {
+                            failure = engine_start::Failure::Stopped(ended.code);
+                            stopped = true;
+                            start_limit(&late, engine_start::EXIT_WAIT);
+                            continue;
+                        }
+                        Step::Event(_) => continue,
+                        Step::Ended => break,
+                        Step::Late if stopped => break,
+                        Step::Late => {
+                            failure = engine_start::Failure::TimedOut;
+                            break;
+                        }
                     };
-                    if let Some(found) = pattern
+                    for line in text.lines() {
+                        tail.push(line);
+                    }
+                    port = pattern
                         .captures(&text)
-                        .and_then(|c| c[1].parse::<u16>().ok())
-                    {
-                        port = Some(found);
+                        .and_then(|found| found[1].parse::<u16>().ok());
+                    if port.is_some() && !stopped {
                         break;
                     }
+                    port = None;
                 }
+                drop(events);
+                drop(late);
                 match port {
                     Some(port) => {
                         link_engine(&handle, port, &token);
@@ -516,20 +587,14 @@ fn main() {
                             window_state::restore(&window, &place);
                             window_state::watch_renderer(&window);
                         } else {
-                            close_splash(&handle);
+                            engine_failed(
+                                &handle,
+                                engine_start::Failure::Window,
+                                &engine_start::Tail::default(),
+                            );
                         }
                     }
-                    None => {
-                        close_splash(&handle);
-                        let _ = handle
-                            .dialog()
-                            .message(
-                                "The FormRig engine failed to start. Please relaunch the app.",
-                            )
-                            .blocking_show();
-                        kill_backend(&handle);
-                        handle.exit(1);
-                    }
+                    None => engine_failed(&handle, failure, &tail),
                 }
             });
             Ok(())
