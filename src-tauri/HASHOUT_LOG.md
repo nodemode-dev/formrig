@@ -84,3 +84,7 @@ Decisions and removed code for the desktop shell, newest last.
 
 - `tauri.windows.conf.json` ships `binaries/formrig-engine-files` beside the sidecar: a one-file engine unpacked itself into %TEMP% at every start and security software can hold it there past the window's limit. `setup/freeze_backend.bat`, which FormCompiler calls through `formrig.bat`, builds `--onedir --contents-directory formrig-engine-files` and checks the engine where its folder is beside it. Linux and macOS are unchanged.
 - `packaged::command_line` hands `run mcp` and `--mcp` to the engine as it does `mcp`.
+
+## v0.22.0 · what the window remembers
+
+- `window_store.rs` is FormPath's file with FormRig's name. The engine listens on a new port at every start and a web view keeps localStorage per origin, port included, so the theme, the panel sizes and the dock tour's flag were lost at each start. The first initialization script puts the kept entries back before any page script runs, then saves every change to `window-store.json` in the app's config folder through `window_store_set` (in `build.rs`, the handler list and the capability; a missing one fails silently). It answers the engine's own origin only.
