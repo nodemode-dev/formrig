@@ -1,6 +1,6 @@
 # FormRig User Manual
 
-This manual is for the person rigging characters in FormRig v0.23.0. It explains every part of the window in the words the app shows, and walks through the common jobs step by step. You do not need to read code or run commands to use it, except where a page says so.
+This manual is for the person rigging characters in FormRig v0.23.1. It explains every part of the window in the words the app shows, and walks through the common jobs step by step. You do not need to read code or run commands to use it, except where a page says so.
 
 ## How the manual is organised
 
