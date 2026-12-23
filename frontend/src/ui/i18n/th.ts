@@ -1,4 +1,7 @@
 export const th: Record<string, string> = {
+  "Show agent dock tour again": "แสดงการแนะนำแท่นเอเจนต์อีกครั้ง",
+  "The tour starts the next time you open the agent dock.": "การแนะนำจะเริ่มเมื่อคุณเปิดแท่นเอเจนต์ครั้งถัดไป",
+  "More looks": "รูปลักษณ์เพิ่มเติม",
   "Seam": "ตะเข็บ",
   "Free Seam": "ตะเข็บอิสระ",
   "Edit Seam": "แก้ไขตะเข็บ",

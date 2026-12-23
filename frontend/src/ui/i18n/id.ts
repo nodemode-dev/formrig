@@ -1,4 +1,7 @@
 export const id: Record<string, string> = {
+  "Show agent dock tour again": "Tampilkan lagi tur dok agen",
+  "The tour starts the next time you open the agent dock.": "Tur dimulai saat Anda membuka dok agen berikutnya.",
+  "More looks": "Tampilan lainnya",
   "Seam": "Jahitan",
   "Free Seam": "Jahitan bebas",
   "Edit Seam": "Edit jahitan",

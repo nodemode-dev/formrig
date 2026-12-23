@@ -31,6 +31,7 @@ import { TitleBar } from './shell/titlebar';
 import { registerWindowCommands } from './shell/window-commands';
 import { Dock } from './dock/dock';
 import { dockAvailability, formrigDock, reserveDock, type OwnKind } from './dock-adapter';
+import { setDockTourSeen } from './dock-tour';
 import type { DockAppTab } from './dock/adapter';
 import { ASSISTANT, mountAssistant } from './ui/assistant';
 import { mountAndroid, onAndroid } from './ui/android';
@@ -120,7 +121,8 @@ export function startApp(): void {
     applyPrefs(p);
     home.sync();
     for (const cb of prefsListeners) cb(p, keys);
-  });
+  }, () => showDockTour());
+  let showDockTour = (): boolean => false;
   const shortcuts = new ShortcutsDialog(commands);
   const about = new AboutDialog();
   new TitleBar(q(app, '.cv-titlebar'), commands);
@@ -187,7 +189,11 @@ export function startApp(): void {
     context: () => (summary && (summary.meshes.length > 0 || summary.path) ? `FormRig window: character "${summary.name || session.name()}"${summary.path ? ` (${summary.path})` : ''}, ${summary.skeleton?.joints.length ?? 0} joints` : 'FormRig window: no character open'),
     openSettings: () => settings.show('Plugins'),
     layerOpen: () => anyDialogOpen(),
-    firstRun: () => !home.isShown && !anyDialogOpen() && !onAndroid(),
+    firstRun: () => {
+      if (home.isShown || anyDialogOpen() || onAndroid()) return false;
+      setDockTourSeen(true);
+      return true;
+    },
     ownTabs: () => ownTabs,
   }));
   const showOwnTab = (label: string): void => {
@@ -196,6 +202,12 @@ export function startApp(): void {
   };
   dock.onChange = () => native?.refresh();
   dock.mount(app, q(app, '.cv-status'));
+  showDockTour = (): boolean => {
+    const now = dock.isOpen() && !home.isShown;
+    setDockTourSeen(now);
+    if (now) queueMicrotask(() => { void dock.guide(); });
+    return now;
+  };
   onEngineLink((state) => { if (state === 'up') void dockAvailability().then((changed) => { if (changed) dock.refresh(); }); });
   commands.add(
     { id: 'view.terminal', label: 'Terminal', icon: 'terminal', keys: ['Mod+`'], checked: () => dock.isOpen(), run: () => dock.toggle() },

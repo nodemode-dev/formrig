@@ -10,7 +10,7 @@
 :root[data-form="tablet"] .cv-tt-btn, :root[data-form="phone"] .cv-tt-btn { min-width: 40px; min-height: 40px; }
 :root[data-form="tablet"] .frg-ws-btn, :root[data-form="phone"] .frg-ws-btn { min-width: 44px; min-height: 44px; }
 
-:root[data-form="phone"] .cv-tb-doc, :root[data-form="phone"] .cv-tb-app, :root[data-form="phone"] .cv-zoom { display: none; }
+:root[data-form="phone"] .cv-tb-doc, :root[data-form="phone"] .cv-tb-app, :root[data-form="phone"] .cv-titlebar [data-prefs-open] { display: none; }
 :root[data-form="phone"] .frg-ws { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.9fr); }
 :root[data-form="phone"] .frg-ws-rail { flex-direction: row; overflow-x: auto; padding: 0 var(--space-2); border-right: 0; border-bottom: 1px solid var(--line-1); scrollbar-width: none; }
 :root[data-form="phone"] .frg-ws-rail .frg-ws-sep { width: 1px; height: calc(var(--ctl) * 0.6); margin: 0 var(--space-1); flex: none; }

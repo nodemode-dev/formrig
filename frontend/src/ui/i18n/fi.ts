@@ -1,4 +1,7 @@
 export const fi: Record<string, string> = {
+  "Show agent dock tour again": "Näytä agenttipaneelin esittely uudelleen",
+  "The tour starts the next time you open the agent dock.": "Esittely alkaa, kun seuraavan kerran avaat agenttipaneelin.",
+  "More looks": "Lisää ulkoasuja",
   "Seam": "Sauma",
   "Free Seam": "Vapaa sauma",
   "Edit Seam": "Muokkaa saumaa",

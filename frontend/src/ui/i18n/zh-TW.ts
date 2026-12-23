@@ -1,4 +1,7 @@
 export const zhTW: Record<string, string> = {
+  "Show agent dock tour again": "再次顯示代理程式停駐列導覽",
+  "The tour starts the next time you open the agent dock.": "下次開啟代理程式停駐列時會開始導覽。",
+  "More looks": "更多外觀",
   "Seam": "縫合",
   "Free Seam": "自由縫合",
   "Edit Seam": "編輯縫合",

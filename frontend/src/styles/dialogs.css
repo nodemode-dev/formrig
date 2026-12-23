@@ -154,6 +154,8 @@
 .cv-prefs-cols > .cv-field > .cv-slider-ctl { width: 100%; }
 .cv-prefs-dlg .nm-theme-grid { grid-template-columns: repeat(auto-fill, 32px); gap: 8px; }
 .cv-prefs-dlg .nm-theme-swatch { width: 32px; height: 32px; border-radius: 6px; }
+.nm-theme-more { grid-column: 1 / -1; margin: 2px 0 0; color: var(--text-muted); font-size: var(--fs-11); font-weight: 600; }
+.cv-prefs-dlg .cv-tour-say { min-height: calc(1.45em + 2px); color: var(--text-secondary); }
 .cv-prefs-dlg .cv-field:has(> .cv-btn) { grid-template-columns: minmax(0, 1fr) 30px auto; column-gap: 8px; }
 .cv-prefs-dlg .cv-dialog-head [data-close] { width: 30px; height: 30px; border: 1px solid var(--border-light); border-radius: 6px; background: transparent; color: var(--text-secondary); }
 .cv-prefs-dlg .cv-dialog-head [data-close]:hover { color: var(--text-primary); border-color: var(--accent-color); }

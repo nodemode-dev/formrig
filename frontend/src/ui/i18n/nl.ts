@@ -1,4 +1,7 @@
 export const nl: Record<string, string> = {
+  "Show agent dock tour again": "Rondleiding door het agentpaneel opnieuw tonen",
+  "The tour starts the next time you open the agent dock.": "De rondleiding begint de volgende keer dat u het agentpaneel opent.",
+  "More looks": "Meer uiterlijken",
   "Seam": "Naad",
   "Free Seam": "Vrije naad",
   "Edit Seam": "Naad bewerken",

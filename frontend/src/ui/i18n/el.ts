@@ -1,4 +1,7 @@
 export const el: Record<string, string> = {
+  "Show agent dock tour again": "Εμφάνιση ξανά της ξενάγησης στην αποβάθρα πρακτόρων",
+  "The tour starts the next time you open the agent dock.": "Η ξενάγηση ξεκινά την επόμενη φορά που θα ανοίξετε την αποβάθρα πρακτόρων.",
+  "More looks": "Περισσότερες εμφανίσεις",
   "Seam": "Ραφή",
   "Free Seam": "Ελεύθερη ραφή",
   "Edit Seam": "Επεξεργασία ραφής",

@@ -1,4 +1,7 @@
 export const vi: Record<string, string> = {
+  "Show agent dock tour again": "Hiện lại phần giới thiệu thanh neo tác nhân",
+  "The tour starts the next time you open the agent dock.": "Phần giới thiệu bắt đầu vào lần tới bạn mở thanh neo tác nhân.",
+  "More looks": "Giao diện khác",
   "Seam": "Đường may",
   "Free Seam": "Đường may tự do",
   "Edit Seam": "Sửa đường may",

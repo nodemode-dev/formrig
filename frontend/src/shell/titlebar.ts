@@ -12,7 +12,6 @@ export class TitleBar {
       '<nav class="cv-menubar" aria-label="Main menu"></nav>' +
       '<div class="cv-tb-doc"></div>' +
       '<div class="cv-tb-app">FormRig</div>' +
-      `<div class="cv-zoom"><button class="cv-tt-btn" type="button" data-cmd="app.settings" title="${t('Preferences')}" aria-label="${t('Preferences')}">${icon('settings', 16)}</button></div>` +
       '<div class="cv-title-tools"></div>');
     const tools = header.querySelector('.cv-title-tools') as HTMLElement;
     const theme = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" title="${t('Light or dark')}" aria-label="${t('Light or dark')}"><span class="cv-tt-sun">${icon('sun', 16)}</span><span class="cv-tt-moon">${icon('moon', 16)}</span></button>`);
@@ -26,7 +25,8 @@ export class TitleBar {
     sync();
     document.addEventListener('nm:ui-settings-changed', sync);
     const search = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" data-cmd="app.palette" title="${t('Search commands')}" aria-label="${t('Search commands')}">${icon('search', 16)}</button>`);
-    tools.append(theme, search);
+    const prefs = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" data-cmd="app.settings" data-prefs-open title="${t('Preferences')}" aria-label="${t('Preferences')}" aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}</button>`);
+    tools.append(theme, search, prefs);
     header.addEventListener('click', (e) => {
       const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-cmd]') : null;
       if (b?.dataset.cmd) this.commands.run(b.dataset.cmd);

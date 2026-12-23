@@ -1,4 +1,7 @@
 export const ar: Record<string, string> = {
+  "Show agent dock tour again": "إظهار جولة شريط الوكلاء مرة أخرى",
+  "The tour starts the next time you open the agent dock.": "تبدأ الجولة في المرة القادمة التي تفتح فيها شريط الوكلاء.",
+  "More looks": "مظاهر أخرى",
   "Seam": "خياطة",
   "Free Seam": "خياطة حرة",
   "Edit Seam": "تعديل الخياطة",

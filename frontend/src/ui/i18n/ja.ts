@@ -1,4 +1,7 @@
 export const ja: Record<string, string> = {
+  "Show agent dock tour again": "エージェントドックのツアーをもう一度表示",
+  "The tour starts the next time you open the agent dock.": "次にエージェントドックを開くとツアーが始まります。",
+  "More looks": "その他の外観",
   "Seam": "縫い目",
   "Free Seam": "フリー縫い目",
   "Edit Seam": "縫い目を編集",

@@ -1,4 +1,7 @@
 export const ptBR: Record<string, string> = {
+  "Show agent dock tour again": "Mostrar de novo o tour do painel de agentes",
+  "The tour starts the next time you open the agent dock.": "O tour começa na próxima vez que você abrir o painel de agentes.",
+  "More looks": "Mais aparências",
   "Seam": "Costura",
   "Free Seam": "Costura livre",
   "Edit Seam": "Editar costura",

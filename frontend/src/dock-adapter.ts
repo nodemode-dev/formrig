@@ -115,7 +115,7 @@ export function formrigDock(host: DockHost): DockAdapter<OwnKind> {
   const words = { app: 'FormRig', noun: 'character', start: './formrig' };
   return {
     words: { ...words, example: 'build the skeleton from the markers', lead: 'Chat with an assistant about this character' },
-    strings: { grok: 'Grok Build' },
+    strings: { grok: 'Grok Build', tourClose: 'Skip' },
     placement: {
       mode: 'own',
       storage: { key: DOCK_KEY },
