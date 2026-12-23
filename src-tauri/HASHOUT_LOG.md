@@ -74,17 +74,17 @@ Decisions and removed code for the desktop shell, newest last.
 - macOS keeps only the global menu bar, built from the page's command list (`ui/native-menu.ts`); no menu bar is drawn in any window there.
 - Removed code: none in the shell.
 
-## v0.22.0 · the engine's start has a limit
+## v0.23.0 · the engine's start has a limit
 
 - `src/engine_start.rs` is FormWav's and FormFabric's pattern with FormRig's names. The window waited for ever for an engine that never printed its address, and `setup` panicked (`expect`) when the engine program was missing or could not be spawned. Now a missing program, a refused spawn, an engine that stops, one that is silent for 90 seconds and a window that cannot be built each end in one dialog with a plain sentence, the engine's last 12 lines and the path of its log (`Logs/formrig-engine.log` in the data folder, `--user-data-dir` and `FORMRIG_DATA_DIR` honoured), and the app quits. After an exit the shell waits one more second for the lines still in the pipe.
 - The spawn failure is reported from its own thread, because `blocking_show` may not run on the main thread inside `setup`.
 - Removed code: the two `expect` calls on the engine and the sentence "The FormRig engine failed to start. Please relaunch the app."
 
-## v0.22.0 · the Windows engine in one folder, and run mcp
+## v0.23.0 · the Windows engine in one folder, and run mcp
 
 - `tauri.windows.conf.json` ships `binaries/formrig-engine-files` beside the sidecar: a one-file engine unpacked itself into %TEMP% at every start and security software can hold it there past the window's limit. `setup/freeze_backend.bat`, which FormCompiler calls through `formrig.bat`, builds `--onedir --contents-directory formrig-engine-files` and checks the engine where its folder is beside it. Linux and macOS are unchanged.
 - `packaged::command_line` hands `run mcp` and `--mcp` to the engine as it does `mcp`.
 
-## v0.22.0 · what the window remembers
+## v0.23.0 · what the window remembers
 
 - `window_store.rs` is FormPath's file with FormRig's name. The engine listens on a new port at every start and a web view keeps localStorage per origin, port included, so the theme, the panel sizes and the dock tour's flag were lost at each start. The first initialization script puts the kept entries back before any page script runs, then saves every change to `window-store.json` in the app's config folder through `window_store_set` (in `build.rs`, the handler list and the capability; a missing one fails silently). It answers the engine's own origin only.

@@ -684,7 +684,7 @@ Files: a file opened or shared from another app arrives as a full path in the da
 - S-formrig-017: `.frg-lip-note` was a flex box, so a note wider than the lane (the lane is as wide as the scrubber) wrapped into a second line inside a 24 px box and was cut. It is now one line with an ellipsis, vertically centred by line height.
 - S-formrig-014 (clip strip after an engine-side import) was not reproduced: with the window open, `file.import` of a GLB with two clips through `/api/engine/dispatch` refreshed the viewport and the clip list showed both clips (screenshot S-formrig-014.png). The strip shows "Rest pose" until a clip is chosen, which is how it behaves after a window import too.
 
-## v0.24.0 · the family's window
+## v0.23.0 · the family's window
 
 - `ui/themes.ts`: the picker shows the family's 26 themes first, in the family's order, then FormRig's own under "More looks". `MENU_THEMES` and `menuThemes`, which hid themes from the picker, are gone. Added where missing, in the bundle and in the first-paint table of `index.html`. No saved id changes meaning.
 - `app.ts` `firstRun`, `dock-tour.ts`, `dock-adapter.ts`: the dock's tour counts as seen when it starts, not when it ends. The shared module (`dock/`) is untouched. Home, a dialog or Android holds the tour back and leaves the flag unset. The closing button says Skip. Preferences, Workspace, Agents has "Show agent dock tour again".

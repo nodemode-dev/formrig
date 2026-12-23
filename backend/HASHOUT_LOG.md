@@ -2,7 +2,7 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
-## 2026-12-21 · v0.22.0 (engine start, its log, run mcp, the key index)
+## 2026-12-21 · v0.23.0 (engine start, its log, run mcp, the key index)
 
 - `services/key_index.py` is the family's file over `services/form_secrets.py`, which is unchanged: `keys.json` in the data folder (0600) holds the names of the saved keys and their last four characters, never a key. `services/keys.py` :: `summary` answers "is it set" from it, and `providers.key_views` and `cloud.status` use that, so opening the app or Preferences no longer reads the keychain, which on a Mac could raise a password prompt. The first status question after the update lists the names saved before. A key read is held in memory for the session. `keys.where` no longer reports `backend`, which nothing read. A refusal is now said when the key is used or saved, not in the list.
 - The pipe from the window (2026-12-21): `own_stdin()`, called by `prepare()`, moves stdin to a private descriptor and gives 0 the null device before anything loads. On Windows the C runtime locks descriptor 0 while a read waits; NumPy's OpenBLAS (its Fortran runtime looks at stdin as it loads), or a program that inherits the pipe, then waits for ever. This, not WMI, is what stopped FormWav 2.48.5: no report has shown the WMI hang described below, so that part is a precaution. GFORTRAN_STDIN_UNIT=-1 is set with `os.putenv`, so programs given a copy of `os.environ` do not get it. Checked on Linux with a shim that adds Windows' lock; not run on Windows.
