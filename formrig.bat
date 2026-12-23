@@ -5,6 +5,9 @@ cd /d "%~dp0"
 set "CMD=%~1"
 if "%CMD%"=="" set "CMD=boot"
 shift
+if /i "%CMD%"=="mcp" goto :mcp
+if /i "%CMD%"=="--mcp" goto :mcp
+if /i "%CMD%"=="run" if /i "%~1"=="mcp" ( shift & goto :mcp )
 if /i "%CMD%"=="boot" ( call setup\boot_all.bat & goto :done )
 if /i "%CMD%"=="dev" ( call setup\boot_all.bat & goto :done )
 if /i "%CMD%"=="install" ( call setup\install_all.bat & goto :done )
@@ -21,7 +24,6 @@ if /i "%CMD%"=="engine" goto :engine
 if /i "%CMD%"=="motion" ( python -I setup\form3d_motion.py %2 & goto :done )
 if /i "%CMD%"=="help" ( call :usage & set "RC=0" & goto :done )
 if /i "%CMD%"=="serve" goto :bashonly
-if /i "%CMD%"=="mcp" goto :bashonly
 if /i "%CMD%"=="i18n" goto :bashonly
 if /i "%CMD%"=="doctor" goto :bashonly
 if /i "%CMD%"=="clean" goto :bashonly
@@ -47,6 +49,12 @@ echo [formrig] unknown desktop command: %SUB%
 set "RC=2"
 goto :done
 
+:mcp
+if not exist backend\venv\Scripts\python.exe ( echo [formrig] backend venv missing, run formrig.bat install 1>&2 & set "RC=1" & goto :done )
+cd backend
+venv\Scripts\python.exe formrig_engine.py run mcp %1 %2 %3
+goto :done
+
 :engine
 set "SUB=%~1"
 if "%SUB%"=="" set "SUB=build"
@@ -65,7 +73,8 @@ echo   boot ^| install ^| install-desktop ^| backend ^| frontend ^| build ^| fre
 echo   engine build ^| engine fetch ^| motion fetch ^| desktop dev ^| desktop build [--config FILE] ^| app ^| help
 echo   test [interface^|engine^|native]  run the tests, all three layers when no layer is given
 echo   agents install^|sync  set up Claude Code, Codex, Cursor and Antigravity to rig characters in plain language (install), or refresh the skills (sync)
-echo   serve, mcp, i18n, doctor, clean and engine check run from Git Bash: ./formrig
+echo   run mcp [--check]  the MCP server on standard input and output; --check prints its name, version and tool count
+echo   serve, i18n, doctor, clean and engine check run from Git Bash: ./formrig
 exit /b 0
 
 :done

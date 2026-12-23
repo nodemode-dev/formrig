@@ -104,7 +104,8 @@
 
 ```sh
 ./formrig agents install         # writes .mcp.json (Claude Code and Grok Build), .codex/config.toml, .cursor/mcp.json, opencode.json and Antigravity's ~/.gemini/config/mcp_config.json, installs the skills
-./formrig mcp                    # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
+./formrig run mcp                # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
+./formrig run mcp --check        # print the server's name, version and tool count, then stop
 ```
 
 `.mcp.json`, `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. The `formrig-rigging` skill rigs a character end to end. See [`AGENTS.md`](AGENTS.md).

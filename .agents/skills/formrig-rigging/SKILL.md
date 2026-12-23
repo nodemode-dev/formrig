@@ -65,4 +65,4 @@ If a later step looks wrong, `history_undo` returns to the last good step; `hist
 
 ## Where these tools run
 
-The formrig MCP server runs on a computer, over stdio (`./formrig mcp`, or the installed app's `formrig mcp`), for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity; `./formrig agents install` writes their client files. FormRig for Android has no MCP server: there the window's Assistant runs the window's own commands with a language model provider chosen in Preferences, Providers, and agents in Termux work on files, not on this document.
+The formrig MCP server runs on a computer, over stdio (`./formrig run mcp`, or the installed app's `formrig run mcp`; add `--check` for its name, version and tool count), for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity; `./formrig agents install` writes their client files. FormRig for Android has no MCP server: there the window's Assistant runs the window's own commands with a language model provider chosen in Preferences, Providers, and agents in Termux work on files, not on this document.

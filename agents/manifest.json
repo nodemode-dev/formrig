@@ -254,7 +254,14 @@
     "approval_gated": [],
     "transports": [
       "stdio"
-    ]
+    ],
+    "launch": {
+      "binary": "formrig-engine",
+      "args": [
+        "run",
+        "mcp"
+      ]
+    }
   },
   "skills": [
     {

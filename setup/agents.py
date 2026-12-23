@@ -211,6 +211,15 @@ def mcp_tools() -> tuple[list, list]:
     return tools, read_only
 
 
+def launch() -> dict:
+    bins = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["externalBin"]
+    entry = (ROOT / "backend" / "formrig_engine.py").read_text(encoding="utf-8")
+    engine = next((Path(b).name for b in bins if Path(b).name.endswith("-engine")), None)
+    if engine is None or "engine_start.prepare()" not in entry:
+        raise SystemExit("agents: the bundled engine does not answer run mcp")
+    return {"binary": engine, "args": ["run", "mcp"]}
+
+
 def manifest_data() -> dict:
     tools, read_only = mcp_tools()
     folder = ROOT / ".claude" / "skills"
@@ -218,7 +227,7 @@ def manifest_data() -> dict:
         "format": "form-agent-manifest",
         "version": 1,
         "app": REGISTRY_NAME,
-        "mcp": {"tools": tools, "read_only": read_only, "approval_gated": [], "transports": ["stdio"]},
+        "mcp": {"tools": tools, "read_only": read_only, "approval_gated": [], "transports": ["stdio"], "launch": launch()},
         "skills": [{"name": n, "sub_skills": _names(folder / n / "sub-skills")} for n in _names(folder) if (folder / n / "SKILL.md").is_file()],
         "dock": DOCK,
         "platforms": PLATFORMS,

@@ -2,6 +2,13 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-21 · v0.22.0 (engine start, its log, run mcp)
+
+- `engine_start.py` is the family's file, the same in every Form app. `prepare()` is the first call in `formrig_engine.main`: on Windows it stops Python's `platform` module from asking WMI, which has no time limit there and held the engine for ever on a PC whose WMI never answers. It reads `run mcp`, `mcp` and `--mcp` as one request and answers `--check` by starting this same program as a client would.
+- `core/engine_log.py`: the engine kept no log, so a failed start left nothing to read. It writes `Logs/formrig-engine.log` in the data folder (1 MB, three kept) for its own lines and the server's; `watch_start` adds where a start hangs after 30 seconds. A data folder that cannot be used ends the engine with code 5 and a sentence.
+- `setup/agents.py` :: `launch()` writes `mcp.launch` from `externalBin` and stops when `formrig_engine.py` does not call `engine_start.prepare()`; `agents sync --check` compares it with the rest.
+- CI: the step that pinned one slow mirror is FormCompiler's `linux-packages` action in `ci.yml` and `release-build.yml`.
+
 ## 2026-12-20 · v0.18.1 (the engine reports FormRig's version and the form3d pack version)
 
 - `frg_engine.version()` is FormRig's own version again (it was the form3d crates' 0.17.1 in 0.18.0); the pack version comes from the new `frg_engine.form3d_version()`. `engine.status()` gains `form3d`, read with `getattr` so an engine module built before 0.18.1 gives `None` instead of failing; `/api/health` carries it under `engine.form3d` and the sidecar self-check prints it as `form3d`. `/api/version` is unchanged (it was always `config.VERSION`).
