@@ -2,6 +2,14 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.23.1 · 2026-12-23
+
+A small fix release.
+
+Fixed
+
+- Right-clicking the window no longer opens the browser's menu (Back, Refresh, Save as, Print). Text fields and the terminal keep Cut, Copy and Paste, and a right-click on a theme in Preferences still adds it to the favorites or removes it.
+
 ## 0.23.0 · 2026-12-23
 
 The window lines up with the rest of the Form family, a start that goes wrong says why, and one command runs the MCP server.

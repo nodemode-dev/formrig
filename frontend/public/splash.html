@@ -15,6 +15,7 @@
   </style>
 </head>
 <body><img src="icon.png" width="72" height="72" alt="FormRig" draggable="false"><p>Starting FormRig</p><div class="bar" role="progressbar" aria-label="Starting FormRig"><div class="fill"></div></div><script>
+document.addEventListener('contextmenu', (e) => e.preventDefault());
 window.formrigSplashDone = function () {
   var fill = document.querySelector('.fill');
   fill.style.transform = getComputedStyle(fill).transform;

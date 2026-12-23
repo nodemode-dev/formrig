@@ -88,3 +88,7 @@ Decisions and removed code for the desktop shell, newest last.
 ## v0.23.0 · what the window remembers
 
 - `window_store.rs` is FormPath's file with FormRig's name. The engine listens on a new port at every start and a web view keeps localStorage per origin, port included, so the theme, the panel sizes and the dock tour's flag were lost at each start. The first initialization script puts the kept entries back before any page script runs, then saves every change to `window-store.json` in the app's config folder through `window_store_set` (in `build.rs`, the handler list and the capability; a missing one fails silently). It answers the engine's own origin only.
+
+## v0.23.1 · no browser menu on the plain page
+
+- `window_state.rs` `CRASH_PAGE` carries one line of script that cancels `contextmenu`: the page replaces the window's own, so the window's guard (`frontend/src/ui/browser-menu.ts`) is not in it. It has no text field, so nothing is kept.

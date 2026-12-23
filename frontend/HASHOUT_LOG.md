@@ -693,3 +693,11 @@ Files: a file opened or shared from another app arrives as a full path in the da
 - `ui/dropdown.ts`: every list in the window is the app's own. This replaces the v0.3.0 rule that rows use native selects (`data-native`) so that dropdown popups are not leaked: the popup is now in the page only while it is open, and so is its `pointerdown` listener, so a removed row leaves nothing behind. The attribute is still in the row templates and is ignored. The button follows the select's `hidden`; a list with nothing in it does not open; without a chosen entry the first one takes focus, so Escape and the arrows work.
 - Window storage: the engine takes a new port at every start, so everything in localStorage was lost with it. `src-tauri/src/window_store.rs` keeps a copy; see that log.
 - `public/splash.html`: FormVis's style block. The ground is #0a0a0a, the same as `reveal::BACKGROUND`, so the main window no longer opens on a slightly darker one; the bar was one flat orange (`#f97316`) and now runs through the mark's colours, blue, violet, pink and orange. The time stays 2.6 s.
+
+## v0.23.1 · right-click and the browser's menu (ui/browser-menu.ts, main.ts, public/splash.html)
+
+- `ui/browser-menu.ts` is the family's file, unchanged. The window is a web page, so a right-click anywhere opened the web view's own menu (Back, Refresh, Save as, Print). `hideBrowserMenu()` is the first statement `main.ts` runs. It listens on `document` in the bubble phase, so the app's own handlers (the theme cards in `ui/settings.ts`, the panel in `ui/menu.ts`) run first and are unchanged.
+- The menu stays only where text is typed. The input types are listed because `closest("input")` alone would also keep it on sliders, checkboxes and colour swatches.
+- The terminal keeps it: xterm moves its text box under the pointer, so the menu there is Cut, Copy, Paste.
+- Android is skipped: a long press selects text there and no browser menu exists.
+- `public/splash.html` runs none of the bundle, so it has its own line that cancels the event.
