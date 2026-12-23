@@ -95,7 +95,7 @@ export class CommandPalette extends Dialog {
     for (const c of this.commands.all()) {
       const label = t(this.commands.label(c)).replace(/\.\.\.$/, ''), path = this.paths.get(c.id) ?? '';
       if (!label || c.id === 'recent-heading') continue;
-      const own = fuzzyScore(query, label), wide = own === null ? fuzzyScore(query, `${label} ${path}`) : null;
+      const own = fuzzyScore(query, label), wide = own === null ? fuzzyScore(query, `${label} ${path} ${c.group ?? ''}`) : null;
       if (own === null && wide === null) continue;
       const score = own ?? (wide as number) - 10;
       const on = c.checked ? c.checked() : undefined;

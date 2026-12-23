@@ -221,7 +221,8 @@ export class MotionController {
 
   async retarget(): Promise<void> {
     if (!this.selected || this.hint() !== '') return;
-    const args: Record<string, unknown> = { clip: this.selected, stance: this.options.stance, body_ik: this.options.bodyIk, root_motion: this.options.root };
+    const planted = this.options.stance;
+    const args: Record<string, unknown> = { clip: this.selected, stance: planted, body_ik: this.options.bodyIk, root_motion: this.options.root };
     if (this.name.trim()) args.name = this.name.trim();
     await this.guard('Retargeting', async () => {
       const out = readOutcome(await this.deps.engine.call('motion.library.retarget', args));
@@ -229,7 +230,8 @@ export class MotionController {
       const text = `${t('Retargeted')}${out.name ? `: ${out.name}` : ''}`;
       const lines = [text];
       const parts: string[] = [];
-      if (out.plants > 0) parts.push(`${t('Plants')} ${out.plants}`);
+      if (!planted) parts.push(`${t('Plant feet')}: ${t('Off')}`);
+      else if (out.plants > 0) parts.push(`${t('Plants')} ${out.plants}`);
       if (out.plantDrift !== null) parts.push(`${t('Foot slide')} ${out.plantDrift.toFixed(1)} mm`);
       if (parts.length) lines.push(parts.join(' · '));
       for (const w of out.warnings) lines.push(w);
@@ -240,8 +242,10 @@ export class MotionController {
 
   async idle(): Promise<void> {
     if (!this.hasDoc || !this.has('motion.idle')) return;
+    const args: Record<string, unknown> = {};
+    if (this.name.trim()) args.name = this.name.trim();
     await this.guard('Idle', async () => {
-      const out = readOutcome(await this.deps.engine.call('motion.idle', {}));
+      const out = readOutcome(await this.deps.engine.call('motion.idle', args));
       this.land(out.name);
       const text = `${t('Idle')}: ${out.name}`;
       this.status = text;
@@ -258,7 +262,9 @@ export class MotionController {
       const row = rows.find((c) => c.name === current);
       if (!row) throw new Error(t('No clips yet'));
       const before = await this.names();
-      const out = readOutcome(await this.deps.engine.call('motion.loop', { clip: row.index }));
+      const args: Record<string, unknown> = { clip: row.index };
+      if (this.name.trim()) args.name = this.name.trim();
+      const out = readOutcome(await this.deps.engine.call('motion.loop', args));
       this.land(out.name || [...(await this.names())].find((n) => !before.has(n)) || '');
       const text = `${t('Loop')}: ${out.name}`;
       this.status = text;

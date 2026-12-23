@@ -134,6 +134,7 @@ export class ExportPane {
   private readonly issueNote: HTMLElement;
   private ticket = 0;
   private saved = false;
+  private docName = '';
 
   constructor(host: HTMLElement, private readonly deps: ShellDeps, private readonly rig: RigController) {
     this.data = new ExportData(deps);
@@ -165,13 +166,13 @@ export class ExportPane {
       '<div class="frg-ws-exp-run"><button type="button" class="frg-ws-act is-primary frg-ws-wide" data-act="export"><span data-t="Export"></span></button></div>' +
       '<div class="frg-ws-exp-status"></div>' +
       '<div class="frg-ws-gof-host"></div>' +
-      '<div data-host="game-export"></div>' +
       '<div class="frg-ws-head"><span class="frg-ws-head-l" data-t="VRM meta"></span></div>' +
       '<div class="frg-ws-block frg-ws-exp-meta">' +
       TEXTS.map((x) => row(x.label, `<input type="text" class="cv-input frg-ws-text" data-text="${x.id}" spellcheck="false" autocomplete="off" aria-label="${x.label}">`)).join('') +
       CHOICES.map((c) => row(c.label, `<select class="cv-input frg-ws-dsel" data-native data-choice="${c.id}" aria-label="${c.label}">${c.items.map(([v, l]) => opt(v, l)).join('')}</select>`)).join('') +
       `<div class="frg-ws-vols">${FLAGS.map((f) => `<button type="button" class="frg-ws-toggle" data-flag="${f.id}" aria-pressed="false" data-t="${f.label}"></button>`).join('')}</div>` +
       '</div>' +
+      '<div data-host="game-export"></div>' +
       '</div>');
     const root = q(host, '.frg-ws-exp');
     this.targets = q(root, '.frg-ws-exp-targets');
@@ -275,8 +276,11 @@ export class ExportPane {
   }
 
   setSummaryName(name: string | null): void {
-    if (name && !this.meta.name) {
-      this.meta.name = name.replace(/\.[^.]+$/, '');
+    const base = name ? name.replace(/\.[^.]+$/, '') : '';
+    if (base && base !== this.docName) {
+      this.docName = base;
+      this.meta.name = base;
+      this.keep();
       this.paint();
     }
     this.schedule();

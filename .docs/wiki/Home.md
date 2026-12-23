@@ -2,7 +2,7 @@
 
 FormRig is a character rigging app of the Form family, by NodeMode. It opens a character mesh, checks it, places rig markers, builds a skeleton, binds the skin, adds controls, a face rig, shape keys and secondary motion, adopts rigs made elsewhere, retargets animation, and exports for game engines and DCC tools. Everything runs on your computer: the engine listens on 127.0.0.1 only, nothing is sent anywhere unless you turn Local only off, and there is no telemetry.
 
-**Current version:** v0.21.0 · **Stack:** Rust 1.99.1 engine exposed to Python as `frg_engine`, Python 3.12 FastAPI service, vanilla TypeScript and Vite window with a three.js viewport, Tauri 2 desktop shell, Kotlin and Chaquopy Android shell · **Platforms:** macOS, Windows, Linux, Android (14 and later, arm64), plus the window in a browser when run from source
+**Current version:** v0.22.0 · **Stack:** Rust 1.99.1 engine exposed to Python as `frg_engine`, Python 3.12 FastAPI service, vanilla TypeScript and Vite window with a three.js viewport, Tauri 2 desktop shell, Kotlin and Chaquopy Android shell · **Platforms:** macOS, Windows, Linux, Android (14 and later, arm64), plus the window in a browser when run from source
 
 Using FormRig? Read the [User manual](User-Manual). Building it? Start with [Getting Started](Getting-Started), then [Architecture](Architecture). The workflow pages below follow the order of a normal rigging session.
 

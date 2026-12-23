@@ -12,7 +12,7 @@ From a terminal, `./formrig motion fetch` does the same without the window. `FOR
 
 ## Retarget a library clip
 
-1. Import a character with a skeleton. The pelvis and both legs must be found in the Retarget chain map (see [Retarget](Retarget)); the other chains are used when they exist, so a skeleton without fingers or toes still works.
+1. Import a character with a skeleton. The pelvis and both legs must be found in the Retarget chain map (see [Retarget](Retarget)); the other chains are used when they exist, so a skeleton without fingers or toes still works. Characters on the Momentum Human Rig skeleton (`c_spine0`, `c_head`, `l_upleg` and so on), the kind FormFabric and FormCharacter make, are mapped by name since 0.22.0. When the button is greyed, the reason is shown under the options.
 2. Open Motion library, search or pick a category, and choose a clip. The list shows the clip's category and length.
 3. Set the options and press Retarget. The new clip is selected and plays.
 
@@ -21,9 +21,11 @@ From a terminal, `./formrig motion fetch` does the same without the window. `FOR
 | Root motion | Keep, or In place to remove the hips' horizontal travel from the new clip |
 | Plant feet | Puts ankles that were planted in the source exactly on the floor in the knee plane, without stretching a leg (default on) |
 | Body IK | Draws planted ankles to their holds with a full-body IK before the stance pass (default on) |
-| Name | Name of the new clip; empty uses the library clip's name |
+| Name | Name of the new clip from Retarget, Idle or Loop; empty uses the library clip's name, Idle, or the clip's name followed by loop |
 
 Rotations are carried relative to the clip's own bind pose by joint name through the chain map, so the mapping you set in Retarget (including chains you edited or turned off) is the mapping used here. Chains with a different number of joints are matched by length fraction. The root's travel is scaled by the ratio of the two pelvis heights. Foot contacts are found on the source clip and held on your character. Warnings from the retargeter, such as a floor taken from the joints because no foot is skinned, are listed under the buttons.
+
+With Plant feet off the result line says so instead of counting plants. In the command palette, Retarget from Motion Library opens this panel, Loop Clip loops the clip that is playing and Procedural Idle makes an idle; searching "motion" finds them.
 
 Idle makes a looping idle from the engine's relaxed stance: breathing, a slow weight shift, head drift and arm sway, seeded so the same seed gives the same clip, with the feet held where the stance planted them. Loop makes a looping copy of the clip that is playing: the first frames are crossfaded into the end and the hips' horizontal travel is blended as velocity, so a walk keeps advancing.
 

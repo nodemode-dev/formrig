@@ -1,12 +1,12 @@
 .frg-ml {
   position: fixed;
-  z-index: var(--z-context);
+  z-index: var(--z-panel);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   box-sizing: border-box;
   width: calc(var(--space-8) * 13);
-  height: min(calc(var(--space-8) * 30), calc(100vh - var(--space-2)));
+  max-height: var(--ml-room, calc(100vh - var(--space-2)));
   padding: var(--space-3);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-lg);
@@ -25,7 +25,8 @@
 .frg-ml-catsel { flex: 0 0 calc(var(--space-8) * 4); }
 .frg-ml-q { flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: var(--ctl-md); }
 .frg-ml-filters .cv-dd-btn { flex: 0 0 calc(var(--space-8) * 4); min-width: 0; height: var(--ctl-md); }
-.frg-ml-listwrap { position: relative; flex: 1 1 0; min-height: calc(var(--ctl-md) * 3); display: flex; }
+.frg-ml-filters[hidden], .frg-ml-total[hidden], .frg-ml-listwrap[hidden] { display: none; }
+.frg-ml-listwrap { position: relative; flex: 0 1 calc(var(--ctl-md) * 12); min-height: calc(var(--ctl-md) * 3); display: flex; }
 .frg-ml-listwrap > .frg-ws-list { flex: 1 1 auto; }
 .frg-ml-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .frg-ml-note[hidden] { display: none; }
@@ -33,7 +34,8 @@
 .frg-ml-row:hover:not(:disabled) { background: var(--bg-hover); }
 .frg-ml-row.is-on { background: var(--accent-soft); color: var(--accent-ink); }
 .frg-ml-row:disabled { cursor: default; }
-.frg-ml-cat { flex: none; width: calc(var(--space-8) * 3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-11); }
+.frg-ml-cat { flex: none; width: calc(var(--space-8) * 3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: var(--text-muted); font-size: var(--fs-11); }
+.frg-ml-row .frg-ws-item-meta { width: calc(var(--space-8) * 1.5); text-align: right; }
 .frg-ml-more { flex: none; }
 .frg-ml-more[hidden] { display: none; }
 .frg-ml-opts { flex: none; display: flex; flex-direction: column; gap: var(--space-2); }

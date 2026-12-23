@@ -201,6 +201,26 @@
       "extras": ["root", "levator", "oculi", "orbicularis", "oris", "risorius", "temporalis", "tongue", "special", "breast", "pelvis", "metacarpal", "toe", "upperarm02", "lowerarm02", "upperleg02", "lowerleg02", "shoulder01"]
     },
     {
+      "id": "mhr",
+      "label": "Momentum Human Rig (MHR)",
+      "status": "read_from_file",
+      "sources": ["Joint names read from an MHR character made by the Form family (127 joints): body_world, root (the pelvis), c_spine0 to c_spine3, c_neck, c_head, c_jaw, l_clavicle, l_uparm, l_lowarm, l_wrist, l_thumb0 to l_thumb3, l_index1 to l_index3 and the other fingers, l_pinky0, l_upleg, l_lowleg, l_foot, l_ball, l_eye and the r_ mirror, twist joints ending _proc and end joints ending _null", "Slot assignments follow the built-in MHR name map of form3d frg-motion (Apache-2.0), which the game export already reads: root as hips, thumb1 to thumb3 as metacarpal, proximal and distal, thumb0 and pinky0 as known extras"],
+      "prefix": "",
+      "prefix_out": "",
+      "central": {"hips": "root", "head": "c_head", "jaw": "c_jaw"},
+      "chains": {"spine": ["c_spine0", "c_spine1", "c_spine2", "c_spine3"], "neck": ["c_neck"]},
+      "side": {"left": "l", "right": "r"},
+      "limb_pattern": "{S}_{b}",
+      "limbs": {"Shoulder": "clavicle", "UpperArm": "uparm", "LowerArm": "lowarm", "Hand": "wrist", "UpperLeg": "upleg", "LowerLeg": "lowleg", "Foot": "foot", "Toes": "ball", "Eye": "eye"},
+      "fingers": {
+        "pattern": "{S}_{f}{n}",
+        "names": {"Thumb": "thumb", "Index": "index", "Middle": "middle", "Ring": "ring", "Little": "pinky"},
+        "thumb": ["1", "2", "3"],
+        "other": ["1", "2", "3"]
+      },
+      "extras": ["body_world", "_proc", "_null", "talocrural", "subtalar", "transversetarsal", "wrist_twist", "teeth", "tongue", "thumb0", "pinky0"]
+    },
+    {
       "id": "humanik",
       "label": "HumanIK",
       "status": "verified",

@@ -20,6 +20,7 @@ When a file has a skeleton, the Check tab shows a Rig found card: the detected c
 | CMU | `lfemur`, `lhumerus` |
 | BVH | common BVH names |
 | MPFB2 | `upperarm01` style |
+| Momentum Human Rig (MHR) | `root`, `c_spine0` to `c_spine3`, `c_neck`, `c_head`, `l_upleg`, `l_uparm`, `l_wrist`, `l_ball` and the `r_` side; twist joints ending `_proc` and ends ending `_null` are known extras |
 | FormRig | the names Build skeleton writes |
 
 Detection runs name tables first, then known aliases, then limb detection, and finally a name-free topology pass (used only when fewer than 10 slots are filled): the hips is the shallowest joint with two downward children and one upward, legs are the two heaviest downward chains, and so on. Joints such as twist, ik, corrective, metacarpal and `_end` are reported as known extras, not as unknown. The topology pass assumes Y up and a lateral X axis.
@@ -31,7 +32,7 @@ The card shows a small status for the matched table:
 | Verified | every name was checked against the vendor's own published list or against real files: Mixamo, VRM, Unity (Humanoid bone names in Unity 6000.6), HumanIK (the FBX SDK node list), CMU, BVH |
 | Verified core | the body names were confirmed, but finger and extra names are recalled: Unreal 5, Character Creator, Character Creator 5 and Auto-Rig Pro |
 | Recalled | written from documentation and memory, not checked against a real export: Rigify and VRoid |
-| Read from file | MPFB2, whose names are read from the file |
+| Read from file | MPFB2 and MHR, whose names are read from files |
 
 If yours is misread, fix single joints in the joint map and report the file. The status was read from the sources on 2026-11-03; the Mixamo, VRM, CMU, BVH and MPFB2 tables were also checked against real files in earlier versions.
 
