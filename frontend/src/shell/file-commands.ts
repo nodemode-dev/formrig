@@ -63,7 +63,7 @@ export async function writeOrAsk<T>(send: (overwrite: boolean) => Promise<T>, pa
 }
 
 const FILE_EVENT = /^file[._]/;
-const SWAPS = /^file[._](new|open|import|save)$/;
+const SWAPS = /^(file[._](new|open|import|save)|history[._](undo|redo))$/;
 const NOTES_SHOWN = 3;
 const NOTES_MS = 10000;
 
@@ -80,9 +80,8 @@ export class Files {
 
   changed(name: string): void {
     this.turn += 1;
-    if (SWAPS.test(name)) { void this.follow(); return; }
     if (!FILE_EVENT.test(name)) this.c.session.touch();
-    void this.refresh();
+    void (SWAPS.test(name) ? this.follow() : this.refresh());
   }
 
   private async follow(): Promise<void> {

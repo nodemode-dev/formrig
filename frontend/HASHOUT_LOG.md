@@ -730,3 +730,7 @@ Files: a file opened or shared from another app arrives as a full path in the da
 ## v0.23.2 · what an import leaves out is said in the window (shell/file-commands.ts)
 
 - `doc.summary.warnings` (material settings that are not kept, a second skin, the terms and spring bones of a VRM 0.x) reached agents only. `landed` now shows them in one notice after an import or an open: the first three and how many more there are, for ten seconds or as long as Preferences says when that is longer. The sentences are the engine's, in English like its other messages.
+
+## v0.23.2 · undo and redo carry the project file over (shell/file-commands.ts)
+
+- The engine keeps the open project's path across undo and redo, except over an import, where it goes back to the project before it (`history_cmds.rs`). `Files.changed` follows `history.undo` and `history.redo` the same way as the file commands, so after an undone import the window's Save goes to that project and not to the file the import was saved as. The document is marked changed at once, before the summary is read.
