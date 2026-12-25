@@ -2,6 +2,12 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · a rename reaches every place that names a joint (frg-convert)
+
+- `rename_references` is the one step that follows a joint rename: rotation, position and scale tracks, the general key list over `doc.ext`, and three places by path, because their keys (`left`, `right`, `head`, `body`, `rod`) are ordinary words elsewhere: `control.eyes`, `control.pistons`, `control.limbs[].settings.up_object` and `up_object_end`, and every string under `retarget.chains`. An `up_object` that names a control is left alone: joints are looked up first, as the solver does.
+- `ai` is skipped. A stored candidate is a skeleton of its own; the general list renamed only its `parent` fields, after which the candidate could not be applied any more.
+- `rename_joint` renames one joint for the Skeleton tab and moves its entry in the stored map and in the person's overrides, so the joint keeps its humanoid slot.
+
 ## v0.21.0 · 2026-12-21 · frg-gameexport and the game export commands
 
 - New crate `frg-gameexport` and two commands in `Group::Export` (`game_export_cmds.rs`): `export.game.plan` (read only) and `export.game.run` (writes a `.glb`); catalogue 189 to 191. FormRig's own `frg-export` (profiles, checks, T pose bake) is untouched; form3d's crate is `form3d-export`, so nothing is aliased.

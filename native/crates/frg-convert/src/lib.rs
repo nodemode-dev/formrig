@@ -8,7 +8,7 @@ mod detect;
 pub mod tables;
 mod topo;
 
-pub use apply::{clear_map, detection_json, preserve, rename, set_map};
+pub use apply::{clear_map, detection_json, preserve, rename, rename_joint, set_map};
 pub use detect::{detect, Detection, JointMap, Unmapped};
 
 pub const KEY: &str = "convert";
