@@ -294,10 +294,7 @@ export function startApp(): void {
     if (state === 'down') loaded = false;
     home.refresh();
   });
-  onEngineChanged((e) => {
-    if (!e.name.startsWith('file.')) session.touch();
-    void files.refresh();
-  });
+  onEngineChanged((e) => files.changed(e.name));
   void fetchVersion().then((v) => { if (v) { version = v.version; status.setEngine(link, v.version); } });
   void probeGpu().then((g) => status.setGpu(g));
   void load();

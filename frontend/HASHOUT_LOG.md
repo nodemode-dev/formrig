@@ -709,3 +709,9 @@ Files: a file opened or shared from another app arrives as a full path in the da
 ## v0.23.2 · clip dialogs offer what the engine reads (pose/clipstrip.ts, retarget/controller.ts)
 
 - The engine reads motion from FBX, BVH and AMC with its ASF (`MOTION_EXTENSIONS` in `frg-io`). The Import clip dialog, the Retarget file dialogs and `POST /api/files/store?kind=motion` also took GLB and glTF, which always ended in an error. They are off the lists; reading clips from glTF would be a feature.
+
+## v0.23.2 · the window follows a file someone else opened (shell/file-commands.ts, app.ts)
+
+- The session's path was set only by the window's own New, Open, Import and Save, so after another app opened a file in this window (`load_rig`, a second browser tab) Save still wrote to the project before it. `Files.changed` now takes every `engine.changed` event. For `file.new`, `file.open`, `file.import` and `file.save` it waits for the window's own running call, reads `doc.summary` and gives the session its path, dirty flag and name.
+- An import the window made itself counts as saved, one from outside does not. The two are told apart by the summary the window's own call returned (`taken`): the same summary at the same path is the window's own.
+- An event that arrives while the summary is read starts the reading again, so an edit made in that moment is never marked saved.

@@ -62,16 +62,47 @@ export async function writeOrAsk<T>(send: (overwrite: boolean) => Promise<T>, pa
   return send(true);
 }
 
+const FILE_EVENT = /^file[._]/;
+const SWAPS = /^file[._](new|open|import|save)$/;
+
 export class Files {
+  private own: Promise<void> = Promise.resolve();
+  private taken = '';
+  private turn = 0;
+
   constructor(private readonly c: FileCtx) {}
 
   async refresh(): Promise<void> {
     try { this.c.onSummary(await this.c.engine.call<DocSummary>('doc.summary')); } catch { this.c.onSummary(null); }
   }
 
+  changed(name: string): void {
+    this.turn += 1;
+    if (SWAPS.test(name)) { void this.follow(); return; }
+    if (!FILE_EVENT.test(name)) this.c.session.touch();
+    void this.refresh();
+  }
+
+  private async follow(): Promise<void> {
+    await this.own;
+    const turn = this.turn;
+    let s: DocSummary;
+    try { s = await this.c.engine.call<DocSummary>('doc.summary'); } catch { this.c.onSummary(null); return; }
+    if (turn !== this.turn) return this.follow();
+    const open = this.c.session;
+    const imported = s.path === open.path && JSON.stringify(s) === this.taken;
+    if (open.active && !imported && (s.path !== open.path || s.dirty !== open.dirty || s.name !== open.docName)) {
+      open.set(s.path, s.dirty, s.name);
+      void open.pull();
+    }
+    this.c.onSummary(s);
+  }
+
   private async guard<T>(label: string, run: () => Promise<T>): Promise<T | undefined> {
     const end = this.c.status.working(label);
-    try { return await run(); } catch (err) {
+    const work = run();
+    this.own = Promise.all([this.own, work.then(() => undefined, () => undefined)]).then(() => undefined);
+    try { return await work; } catch (err) {
       this.c.toast(message(err), 'error');
       this.c.status.setHint(message(err), true);
       return undefined;
@@ -97,6 +128,7 @@ export class Files {
   }
 
   private landed(s: DocSummary, remember: string | null, kind: 'project' | 'model', project: string | null): void {
+    this.taken = JSON.stringify(s);
     this.c.session.set(project, false, s.name || '');
     if (remember) this.c.session.remember(remember, kind, this.c.prefs().recentFileCount);
     this.c.onSummary(s);
