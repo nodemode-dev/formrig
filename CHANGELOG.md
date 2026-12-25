@@ -2,6 +2,43 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.23.2 · 2026-12-25
+
+A fix release: your work survives a cancelled save, joint edits, imports and exports.
+
+Changed
+
+- Import clip and Retarget list only the motion files FormRig reads: FBX, BVH and AMC. GLB and glTF were offered and always ended in an error.
+- Two joints can no longer be given the same name.
+- An import says in a notice what the file holds that FormRig does not keep, such as a second skin.
+- New clips with a name that is taken get a number.
+- Engine: the form3d pack moves from 0.14.0 to 0.17.3. Skeletons with the joint names of the Momentum Human Rig are recognised for VRM and the range of motion clip.
+
+Fixed
+
+- Choosing Save when FormRig asks about unsaved changes keeps the character open when the save dialog is cancelled or the save fails. Before, it was closed unsaved.
+- Renaming a joint keeps its animation, springs, controls and retarget chains. Before, the joint stopped moving in every clip and the next save dropped its keys.
+- Paint layers stay as they were when a project is saved and opened again. Before, the next edit could put every layer on twice and lose the weights under them.
+- Removing a joint keeps paint layers and joint locks on the right joints. Before, paint could move to another joint and the project could refuse to save.
+- Materials of GLB, glTF and VRM files keep cut-out and blended transparency, two-sided faces, metallic and roughness in projects and in GLB, glTF, VRM and game exports. Before, hair cards came out solid and metal looked like plastic.
+- Roll, Move, Mirror, Reparent, Remove and building the skeleton again no longer bend the clips that were already there. A skeleton built again starts without the old paint layers and locks.
+- Fix Scale, Facing, Up and Origin take the clips, the placed markers and the face landmarks along. Before, playing a clip threw the character back to its old size, place or direction.
+- Two shoes, eyes or gloves that share one mesh both stay in place when a skeleton is built or bound, and a mirrored one is no longer inside out. Before, one jumped onto the other.
+- glTF animations keep their hip movement when position and rotation have different keys, and stepped keys hold until the next one.
+- An FBX saved in the middle of a pose comes in with its mesh on the skeleton.
+- BVH clips written by Blender stand on the ground. Before, the character hung in the air by the height of its hips.
+- Clips from the Motion library hold the head, eyes and jaw as the clip does, whatever joints lie under the head. Before, some characters looked up.
+- FBX exports of clips with few keys move as they do in FormRig.
+- An imported VRM keeps its own author, permissions and licence on export. Before, it was written with the ones used last on this computer.
+- Convert, Rename also renames scale animation, pistons, eye aim, limb up objects and edited retarget chains, and exports for Unity, Unreal and Mixamo hold the scale animation again.
+- Every return from Unity or Unreal is announced and read afresh, not only the first. One return with an odd date no longer stops the panel from loading.
+- Two characters whose names look alike or use another alphabet no longer replace each other's file when sent to another app.
+- Save goes to the file that is open, also after another app opened it, after Save As and undo, and after an undone import.
+- When two clips have the same name, the one you choose stays chosen and is the one that is posed. Renaming a clip keeps its lip sync.
+- glTF files that name other files with accents or special characters open.
+- Installing an add-on or an AI model on a computer without Python says what to install, and on Linux they run with the system's own libraries.
+- The manual says that an import can be undone.
+
 ## 0.23.1 · 2026-12-23
 
 A small fix release.
