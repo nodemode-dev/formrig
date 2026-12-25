@@ -726,3 +726,7 @@ Files: a file opened or shared from another app arrives as a full path in the da
 
 - The player looked its clip up by name, so with two clips of one name (two "Take 001" from one file) the second could not stay chosen, and posing, looping and keying went to the first. `Player.index` is now the chosen place; after a reload it stays when the clip there still has that name, tries the place before it (a clip above was removed), and only then goes by name. The Key pose list holds places instead of names.
 - The engine no longer makes new doubles: `file.import` numbers a repeated clip name ("Take 001 2") and `anim.rename` to a taken name does the same. A project that already holds doubles opens unchanged.
+
+## v0.23.2 · what an import leaves out is said in the window (shell/file-commands.ts)
+
+- `doc.summary.warnings` (material settings that are not kept, a second skin, the terms and spring bones of a VRM 0.x) reached agents only. `landed` now shows them in one notice after an import or an open: the first three and how many more there are, for ten seconds or as long as Preferences says when that is longer. The sentences are the engine's, in English like its other messages.

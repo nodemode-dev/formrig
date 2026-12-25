@@ -64,6 +64,8 @@ export async function writeOrAsk<T>(send: (overwrite: boolean) => Promise<T>, pa
 
 const FILE_EVENT = /^file[._]/;
 const SWAPS = /^file[._](new|open|import|save)$/;
+const NOTES_SHOWN = 3;
+const NOTES_MS = 10000;
 
 export class Files {
   private own: Promise<void> = Promise.resolve();
@@ -133,6 +135,14 @@ export class Files {
     if (remember) this.c.session.remember(remember, kind, this.c.prefs().recentFileCount);
     this.c.onSummary(s);
     void this.c.session.pull();
+    this.notes(s);
+  }
+
+  private notes(s: DocSummary): void {
+    const notes = s.warnings ?? [];
+    if (!notes.length) return;
+    const more = notes.length > NOTES_SHOWN ? ` · +${notes.length - NOTES_SHOWN}` : '';
+    toast(`${s.name}: ${notes.slice(0, NOTES_SHOWN).join(' · ')}${more}`, 'info', { ms: Math.max(NOTES_MS, this.c.prefs().noticeSeconds * 1000) });
   }
 
   async importPath(path: string): Promise<void> {
