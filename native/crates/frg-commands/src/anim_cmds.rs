@@ -174,7 +174,15 @@ fn rename(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     }
     let mut next = s.doc.clone();
     if next.clips[i].name != name {
-        next.clips[i].name = unique(&next, &name);
+        let first = next.clips.iter().position(|c| c.name == next.clips[i].name) == Some(i);
+        let old = std::mem::take(&mut next.clips[i].name);
+        let name = unique(&next, &name);
+        let mut tracks = frg_lipsync::tracks(&next);
+        if first && !old.is_empty() && tracks.iter().any(|t| t.name == old) {
+            tracks.iter_mut().filter(|t| t.name == old).for_each(|t| t.name = name.clone());
+            frg_lipsync::store(&mut next, &tracks);
+        }
+        next.clips[i].name = name;
     }
     next.dirty = true;
     s.replace("Rename Clip", next);
