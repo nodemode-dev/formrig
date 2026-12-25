@@ -67,7 +67,7 @@ fn import(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mut doc = frg_io::import_file(&path).map_err(|e| CommandError::new("import_failed", e))?;
     crate::anim_cmds::separate_names(&mut doc);
     doc.dirty = true;
-    s.replace("Import", doc);
+    s.replace(crate::history_cmds::IMPORT, doc);
     s.weight_clip = None;
     Ok(summary_of(s))
 }

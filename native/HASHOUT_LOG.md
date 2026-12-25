@@ -2,6 +2,10 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · undo keeps the project file (frg-commands history_cmds.rs)
+
+- An undo snapshot is the whole document, with its path and name. The undo and redo commands carry the current path and name over to the restored document, because Save As is not an undo step. The exception is the step labelled `IMPORT`, which swaps one project for another, so there the stored path is the right one. `History` itself still restores exactly what it stored.
+
 ## v0.23.2 · 2026-12-25 · FBX turns between sparse keys (frg-io fbx_out.rs)
 
 - FBX rotation curves are Euler angles with straight lines between keys, which is another path than the player's slerp. `turn_keys` adds slerped keys on the clip's frame grid where two keys turn by more than 5 degrees and lie at least one and a half frames apart. Dense clips keep their keys, and a 30 fps clip gives the same bytes as before.
