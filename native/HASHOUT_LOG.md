@@ -2,6 +2,17 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · the pin moves to form3d 0.17.3
+
+- `native/form3d.json` is a byte copy of the packed record (`form3d-0.17.3.json`; archive 6,574,080 bytes, 360 files, SHA-256 `8754b3d7`), unpacked to `vendor/form3d-0.17.3/` by `setup/form3d.py`; the 16 path dependencies in `native/Cargo.toml` follow. Nine pack crates change their version in `native/Cargo.lock`; no crates.io package is added or removed. The versions between 0.14.0 and 0.17.3 were never pinned here.
+- Paint layers: the pack compares the stored stack with the skin when the hash differs and keeps the stored base while every weight agrees within 0.00001, so a project reopened from its GLB scene no longer gets its layers twice. The row format and the hash that `follow.rs` repeats are the same in both packs.
+- Mesh fixes: `frg_analyze::fix_*` moves clips, scale tracks, placed markers and face landmarks of joints at the top of the scene itself. `mesh_cmds.rs` must not convert them a second time.
+- Shared meshes: `rig.build`, `skin.bind`, `ai.apply` and the spring commands give every further node that uses an unskinned mesh a copy of its own (`Document::separate_meshes`), so `doc.meshes` can be longer afterwards. Meshes that were there keep their numbers.
+- By itself with the pack: library clips hold the head, eyes and jaw by their own rest and no longer by the joint that lies under the head; `frg_motion::retarget` refuses a clip whose hips go below the height of its ankles; `frg_anim::detect` knows MHR names, so an MHR skeleton gets its humanoid slots without the fallbacks.
+- `Material` has seven new fields; the glTF reader fills them with their defaults in this step, which gives the constants FormRig wrote before.
+- The copies in `frg-facerig` (opposed pairs, eye channels) were compared with the pack's tables and are the same. The pack exports both since 0.17.0 (`opposed_controls`, `eye_channel_controls`).
+- Notices: `NOTICE`, `LICENSES.md` and the generated `THIRD-PARTY-NOTICES.txt` name 0.17.3. The new rows in the pack's own notice belong to `frg-gnm` and to data packs, which FormRig does not link or download.
+
 ## v0.23.2 · 2026-12-25 · renaming a clip (frg-commands anim_cmds.rs)
 
 - A lip sync track finds its clip by name (`lipsync_cmds.rs` :: `state_run`), so `anim.rename` moves the name in `ext.lipsync` along. With two clips of one name the track belongs to the first, so only renaming that one moves it.
@@ -227,7 +238,7 @@ Living context for the Rust engine. What would be comments in the crates lives h
 
 ## v0.3.0 · POSE
 
-- `frg-anim` (frg-core, glam): `Motion` (source skeleton with local rest TRS plus per-frame local rotations and translations), BVH parser (channel order composes as the matrix product in listed order, root offset plus position channels), name mapping, `Target` (rest data and a solver that turns desired world rotations into local ones), `retarget`, `range_of_motion`, sampling. `frg-io` depends on `frg-anim` only for the `Motion` type.
+- `frg-anim` (frg-core, glam): `Motion` (source skeleton with local rest TRS plus per-frame local rotations and translations), BVH parser (channel order composes as the matrix product in listed order, root offset plus position channels; since form3d 0.17.3 also files whose position channels already hold the offsets, told apart by the numbers), name mapping, `Target` (rest data and a solver that turns desired world rotations into local ones), `retarget`, `range_of_motion`, sampling. `frg-io` depends on `frg-anim` only for the `Motion` type.
 - FBX motion (`fbx_anim.rs`): ufbx with animation on and geometry ignored, same axes and unit options as `fbx.rs`. Rest is the scene's static `node_to_world`, frames come from `evaluate_scene` per frame at the file frame rate; local = inverse(parent `node_to_world`) times own, decomposed. Kept nodes: bones plus their ancestors (all non-mesh nodes if the file has no bones). One motion per animation stack.
 - Names: convention is detected from the source and the target names (Mixamo, Xsens, generic) and both sides map to VRM humanoid names; then a plain-name match (case and separators ignored). Xsens `Chest` is spine, `Chest2` chest, `Chest3` upperChest, `Chest4` is left unmapped. Mixamo `Spine1/2` are chest and upperChest, finger digit 1 of the thumb is Metacarpal, digit 4 and `_End` joints are unmapped.
 - Retarget: for a mapped pair the target world rotation is `Ws * Rs_rest^-1 * arc * Rt_rest` where `Ws` is the animated source world rotation, `arc` is the shortest arc taking the target rest bone direction (to its nearest mapped descendant) onto the source one. Without `arc` a T source on an A target would end with arms 45 degrees off. Hips use identity; head, hands, toes, eyes, jaw and fingers inherit the arc of their nearest mapped ancestor. Unmapped target joints keep their rest local rotation. Local rotations come from the parent's animated world rotation, so unmapped intermediate joints are absorbed.

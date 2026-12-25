@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "form3d-export"
-version = "0.14.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "frg-body"
-version = "0.5.0"
+version = "0.17.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "frg-facesolve"
-version = "0.8.0"
+version = "0.17.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -325,7 +325,7 @@ dependencies = [
 
 [[package]]
 name = "frg-groom"
-version = "0.10.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "frg-look"
-version = "0.11.0"
+version = "0.16.0"
 dependencies = [
  "glam",
  "serde",
@@ -379,7 +379,7 @@ dependencies = [
 
 [[package]]
 name = "frg-measure"
-version = "0.5.0"
+version = "0.17.1"
 dependencies = [
  "frg-body",
  "glam",
@@ -399,7 +399,7 @@ dependencies = [
 
 [[package]]
 name = "frg-motion"
-version = "0.13.0"
+version = "0.17.2"
 dependencies = [
  "frg-pose",
  "glam",
@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "frg-mouth"
-version = "0.9.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -431,7 +431,7 @@ dependencies = [
 
 [[package]]
 name = "frg-pose"
-version = "0.7.0"
+version = "0.17.0"
 dependencies = [
  "frg-body",
  "glam",

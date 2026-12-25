@@ -240,7 +240,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         let emissive_tex = pick(&mut doc, m.emissive_texture().map(|t| t.texture()));
         let occlusion_tex = pick(&mut doc, m.occlusion_texture().map(|t| t.texture()));
         let specular_color_tex = specular.get(m.index().unwrap_or(usize::MAX)).copied().flatten().and_then(|t| pick(&mut doc, src.textures().nth(t)));
-        doc.materials.push(Material { name: m.name().unwrap_or("").to_string(), base_color: pbr.base_color_factor(), emissive: m.emissive_factor(), base_tex, normal_tex, emissive_tex, occlusion_tex, metal_rough_tex, specular_color_tex });
+        doc.materials.push(Material { name: m.name().unwrap_or("").to_string(), base_color: pbr.base_color_factor(), emissive: m.emissive_factor(), base_tex, normal_tex, emissive_tex, occlusion_tex, metal_rough_tex, specular_color_tex, ..Material::default() });
     }
     for image in src.images() {
         if !image_slot.contains_key(&image.index()) {
