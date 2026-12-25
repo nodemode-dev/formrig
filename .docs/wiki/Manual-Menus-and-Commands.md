@@ -28,7 +28,7 @@ Every menu item, rail button and inspector tab in FormRig, with its shortcut. Ct
 | Preferences... | Ctrl+, |
 | Preferences (submenu) | Opens one section directly: General, Interface, Workspace, Performance, Rigging Defaults, File Handling, Plugins, AI Models, Providers |
 
-Undo keeps the last 50 steps (or about 1 GiB); importing or opening a file clears it.
+Undo keeps the last 50 steps (or about 1 GiB). Opening a project or starting a new rig clears it; an import can be undone.
 
 ## View
 
