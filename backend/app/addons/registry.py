@@ -16,6 +16,8 @@ from app.core import config, outbound
 
 MODULES = ("mediapipe", "rhubarb", "audio2face", "usd", "motion")
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+PYTHON_URL = "https://www.python.org/downloads/"
+NO_PYTHON = "Python was not found on this computer. Install Python 3.12 from python.org (on Windows, tick Add python.exe to PATH), then start FormRig again."
 Progress = Callable[[float, str], None]
 _lock = threading.Lock()
 _jobs: dict[str, dict] = {}
@@ -173,11 +175,22 @@ def make_venv(addon_id: str) -> Path:
     return python
 
 
+def _answers(program: str) -> bool:
+    if os.name != "nt" or "windowsapps" not in program.lower():
+        return True
+    try:
+        return subprocess.run([program, "--version"], capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def host_python() -> str:
     for name in ("python3.12", "python3.11", "python3", "python"):
         found = shutil.which(name)
-        if found:
+        if found and _answers(found):
             return found
+    if getattr(sys, "frozen", False):
+        raise AddonError(NO_PYTHON, PYTHON_URL)
     return sys.executable
 
 

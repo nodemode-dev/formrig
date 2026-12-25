@@ -8,6 +8,7 @@ from collections import deque
 from pathlib import Path
 from typing import Callable
 
+from app.addons import registry
 from app.models import device, installer
 from app.models import manifest as mf
 
@@ -56,7 +57,7 @@ class Session:
     def __init__(self, adapter: mf.Adapter) -> None:
         python = installer.python_for(adapter)
         if python is None:
-            raise HostError("the model is not installed")
+            raise HostError("the model is not installed" if adapter.manifest["requirements"] else registry.NO_PYTHON)
         self.adapter = adapter
         self.process = subprocess.Popen(
             [str(python), "-u", str(adapter.script)],

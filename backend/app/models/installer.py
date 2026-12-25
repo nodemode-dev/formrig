@@ -32,7 +32,10 @@ def venv_python(adapter_id: str) -> Path:
 
 def python_for(adapter: mf.Adapter) -> Path | None:
     if not adapter.manifest["requirements"]:
-        return Path(registry.host_python())
+        try:
+            return Path(registry.host_python())
+        except AddonError:
+            return None
     python = venv_python(adapter.id)
     return python if python.is_file() else None
 
@@ -164,7 +167,7 @@ def _python_exe(manifest: dict) -> str:
         return registry.host_python()
     found = shutil.which(f"python{want}")
     if found is None:
-        raise AddonError(f"this model needs Python {want}, which was not found on this computer")
+        raise AddonError(f"this model needs Python {want}, which was not found on this computer", registry.PYTHON_URL)
     return found
 
 

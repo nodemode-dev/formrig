@@ -106,12 +106,12 @@ def run_mcp() -> int:
 def main() -> int:
     if engine_start.prepare():
         return run_mcp()
-    first = sys.argv[1:2]
-    if first and not first[0].startswith("-"):
-        print(f"formrig-engine: unknown command {first[0]!r}; use 'run mcp' or no arguments.", file=sys.stderr)
-        return 2
-    if "--selfcheck" in sys.argv:
+    given = sys.argv[1:]
+    if given == ["--selfcheck"]:
         return selfcheck()
+    if given:
+        print(f"formrig-engine: unknown command {given[0]!r}; use 'run mcp' or no arguments.", file=sys.stderr)
+        return 2
     from app.core import config, engine_log
 
     try:
