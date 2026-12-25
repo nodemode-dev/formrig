@@ -2,6 +2,11 @@
 
 Living context for the FastAPI engine service. What would be comments in `backend/` lives here, newest first. Read before editing.
 
+## 2026-12-25 · v0.23.2 (GoF: services/gof_return.py, routers/gof.py)
+
+- The Unity and Unreal scripts write every return of a character under the same manifest name, and the state file knew a return by its path only, so a second round of edits stayed Applied. An entry of `gof_returns.json` now also holds `sent` and `written` (the manifest's modified time in ns). A known manifest whose two values differ is a new return: status `new`, summary dropped, announced; the scan still waits for two equal looks. An entry from an older version has neither and takes the present values without an announcement. `apply` stores the values of the file it read, and `inspect` leaves the state alone when the file was replaced meanwhile. The window (`workspace/gof/controller.ts`) goes by manifest, status and `sent` and drops its kept report.
+- `whole()` reads a number from a file and gives 0 for anything else (a date in words, infinity), so one odd `.frgreturn` or gof.json entry no longer stops `GET /api/gof`; such an entry sorts as the oldest.
+
 ## 2026-12-21 · v0.23.0 (engine start, its log, run mcp, the key index)
 
 - `services/key_index.py` is the family's file over `services/form_secrets.py`, which is unchanged: `keys.json` in the data folder (0600) holds the names of the saved keys and their last four characters, never a key. `services/keys.py` :: `summary` answers "is it set" from it, and `providers.key_views` and `cloud.status` use that, so opening the app or Preferences no longer reads the keychain, which on a Mac could raise a password prompt. The first status question after the update lists the names saved before. A key read is held in memory for the session. `keys.where` no longer reports `backend`, which nothing read. A refusal is now said when the key is used or saved, not in the list.

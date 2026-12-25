@@ -28,7 +28,7 @@ Weights you paint, joints you move and shapes you edit in Unity or Unreal can re
 
 1. In FormRig, send to Unity or Unreal as before. Every send also writes a small send record under `<data>/GoF/.sends/`: a fingerprint of the document (joint names, mesh names, vertex counts), the joint names, the morph names and a hash of every weight row. The gof.json file gains `doc` and `record` for the entry.
 2. In Unity choose Tools > FormRig > Send Edits Back (or Send Edits Back (selected)). In Unreal run `formrig_gof.send_back()` in the Python console with the skeletal mesh selected. Each script writes a GLB (an FBX in Unreal as a fallback) with the id of the send inside, a `<name>.frgreturn` file and an entry in a `Return` folder of the GoF folder.
-3. FormRig sees the new file within a second (the folder is polled once a second, and a file is read only after it has stopped changing). A toast says edits arrived. The Export tab has a **Received edits** card under Send.
+3. FormRig sees the new file within a second (the folder is polled once a second, and a file is read only after it has stopped changing). A toast says edits arrived. The Export tab has a **Received edits** card under Send. The scripts write a second round of edits over the same file names; FormRig tells it by its time, shows it as New again and reads it afresh.
 
 ### The Received edits card
 
