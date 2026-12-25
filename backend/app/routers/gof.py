@@ -280,7 +280,7 @@ def _send(body: Send) -> dict:
     }
     if body.name:
         entry["label"] = body.name
-    stamp =engine.dispatch("roundtrip.stamp", {}, notify=False)
+    stamp = engine.dispatch("roundtrip.stamp", {}, notify=False)
     if stamp.get("ok"):
         entry["doc"] = stamp["result"].get("doc")
         entry["record"] = gof_return.write_record(entry, stamp["result"])
