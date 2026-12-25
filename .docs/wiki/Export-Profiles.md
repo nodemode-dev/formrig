@@ -84,3 +84,5 @@ The document stores what one model unit is (metres, centimetres, millimetres, in
 ## VRM licence fields
 
 The VRM form in the tab sets the authors, licence terms and permissions. Empty authors become `Unknown` with a warning. The licence URL must be `https://vrm.dev/licenses/1.0/`. Only the fields you fill are written.
+
+A character that brings its own VRM 1.0 terms, an imported VRM or a project that was exported as VRM before, shows those terms, and the export changes only the fields you change; a field you empty is removed. Any other character starts with the terms you used last on this computer. A VRM 0.x file does not bring its terms along, so it starts with the strictest ones: no author, only the author may use it, no commercial use, no changes.

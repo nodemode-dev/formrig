@@ -24,10 +24,10 @@ export class ExportData {
     return readFindings(await this.deps.engine.call('export.check', { profile, options }));
   }
 
-  async vrm(): Promise<{ findings: Finding[]; meta: Record<string, unknown> | undefined }> {
-    const s = await this.deps.engine.call<{ errors?: unknown[]; warnings?: unknown[]; meta?: Record<string, unknown> }>('vrm.state');
+  async vrm(): Promise<{ findings: Finding[]; meta: Record<string, unknown> | undefined; stored: boolean }> {
+    const s = await this.deps.engine.call<{ errors?: unknown[]; warnings?: unknown[]; meta?: Record<string, unknown>; meta_stored?: boolean }>('vrm.state');
     const text = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v));
     const findings: Finding[] = [...(s.errors ?? []).map((x) => ({ severity: 'error' as const, text: text(x), fix: '', auto: false, detail: '' })), ...(s.warnings ?? []).map((x) => ({ severity: 'warning' as const, text: text(x), fix: '', auto: false, detail: '' }))];
-    return { findings, meta: s.meta };
+    return { findings, meta: s.meta, stored: s.meta_stored === true };
   }
 }

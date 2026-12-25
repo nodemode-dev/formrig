@@ -871,6 +871,7 @@ pub fn state(doc: &Document) -> Value {
         "warnings": c.analysis.warnings,
         "humanoid": {"count": c.analysis.bones.len(), "bones": bones, "missing": missing},
         "meta": c.vrm["meta"],
+        "meta_stored": stored(doc).get("meta").is_some_and(Value::is_object),
         "lookAt": c.vrm["lookAt"],
         "expressions": c.expressions,
         "spring": c.springs,

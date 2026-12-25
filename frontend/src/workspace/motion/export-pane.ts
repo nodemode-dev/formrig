@@ -54,7 +54,7 @@ const DEFAULTS: Meta = {
 function loadMeta(): Meta {
   try {
     const raw = localStorage.getItem(META_KEY);
-    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Meta) } : { ...DEFAULTS };
+    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Meta), licenseUrl: DEFAULTS.licenseUrl } : { ...DEFAULTS };
   } catch { return { ...DEFAULTS }; }
 }
 
@@ -133,8 +133,11 @@ export class ExportPane {
   private readonly issueList: HTMLElement;
   private readonly issueNote: HTMLElement;
   private ticket = 0;
-  private saved = false;
+  private source: string | null = null;
+  private held: Meta | null = null;
+  private given = false;
   private docName = '';
+  private fromVrm = false;
 
   constructor(host: HTMLElement, private readonly deps: ShellDeps, private readonly rig: RigController) {
     this.data = new ExportData(deps);
@@ -198,12 +201,11 @@ export class ExportPane {
     root.querySelectorAll<HTMLSelectElement>('[data-choice]').forEach((n) => this.choices.set(n.dataset.choice ?? '', n));
     root.querySelectorAll<HTMLButtonElement>('[data-flag]').forEach((n) => this.flags.set(n.dataset.flag ?? '', n));
     const licence = this.texts.get('licenseUrl');
-    if (licence) { licence.readOnly = true; this.meta.licenseUrl = DEFAULTS.licenseUrl as string; }
+    if (licence) licence.readOnly = true;
     this.run = q(root, '[data-act="export"]');
     this.out = q(root, '.frg-ws-exp-status');
     this.issueList = q(root, '.frg-ws-exp-issuelist');
     this.issueNote = q(root, '.frg-ws-exp-issuenote');
-    try { this.saved = localStorage.getItem(META_KEY) !== null; } catch { this.saved = false; }
 
     this.targets.addEventListener('click', (e) => {
       const node = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-key]');
@@ -217,11 +219,12 @@ export class ExportPane {
     }
     this.checkBtn.addEventListener('click', () => { void this.check(); });
     this.usdBtn.addEventListener('click', () => { void this.usdAction(); });
-    for (const [id, n] of this.texts) n.addEventListener('input', () => { this.meta[id] = n.value; this.keep(); });
-    for (const [id, n] of this.choices) n.addEventListener('change', () => { this.meta[id] = n.value; this.keep(); });
-    for (const [id, b] of this.flags) b.addEventListener('click', () => { this.meta[id] = this.meta[id] !== true; this.keep(); this.paint(); });
+    for (const [id, n] of this.texts) n.addEventListener('input', () => { this.keep(id, n.value); });
+    for (const [id, n] of this.choices) n.addEventListener('change', () => { this.keep(id, n.value); });
+    for (const [id, b] of this.flags) b.addEventListener('click', () => { this.keep(id, this.meta[id] !== true); this.paint(); });
     this.run.addEventListener('click', () => { void this.export(); });
 
+    deps.engine.onEngineChanged((e) => { if (/^file[._](new|import|open)$/.test(e.name)) this.source = null; });
     rig.onChange(() => this.paint());
     onLanguage(() => { applyLabels(host); this.paint(); });
     applyLabels(host);
@@ -271,19 +274,44 @@ export class ExportPane {
     try { localStorage.setItem(key, value); } catch { return; }
   }
 
-  private keep(): void {
-    try { localStorage.setItem(META_KEY, JSON.stringify(this.meta)); } catch { return; }
+  private keep(id: string, value: string | boolean): void {
+    this.meta[id] = value;
+    if (!this.given) this.store(META_KEY, JSON.stringify({ ...loadMeta(), [id]: value }));
   }
 
-  setSummaryName(name: string | null): void {
-    const base = name ? name.replace(/\.[^.]+$/, '') : '';
+  setSummary(doc: { name: string; source_format?: string | null } | null): void {
+    this.fromVrm = doc?.source_format === 'vrm';
+    const base = doc ? doc.name.replace(/\.[^.]+$/, '') : '';
     if (base && base !== this.docName) {
       this.docName = base;
-      this.meta.name = base;
-      this.keep();
-      this.paint();
+      if (!this.held) { this.meta.name = base; this.paint(); }
     }
     this.schedule();
+  }
+
+  private take(m: Record<string, unknown> | undefined, stored: boolean): void {
+    if (!m) return;
+    const source = stored ? JSON.stringify(m) : this.fromVrm ? 'vrm' : `:${this.docName}`;
+    if (source === this.source) return;
+    this.source = source;
+    const form: Meta = stored ? { ...DEFAULTS, version: '' } : this.fromVrm ? { ...DEFAULTS } : loadMeta();
+    if (stored) {
+      for (const k of Object.keys(DEFAULTS)) {
+        const v = m[k];
+        if (k === 'authors' && Array.isArray(v)) form.authors = v.map(String).filter((x) => x !== 'Unknown').join(', ');
+        else if (typeof v === 'string' || typeof v === 'boolean') form[k] = v;
+      }
+    } else form.name = this.docName;
+    this.held = stored ? { ...form } : null;
+    this.given = stored || this.fromVrm;
+    this.meta = form;
+    for (const [id, n] of this.texts) if (n.value !== form[id]) n.value = String(form[id]);
+  }
+
+  private async syncMeta(mine: number): Promise<void> {
+    if (!this.data.caps.vrm || !this.rig.hasMesh || (this.source !== null && this.fmt !== 'vrm')) return;
+    const r = await this.data.vrm();
+    if (mine === this.ticket) this.take(r.meta, r.stored);
   }
 
   private checkable(): boolean {
@@ -299,6 +327,8 @@ export class ExportPane {
       this.checked = false;
       this.checking = false;
       this.paint();
+      try { await this.syncMeta(mine); } catch (err) { if (mine === this.ticket) this.status = message(err); }
+      if (mine === this.ticket) this.paint();
       return;
     }
     this.checking = true;
@@ -308,16 +338,9 @@ export class ExportPane {
         const r = await this.data.vrm();
         if (mine !== this.ticket) return;
         this.findings = r.findings;
-        const m = r.meta;
-        if (m && !this.saved) {
-          this.saved = true;
-          for (const k of Object.keys(DEFAULTS)) {
-            const v = m[k];
-            if (k === 'authors' && Array.isArray(v)) { const a = v.map(String).filter((x) => x !== 'Unknown'); this.meta.authors = a.join(', '); }
-            else if (typeof v === 'string' || typeof v === 'boolean') { if (k !== 'name' || !this.meta.name) this.meta[k] = v; }
-          }
-        }
+        this.take(r.meta, r.stored);
       } else {
+        await this.syncMeta(mine);
         const found = await this.data.check(p.id, this.options(p));
         if (mine !== this.ticket) return;
         this.findings = [...found].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
@@ -426,8 +449,11 @@ export class ExportPane {
     const m = this.meta;
     const authors = String(m.authors).split(',').map((s) => s.trim()).filter(Boolean);
     const out: Record<string, unknown> = {};
-    if (authors.length) out.authors = authors;
-    for (const k of Object.keys(DEFAULTS)) if (k !== 'authors' && (typeof m[k] === 'boolean' || String(m[k]).trim() !== '')) out[k] = m[k];
+    for (const k of Object.keys(DEFAULTS)) {
+      if (this.held && this.held[k] === m[k]) continue;
+      const value = k === 'authors' ? (authors.length ? authors : null) : typeof m[k] === 'boolean' || String(m[k]).trim() !== '' ? m[k] : null;
+      if (this.held || value !== null) out[k] = value;
+    }
     return out;
   }
 
@@ -438,7 +464,16 @@ export class ExportPane {
     try {
       const p = this.current();
       if (this.fmt === 'vrm') {
-        await this.deps.engine.call('vrm.meta.set', this.payload());
+        const now = await this.data.vrm();
+        this.take(now.meta, now.stored);
+        this.paint();
+        const form = { ...this.meta };
+        const fields = this.payload();
+        if (Object.keys(fields).length) {
+          const reply = await this.deps.engine.call<{ meta?: Record<string, unknown> }>('vrm.meta.set', fields);
+          this.source = JSON.stringify(reply.meta ?? null);
+          this.held = form;
+        }
         await this.check();
       }
       this.status = '';
