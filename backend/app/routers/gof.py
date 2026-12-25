@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import threading
@@ -76,9 +77,9 @@ def inbox() -> dict:
     for entry in objects if isinstance(objects, list) else []:
         if not isinstance(entry, dict) or not _meant_for_rig(entry):
             continue
-        sent = int(entry.get("sent") or 0)
+        sent = gof_return.whole(entry.get("sent"))
         present = (folder / entry["file"]).is_file()
-        items.append({**entry, "present": present, "imported": present and int(seen.get(entry["file"], -1)) >= sent})
+        items.append({**entry, "present": present, "imported": present and gof_return.whole(seen.get(entry["file"]), -1) >= sent})
     return {"folder": str(folder), "exists": folder.is_dir(), "entries": items}
 
 
@@ -185,7 +186,7 @@ def _take(file: str) -> dict:
     with _lock:
         seen = _json(_seen_path())
         entry = next((e for e in inbox()["entries"] if e["file"] == file), None)
-        seen[file] = int((entry or {}).get("sent") or time.time())
+        seen[file] = gof_return.whole((entry or {}).get("sent")) or int(time.time())
         _write_json(_seen_path(), seen)
     return {"file": file, "imported": True, "summary": reply.get("result")}
 
@@ -205,6 +206,15 @@ class Send(BaseModel):
 def _stem(name: str) -> str:
     stem = "".join(c if c.isascii() and c.isalnum() else "_" for c in name).strip("_")
     return stem or "FormRig"
+
+
+def _file_name(name: str, target: str, fmt: str, objects: list) -> str:
+    plain = f"{_stem(name)}_{target}.{fmt}"
+    taken = [o.get("label") or o.get("name") for o in objects if isinstance(o, dict) and str(o.get("file")).casefold() == plain.casefold()]
+    if not taken or name in taken:
+        return plain
+    mark = hashlib.sha256(name.encode("utf-8", "replace")).hexdigest()[:6]
+    return f"{_stem(name)}_{mark}_{target}.{fmt}"
 
 
 def _profile(profiles: list[dict], wanted: str) -> dict:
@@ -233,10 +243,10 @@ def _send(body: Send) -> dict:
     if "format" not in options and profile_id in {"blender", "maya"}:
         options["format"] = fmt
     fmt = options.get("format") or profile.get("format") or fmt
-    stem = _stem(body.name or info.get("name") or "FormRig")
+    name = body.name or info.get("name") or "FormRig"
     folder = send_folder()
     folder.mkdir(parents=True, exist_ok=True)
-    file = f"{stem}_{body.target}.{fmt}"
+    file = _file_name(name, body.target, fmt, outbox()["objects"])
     path = folder / file
     reply = engine.dispatch("export.run", {"profile": profile_id, "path": str(path), "options": options, "overwrite": True}, notify=False)
     if not reply.get("ok"):
@@ -252,7 +262,7 @@ def _send(body: Send) -> dict:
     joints = len((info.get("skeleton") or {}).get("joints") or [])
     entry = {
         "id": int(time.time() * 1000) % 100000000,
-        "name": info.get("name") or stem,
+        "name": info.get("name") or _stem(name),
         "file": file,
         "format": fmt,
         "target": body.target,
@@ -268,7 +278,9 @@ def _send(body: Send) -> dict:
         "joints": joints,
         "profile": profile_id,
     }
-    stamp = engine.dispatch("roundtrip.stamp", {}, notify=False)
+    if body.name:
+        entry["label"] = body.name
+    stamp =engine.dispatch("roundtrip.stamp", {}, notify=False)
     if stamp.get("ok"):
         entry["doc"] = stamp["result"].get("doc")
         entry["record"] = gof_return.write_record(entry, stamp["result"])

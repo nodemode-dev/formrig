@@ -12,7 +12,7 @@ File, Send to..., or the Send to block in the Export tab. Targets:
 | Unity | FBX | the Unity profile |
 | Unreal | FBX | the Unreal profile |
 
-Files go to `<data>/GoF` as `<stem>_<target>.<ext>`, so targets never overwrite each other. The gof.json file follows formsculpt's shape (`gof`, `app`, `version`, `up_axis`, `mm_per_unit`, `objects`) plus `skin`, `joints`, `profile` and `up` for each entry. The profile's check runs first; a profile with error findings writes nothing and says why. The window shows which of formcraft, formfabric and formsurface are running (a green dot) by asking their local health route; Blender, Unity, Unreal and Any show no dot.
+Files go to `<data>/GoF` as `<stem>_<target>.<ext>`, so targets never overwrite each other. The stem is the character's name with everything but English letters and digits as `_`. When another character already has that file, six letters and digits made from the name are added (`<stem>_<mark>_<target>.<ext>`), so two characters never share one file; sending a character again always replaces its own. The gof.json file follows formsculpt's shape (`gof`, `app`, `version`, `up_axis`, `mm_per_unit`, `objects`) plus `skin`, `joints`, `profile` and `up` for each entry. The profile's check runs first; a profile with error findings writes nothing and says why. The window shows which of formcraft, formfabric and formsurface are running (a green dot) by asking their local health route; Blender, Unity, Unreal and Any show no dot.
 
 ## Receive
 
