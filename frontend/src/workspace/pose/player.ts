@@ -24,6 +24,7 @@ export class Player {
   private mixer: THREE.AnimationMixer | null = null;
   private action: THREE.AnimationAction | null = null;
   private last = 0;
+  private chosen = -1;
   private onLive: (pos: Float32Array | null) => void = () => undefined;
   private onChange: () => void = () => undefined;
 
@@ -33,7 +34,11 @@ export class Player {
   }
 
   get index(): number {
-    return this.state.clip === null ? -1 : this.clips.findIndex((c) => c.name === this.state.clip);
+    return this.state.clip === null ? -1 : this.chosen;
+  }
+
+  private find(name: string, at: number): number {
+    return [at, at - 1].find((i) => this.clips[i]?.name === name) ?? this.clips.findIndex((c) => c.name === name);
   }
 
   get duration(): number {
@@ -52,7 +57,7 @@ export class Player {
     this.mixer = root && clips.length ? new THREE.AnimationMixer(root) : null;
     const want = this.pending ?? this.state.clip;
     const keepTime = this.pending === null;
-    const index = want === null ? -1 : clips.findIndex((c) => c.name === want);
+    const index = want === null ? -1 : this.find(want, this.pending === null ? this.chosen : -1);
     if (index < 0) {
       this.state.clip = null;
       this.state.playing = false;
@@ -85,6 +90,7 @@ export class Player {
     action.enabled = true;
     action.play();
     this.action = action;
+    this.chosen = index;
     this.state.clip = clip.name;
     this.state.time = Math.min(Math.max(0, this.state.time), clip.duration);
     this.apply();
@@ -103,8 +109,8 @@ export class Player {
     this.onChange();
   }
 
-  request(name: string): boolean {
-    const index = this.clips.findIndex((c) => c.name === name);
+  request(name: string, at = -1): boolean {
+    const index = this.find(name, at);
     if (index < 0) { this.pending = name; return false; }
     this.select(index, true);
     return true;

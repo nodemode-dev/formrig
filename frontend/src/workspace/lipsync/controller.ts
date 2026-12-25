@@ -280,7 +280,7 @@ export class LipsyncController {
   playTrack(clip: number): void {
     const c = this.clips.find((r) => r.index === clip);
     if (!c) return;
-    this.strip.player.request(c.name);
+    this.strip.player.request(c.name, clip);
     this.redraw();
   }
 

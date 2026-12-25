@@ -256,10 +256,11 @@ export class MotionController {
   async loop(): Promise<void> {
     if (!this.hasDoc || !this.has('motion.loop')) return;
     const current = this.strip.player.state.clip;
+    const at = this.strip.player.index;
     if (!current) { this.fail(t('No clips yet')); return; }
     await this.guard('Loop', async () => {
       const rows = await this.docClips();
-      const row = rows.find((c) => c.name === current);
+      const row = rows.find((c) => c.index === at && c.name === current) ?? rows.find((c) => c.name === current);
       if (!row) throw new Error(t('No clips yet'));
       const before = await this.names();
       const args: Record<string, unknown> = { clip: row.index };

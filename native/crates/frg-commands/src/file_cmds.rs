@@ -65,6 +65,7 @@ fn import(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         return Err(CommandError::new("not_found", format!("{path} does not exist")));
     }
     let mut doc = frg_io::import_file(&path).map_err(|e| CommandError::new("import_failed", e))?;
+    crate::anim_cmds::separate_names(&mut doc);
     doc.dirty = true;
     s.replace("Import", doc);
     s.weight_clip = None;
