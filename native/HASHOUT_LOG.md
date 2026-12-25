@@ -2,6 +2,13 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · glTF material settings (frg-io gltf_in.rs, gltf_out.rs, vrm.rs, frg-gameexport)
+
+- Alpha mode and cutoff, two-sided, metallic, roughness, normal scale and occlusion strength are read into `Material` and written as they are by GLB, glTF, VRM, the project scene and the game export. A material read from FBX keeps the defaults 0 and 0.8, one-sided, and `AlphaMode::Auto`, which writes BLEND below full alpha as before. Projects saved earlier hold those same values in their scene, so they open and export as they did.
+- Metallic and roughness fall back to 0 and 0.8 in two cases, because glTF's own default of 1 would turn the surface into metal: the metallic-roughness image could not be read, or the material is shaded by `KHR_materials_unlit` or `KHR_materials_pbrSpecularGlossiness`, which FormRig does not hold, and names no metallic factor.
+- VRM 0.x names a render queue per material: 2000 opaque, 2450 cut-out, 3000 blended.
+- FBX has no slot for cut-out, two-sided, metallic and roughness, so FBX files are the same as before. USD takes metallic and roughness from the exported GLB by itself.
+
 ## v0.23.2 · 2026-12-25 · the pin moves to form3d 0.17.3
 
 - `native/form3d.json` is a byte copy of the packed record (`form3d-0.17.3.json`; archive 6,574,080 bytes, 360 files, SHA-256 `8754b3d7`), unpacked to `vendor/form3d-0.17.3/` by `setup/form3d.py`; the 16 path dependencies in `native/Cargo.toml` follow. Nine pack crates change their version in `native/Cargo.lock`; no crates.io package is added or removed. The versions between 0.14.0 and 0.17.3 were never pinned here.
@@ -37,7 +44,7 @@ Living context for the Rust engine. What would be comments in the crates lives h
 - Rotation and position channels keep their own times until the track is built. With equal times the values go in untouched; otherwise the track takes the sorted union of both lists (times closer than a microsecond are one) and each channel is sampled there, slerp and lerp as the player does. `Track` still holds one list of times.
 - STEP has no counterpart in a clip, so each value is repeated 0.1 ms before the next key, only where the value changes, for rotation, position, scale and morph weights. Saved and exported files write these keys as LINEAR and look the same.
 - File names in a `.gltf` are percent-decoded to UTF-8 before the folder checks. When the decoded name does not exist and the written one does, the written one is used, so files whose names really hold a percent sign still open.
-- `Material` lives in form3d and has no fields for alpha mode, cutoff, two-sided and the metallic and roughness factors. Until it has, one import warning names what is dropped and on which materials. Files FormRig wrote itself give no warning.
+- An import warning for dropped material settings was written for this version and taken out again before the release, because form3d 0.17.3 can hold them (entry above).
 
 ## v0.23.2 · 2026-12-25 · clips, layers, locks and names follow joint edits (frg-commands follow.rs, rig_cmds.rs)
 

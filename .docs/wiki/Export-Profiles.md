@@ -14,7 +14,7 @@ The Export tab writes the document for a target. A profile sets names, axes, uni
 
 Textures are kept. Base colour, normal, emissive, occlusion and metallic-roughness images are read from GLB, glTF, VRM and FBX files, stored in the project, and written back by GLB, glTF and VRM. FBX writes base colour, normal and emissive images; occlusion and metallic-roughness have no portable FBX slot and are listed as left out. The Textures choice for FBX is Beside the file (default: copies in a `NAME.textures` folder with relative paths), In the file (embedded, binary FBX only) or Leave out.
 
-Other material settings of a GLB, glTF or VRM file are not kept: cut-out and texture-driven blended transparency, two-sided faces, and the metallic and roughness values. A notice after the import names the materials this concerns, and agents read the same sentence in the warnings of `doc.summary`. Keep the original file and set these again in the target program.
+The material settings of a GLB, glTF or VRM file are kept too: opaque, cut-out (with its cutoff) or blended transparency, two-sided faces, the metallic and roughness values, and the strength of the normal and occlusion images. They are stored in the project and written back by GLB, glTF, VRM and the game export. FBX has no place for them. Shading beyond glTF's basic material, such as clear coat, sheen, unlit or MToon, is not kept.
 
 ## Profiles
 

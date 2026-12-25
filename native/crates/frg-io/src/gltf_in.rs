@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use frg_core::{Clip, Document, Joint, Material, Mesh, Morph, Node, Skeleton, SkinSet, Track};
+use frg_core::{AlphaMode, Clip, Document, Joint, Material, Mesh, Morph, Node, Skeleton, SkinSet, Track};
 
 #[path = "vrm_in.rs"]
 mod vrm_in;
@@ -131,41 +131,23 @@ fn flat(m: [[f32; 4]; 4]) -> [f32; 16] {
     out
 }
 
-fn specular_textures(bytes: &[u8]) -> Vec<Option<usize>> {
+fn raw_materials(bytes: &[u8]) -> Vec<serde_json::Value> {
     let json: Vec<u8> = match gltf::Glb::from_slice(bytes) {
         Ok(g) => g.json.to_vec(),
         Err(_) => bytes.to_vec(),
     };
-    let Ok(root) = serde_json::from_slice::<serde_json::Value>(&json) else { return Vec::new() };
-    root["materials"].as_array().map_or(Vec::new(), |list| list.iter().map(|m| m["extensions"]["KHR_materials_specular"]["specularColorTexture"]["index"].as_u64().map(|i| i as usize)).collect())
+    let Ok(mut root) = serde_json::from_slice::<serde_json::Value>(&json) else { return Vec::new() };
+    root.get_mut("materials").and_then(serde_json::Value::as_array_mut).map(std::mem::take).unwrap_or_default()
 }
 
-fn material_losses(src: &gltf::Document) -> Option<String> {
-    let mut lost: [(&str, Vec<String>); 4] = [("cut-out transparency", Vec::new()), ("blended transparency", Vec::new()), ("two-sided faces", Vec::new()), ("metallic and roughness values", Vec::new())];
-    for m in src.materials() {
-        let Some(index) = m.index() else { continue };
-        let pbr = m.pbr_metallic_roughness();
-        let kept = if pbr.metallic_roughness_texture().is_some() { (1.0, 1.0) } else { (0.0, 0.8) };
-        let mode = m.alpha_mode();
-        let found = [
-            mode == gltf::material::AlphaMode::Mask,
-            mode == gltf::material::AlphaMode::Blend && pbr.base_color_factor()[3] >= 1.0,
-            m.double_sided(),
-            (pbr.metallic_factor() - kept.0).abs() > 1e-3 || (pbr.roughness_factor() - kept.1).abs() > 1e-3,
-        ];
-        for (slot, _) in lost.iter_mut().zip(found).filter(|(_, hit)| *hit) {
-            slot.1.push(m.name().map_or_else(|| format!("material {}", index + 1), str::to_string));
-        }
+fn metal_and_roughness(pbr: &gltf::material::PbrMetallicRoughness, raw: Option<&serde_json::Value>, texture: Option<usize>) -> (f32, f32) {
+    let other_shading = raw.is_some_and(|m| m["pbrMetallicRoughness"]["metallicFactor"].is_null() && ["KHR_materials_unlit", "KHR_materials_pbrSpecularGlossiness"].iter().any(|k| m["extensions"].get(k).is_some()));
+    let texture_lost = pbr.metallic_roughness_texture().is_some() && texture.is_none();
+    if other_shading || texture_lost {
+        let plain = Material::default();
+        return (plain.metallic, plain.roughness);
     }
-    let parts: Vec<String> = lost
-        .iter()
-        .filter(|(_, names)| !names.is_empty())
-        .map(|(what, names)| match names.len() {
-            0..=3 => format!("{what} ({})", names.join(", ")),
-            n => format!("{what} ({} and {} more)", names[..3].join(", "), n - 3),
-        })
-        .collect();
-    (!parts.is_empty()).then(|| format!("some material settings are not kept: {}; saved projects and exports hold the defaults instead", parts.join("; ")))
+    (pbr.metallic_factor().clamp(0.0, 1.0), pbr.roughness_factor().clamp(0.0, 1.0))
 }
 
 fn stepped<T: Clone + PartialEq>(step: bool, (times, values): Channel<T>) -> Channel<T> {
@@ -230,17 +212,39 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         image_slot.insert(key, slot);
         slot
     };
-    let specular = specular_textures(bytes);
-    doc.warnings.extend(material_losses(src));
+    let raw = raw_materials(bytes);
     for m in src.materials() {
+        let raw = m.index().and_then(|i| raw.get(i));
         let pbr = m.pbr_metallic_roughness();
         let base_tex = pick(&mut doc, pbr.base_color_texture().map(|t| t.texture()));
         let metal_rough_tex = pick(&mut doc, pbr.metallic_roughness_texture().map(|t| t.texture()));
         let normal_tex = pick(&mut doc, m.normal_texture().map(|t| t.texture()));
         let emissive_tex = pick(&mut doc, m.emissive_texture().map(|t| t.texture()));
         let occlusion_tex = pick(&mut doc, m.occlusion_texture().map(|t| t.texture()));
-        let specular_color_tex = specular.get(m.index().unwrap_or(usize::MAX)).copied().flatten().and_then(|t| pick(&mut doc, src.textures().nth(t)));
-        doc.materials.push(Material { name: m.name().unwrap_or("").to_string(), base_color: pbr.base_color_factor(), emissive: m.emissive_factor(), base_tex, normal_tex, emissive_tex, occlusion_tex, metal_rough_tex, specular_color_tex, ..Material::default() });
+        let specular_color_tex = raw.and_then(|r| r["extensions"]["KHR_materials_specular"]["specularColorTexture"]["index"].as_u64()).and_then(|t| pick(&mut doc, src.textures().nth(t as usize)));
+        let (metallic, roughness) = metal_and_roughness(&pbr, raw, metal_rough_tex);
+        doc.materials.push(Material {
+            name: m.name().unwrap_or("").to_string(),
+            base_color: pbr.base_color_factor(),
+            emissive: m.emissive_factor(),
+            base_tex,
+            normal_tex,
+            emissive_tex,
+            occlusion_tex,
+            metal_rough_tex,
+            specular_color_tex,
+            metallic,
+            roughness,
+            normal_scale: m.normal_texture().map_or(1.0, |t| t.scale()),
+            occlusion_strength: m.occlusion_texture().map_or(1.0, |t| t.strength().clamp(0.0, 1.0)),
+            alpha_mode: match m.alpha_mode() {
+                gltf::material::AlphaMode::Opaque => AlphaMode::Opaque,
+                gltf::material::AlphaMode::Mask => AlphaMode::Mask,
+                gltf::material::AlphaMode::Blend => AlphaMode::Blend,
+            },
+            alpha_cutoff: m.alpha_cutoff().unwrap_or(0.5).max(0.0),
+            double_sided: m.double_sided(),
+        });
     }
     for image in src.images() {
         if !image_slot.contains_key(&image.index()) {

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use form3d_export::{Character, ClipFrames, Joint, Part, Surface};
-use frg_core::Document;
+use frg_core::{AlphaMode, Document};
 use glam::{Mat4, Vec3};
 
 pub struct Source {
@@ -71,14 +71,13 @@ fn parents_first(parents: &[Option<usize>]) -> Result<Vec<usize>, String> {
 fn surface_of(doc: &Document, i: usize) -> Surface {
     let m = &doc.materials[i];
     let name = if m.name.trim().is_empty() { format!("material {i}") } else { m.name.clone() };
-    let mut s = Surface::plain(&name, [m.base_color[0], m.base_color[1], m.base_color[2]], 0.8);
+    let mut s = Surface::plain(&name, [m.base_color[0], m.base_color[1], m.base_color[2]], m.roughness);
     s.base_color[3] = m.base_color[3];
     s.emissive = m.emissive;
-    s.blend = m.base_color[3] < 0.999;
-    if m.metal_rough_tex.is_some() {
-        s.metallic = 1.0;
-        s.roughness = 1.0;
-    }
+    s.metallic = m.metallic;
+    s.double_sided = m.double_sided;
+    s.blend = m.alpha_mode == AlphaMode::Blend || (m.alpha_mode == AlphaMode::Auto && m.base_color[3] < 0.999);
+    s.alpha_cutoff = (m.alpha_mode == AlphaMode::Mask).then_some(m.alpha_cutoff);
     s
 }
 

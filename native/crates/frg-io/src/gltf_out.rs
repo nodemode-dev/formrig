@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use frg_core::Document;
+use frg_core::{AlphaMode, Document, Material};
 use serde_json::{json, Map, Value};
 
 const F32: u32 = 5126;
@@ -8,6 +8,14 @@ const U16: u32 = 5123;
 const U32: u32 = 5125;
 const ARRAY: u32 = 34962;
 const ELEMENTS: u32 = 34963;
+
+pub(crate) fn alpha_mode(m: &Material) -> AlphaMode {
+    match m.alpha_mode {
+        AlphaMode::Auto if m.base_color[3] < 1.0 => AlphaMode::Blend,
+        AlphaMode::Auto => AlphaMode::Opaque,
+        chosen => chosen,
+    }
+}
 
 #[derive(Default)]
 struct Builder {
@@ -227,22 +235,34 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
             .materials
             .iter()
             .map(|m| {
-                let mut v = json!({"name": m.name, "pbrMetallicRoughness": {"baseColorFactor": m.base_color, "metallicFactor": 0.0, "roughnessFactor": 0.8}});
-                if m.base_color[3] < 1.0 {
-                    v["alphaMode"] = json!("BLEND");
+                let mut v = json!({"name": m.name, "pbrMetallicRoughness": {"baseColorFactor": m.base_color, "metallicFactor": m.metallic, "roughnessFactor": m.roughness}});
+                match alpha_mode(m) {
+                    AlphaMode::Mask => {
+                        v["alphaMode"] = json!("MASK");
+                        v["alphaCutoff"] = json!(m.alpha_cutoff);
+                    }
+                    AlphaMode::Blend => v["alphaMode"] = json!("BLEND"),
+                    AlphaMode::Auto | AlphaMode::Opaque => {}
+                }
+                if m.double_sided {
+                    v["doubleSided"] = json!(true);
                 }
                 if let Some(t) = live(m.base_tex) {
                     v["pbrMetallicRoughness"]["baseColorTexture"] = t;
                 }
                 if let Some(t) = live(m.metal_rough_tex) {
                     v["pbrMetallicRoughness"]["metallicRoughnessTexture"] = t;
-                    v["pbrMetallicRoughness"]["metallicFactor"] = json!(1.0);
-                    v["pbrMetallicRoughness"]["roughnessFactor"] = json!(1.0);
                 }
-                if let Some(t) = live(m.normal_tex) {
+                if let Some(mut t) = live(m.normal_tex) {
+                    if m.normal_scale != 1.0 {
+                        t["scale"] = json!(m.normal_scale);
+                    }
                     v["normalTexture"] = t;
                 }
-                if let Some(t) = live(m.occlusion_tex) {
+                if let Some(mut t) = live(m.occlusion_tex) {
+                    if m.occlusion_strength != 1.0 {
+                        t["strength"] = json!(m.occlusion_strength);
+                    }
                     v["occlusionTexture"] = t;
                 }
                 if let Some(t) = live(m.emissive_tex) {
