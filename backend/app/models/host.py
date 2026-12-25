@@ -29,7 +29,7 @@ class Cancelled(Exception):
 
 
 def _env(adapter: mf.Adapter) -> dict:
-    env = {k: v for k, v in os.environ.items() if k not in ("FRG_WINDOW_TOKEN",)}
+    env = {k: v for k, v in registry.child_env().items() if k not in ("FRG_WINDOW_TOKEN",)}
     root = installer.folder(adapter.id)
     env.update(
         {

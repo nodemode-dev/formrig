@@ -163,12 +163,23 @@ def venv_python(addon_id: str) -> Path:
     return base / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+def child_env(extra: dict | None = None) -> dict:
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        for name in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+            env.pop(name, None)
+            original = env.pop(name + "_ORIG", None)
+            if original is not None:
+                env[name] = original
+    return {**env, **(extra or {})}
+
+
 def make_venv(addon_id: str) -> Path:
     base = addon_dir(addon_id) / "venv"
     if base.exists():
         shutil.rmtree(base, ignore_errors=True)
     base.parent.mkdir(parents=True, exist_ok=True)
-    done = subprocess.run([host_python(), "-m", "venv", str(base)], capture_output=True, text=True)
+    done = subprocess.run([host_python(), "-m", "venv", str(base)], capture_output=True, text=True, env=child_env())
     python = venv_python(addon_id)
     if done.returncode != 0 or not python.is_file():
         raise AddonError("the add-on environment could not be created: " + (done.stderr.strip()[-200:] or "no python found"))
@@ -198,7 +209,7 @@ def pip_install(addon_id: str, requirements: list[str], progress: Progress, low:
     outbound.require("download packages for this add-on")
     python = venv_python(addon_id)
     command = [str(python), "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "--only-binary", ":all:", *flags, *requirements]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=child_env())
     tail: list[str] = []
     seen = 0
     assert process.stdout is not None

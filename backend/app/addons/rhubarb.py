@@ -109,7 +109,7 @@ def _find_exe(base: Path) -> Path:
 
 
 def _version_of(exe: Path) -> str:
-    done = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=60)
+    done = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=60, env=registry.child_env())
     found = _VERSION.search(done.stdout + done.stderr)
     if done.returncode != 0 or found is None:
         raise AddonError("the installed program did not report a version: " + (done.stderr.strip()[-200:] or "no output"))
@@ -199,7 +199,7 @@ def analyze(audio: Path, dialog: str | None = None, recognizer: str = "pocketSph
             dialog_file.write_text(dialog, encoding="utf-8")
         line = command(exe, audio, dialog_file, recognizer, extended)
         try:
-            done = subprocess.run(line, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+            done = subprocess.run(line, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900, env=registry.child_env())
         except subprocess.TimeoutExpired as e:
             raise AddonError("Rhubarb took longer than 15 minutes") from e
         if done.returncode != 0:
