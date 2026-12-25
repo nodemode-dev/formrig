@@ -2,6 +2,11 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · FBX turns between sparse keys (frg-io fbx_out.rs)
+
+- FBX rotation curves are Euler angles with straight lines between keys, which is another path than the player's slerp. `turn_keys` adds slerped keys on the clip's frame grid where two keys turn by more than 5 degrees and lie at least one and a half frames apart. Dense clips keep their keys, and a 30 fps clip gives the same bytes as before.
+- Long spans take every n-th frame so that a span never gets more than about one key per degree. Position and scale curves are straight lines in both and stay as they are.
+
 ## v0.23.2 · 2026-12-25 · FBX skins are placed by the bind pose (frg-io fbx.rs)
 
 - ufbx's `geometry_to_world` uses the bone's current transform, while the joints use the inverse of `bind_to_world`, so a file saved on a posed frame had the first bone's pose applied twice. Vertices now go through the bind matrix the joint was made from times `geometry_to_bone`.
