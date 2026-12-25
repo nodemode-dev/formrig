@@ -248,6 +248,7 @@ pub fn apply(doc: &mut Document, input: &Input, order: &[usize]) -> Result<Appli
     }
     attach(doc, &input.joints, order);
     doc.skin_locks.clear();
+    doc.ext.remove("paint_layers");
     doc.rig.stage = Stage::Skeleton;
     doc.rig.provisional_skin = false;
     let mut warnings = Vec::new();

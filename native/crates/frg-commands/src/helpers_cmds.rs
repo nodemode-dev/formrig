@@ -2,7 +2,7 @@ use frg_helpers::{Options, Tune};
 use serde_json::{json, Value};
 
 use crate::doc_cmds::summary_of;
-use crate::{no_args, Command, CommandError, Group, Session, READ, WRITE};
+use crate::{follow, no_args, Command, CommandError, Group, Session, READ, WRITE};
 
 fn bad(m: impl Into<String>) -> CommandError {
     CommandError::new("bad_args", m)
@@ -145,7 +145,7 @@ fn add(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let before = if a.get("protect_rom").and_then(Value::as_bool).unwrap_or(true) { rom_of(&s.doc) } else { None };
     let mut left_out: Vec<&str> = Vec::new();
     let mut after = None;
-    let (doc, report) = loop {
+    let (mut doc, report) = loop {
         let mut doc = s.doc.clone();
         let report = frg_helpers::add(&mut doc, &options).map_err(|m| CommandError::new("helpers_failed", m))?;
         let Some(b) = before else { break (doc, report) };
@@ -163,6 +163,7 @@ fn add(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
             break (doc, report);
         }
     };
+    follow::layers(&s.doc, &mut doc);
     s.replace("Add helpers", doc);
     let mut out = summary_of(s);
     out["helpers"] = report;
@@ -186,6 +187,7 @@ fn remove(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let mut doc = s.doc.clone();
     let report = frg_helpers::remove(&mut doc, kind).map_err(|m| CommandError::new("helpers_failed", m))?;
     if report.get("removed").and_then(Value::as_u64).unwrap_or(0) > 0 {
+        follow::layers(&s.doc, &mut doc);
         s.replace("Remove helpers", doc);
     }
     let mut out = summary_of(s);

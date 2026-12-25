@@ -6,7 +6,7 @@ use frg_spring::{Opts, Overrides, SetChain, Shape};
 use glam::Mat4;
 use serde_json::{json, Value};
 
-use crate::{no_args, Command, CommandError, Group, Session, READ, SET, WRITE};
+use crate::{follow, no_args, Command, CommandError, Group, Session, READ, SET, WRITE};
 
 fn bad(m: impl Into<String>) -> CommandError {
     CommandError::new("bad_args", m)
@@ -77,6 +77,7 @@ fn schema_with(extra: Value, required: &[&str]) -> Value {
 fn mutate(s: &mut Session, label: &str, f: impl FnOnce(&mut Document) -> Result<Value, String>) -> Result<Value, CommandError> {
     let mut doc = s.doc.clone();
     let mut out = f(&mut doc).map_err(failed)?;
+    follow::layers(&s.doc, &mut doc);
     s.replace(label, doc);
     out["epoch"] = json!(s.epoch);
     Ok(out)

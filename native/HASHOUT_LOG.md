@@ -2,6 +2,15 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · clips, layers, locks and names follow joint edits (frg-commands follow.rs, rig_cmds.rs)
+
+- The form3d joint edits change the skeleton and `mesh.skin` only. `follow.rs` compares the document before and after a command and brings the rest along, so the pinned crates stay as they are.
+- Clips: a key is an absolute local rotation, so with P the rest turn of the parent and W the rest turn of the joint the new key is `P'^-1 P q W^-1 W'`. That keeps the turn against the parent's motion, in world axes, relative to rest. Positions keep their offset from rest, `t' = rest' + L (t - rest)` with L from the parents' matrices, so Move joint on the hips shifts the whole clip with it. Scale keys keep their ratio to the rest scale, turned into the new axes. Joints whose rest did not change are not touched. It runs after move, mirror, reparent, remove, roll and build. After Reparent and Remove a joint therefore follows its new parent; the world path of the old one is not baked in.
+- Paint layers hold joint numbers. Base, layer rows and `replace_set` are renumbered with a removed joint going to its nearest kept ancestor, as `joint_remove` does with the skin; locks on a removed joint are dropped. `skin_hash`, `pack` and `unpack` repeat the private format of `frg-weights` `layers.rs` and must move with it. The stored hash is refreshed only when it matched before and the skin differs by the renumbering alone; otherwise the pack decides as before.
+- Helpers, spring, jiggle and face commands also drop joints, so they call `follow::layers` too; that one pairs joints by name.
+- `rig.build` and `ai.apply` make a new skeleton: paint layers go, and `rig.build` now clears the joint locks as `ai.apply` did.
+- Rename and Add refuse a name another joint has, since everything outside the skeleton refers to joints by name. When an imported file already holds two joints of one name, only the first one owns the clip tracks, so renaming the second leaves them alone.
+
 ## v0.23.2 · 2026-12-25 · a rename reaches every place that names a joint (frg-convert)
 
 - `rename_references` is the one step that follows a joint rename: rotation, position and scale tracks, the general key list over `doc.ext`, and three places by path, because their keys (`left`, `right`, `head`, `body`, `rod`) are ordinary words elsewhere: `control.eyes`, `control.pistons`, `control.limbs[].settings.up_object` and `up_object_end`, and every string under `retarget.chains`. An `up_object` that names a control is left alone: joints are looked up first, as the solver does.

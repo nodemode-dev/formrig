@@ -2,7 +2,7 @@ use frg_core::Document;
 use serde_json::{json, Value};
 
 use crate::doc_cmds::summary_of;
-use crate::{no_args, Command, CommandError, Group, Session, READ, SET, WRITE};
+use crate::{follow, no_args, Command, CommandError, Group, Session, READ, SET, WRITE};
 
 fn bad(m: impl Into<String>) -> CommandError {
     CommandError::new("bad_args", m)
@@ -137,6 +137,7 @@ fn build(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let opts = options_of(a)?;
     let mut doc = s.doc.clone();
     let report = frg_face::build_with(&mut doc, tier, &opts).map_err(failed_mouth)?;
+    follow::layers(&s.doc, &mut doc);
     s.replace("Build face rig", doc);
     let mut out = summary_of(s);
     out["face"] = report;
@@ -146,6 +147,7 @@ fn build(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
 fn remove(s: &mut Session, _: &Value) -> Result<Value, CommandError> {
     let mut doc = s.doc.clone();
     let report = frg_face::remove(&mut doc).map_err(failed)?;
+    follow::layers(&s.doc, &mut doc);
     s.replace("Remove face rig", doc);
     let mut out = summary_of(s);
     out["face"] = report;
