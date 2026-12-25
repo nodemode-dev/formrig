@@ -2,6 +2,11 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · FBX skins are placed by the bind pose (frg-io fbx.rs)
+
+- ufbx's `geometry_to_world` uses the bone's current transform, while the joints use the inverse of `bind_to_world`, so a file saved on a posed frame had the first bone's pose applied twice. Vertices now go through the bind matrix the joint was made from times `geometry_to_bone`.
+- The bind matrix is the one of the first cluster that named the bone (`bind_of`), not the mesh's own `bind_to_world`: meshes of one character can store different bind matrices for a bone, and the joint has only one inverse bind. In a file saved in its bind pose the result is the same as before.
+
 ## v0.23.2 · 2026-12-25 · glTF keys, file names and material losses (frg-io gltf_in.rs)
 
 - Rotation and position channels keep their own times until the track is built. With equal times the values go in untouched; otherwise the track takes the sorted union of both lists (times closer than a microsecond are one) and each channel is sampled there, slerp and lerp as the player does. `Track` still holds one list of times.

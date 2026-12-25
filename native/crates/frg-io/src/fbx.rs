@@ -125,11 +125,13 @@ pub fn read(path: &str) -> Result<Document, String> {
         joint_of.insert(node.element.typed_id, joints.len());
         joints.push(Joint { name: node.element.name.to_string(), node: at[&node.element.typed_id], parent: None, inverse_bind });
     };
+    let mut bind_of: HashMap<u32, ufbx::Matrix> = HashMap::new();
     for node in &nodes {
         let Some(mesh) = node.mesh.as_ref() else { continue };
         let Some(deformer) = mesh.skin_deformers.first() else { continue };
         for cluster in deformer.clusters.iter() {
             if let Some(bone) = cluster.bone_node.as_ref() {
+                bind_of.entry(bone.element.typed_id).or_insert(cluster.bind_to_world);
                 add_joint(bone, flat(&ufbx::matrix_invert(&cluster.bind_to_world)), &mut joints, &mut joint_of);
             }
         }
@@ -168,7 +170,7 @@ pub fn read(path: &str) -> Result<Document, String> {
         let me = at[&node.element.typed_id];
         let deformer = mesh.skin_deformers.first().filter(|d| !d.clusters.is_empty());
         let to_space = match deformer.and_then(|d| d.clusters.first()) {
-            Some(c) => c.geometry_to_world,
+            Some(c) => ufbx::matrix_mul(c.bone_node.as_ref().and_then(|b| bind_of.get(&b.element.typed_id)).unwrap_or(&c.bind_to_world), &c.geometry_to_bone),
             None => node.geometry_to_node,
         };
 
