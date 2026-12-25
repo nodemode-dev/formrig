@@ -2,6 +2,13 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · glTF keys, file names and material losses (frg-io gltf_in.rs)
+
+- Rotation and position channels keep their own times until the track is built. With equal times the values go in untouched; otherwise the track takes the sorted union of both lists (times closer than a microsecond are one) and each channel is sampled there, slerp and lerp as the player does. `Track` still holds one list of times.
+- STEP has no counterpart in a clip, so each value is repeated 0.1 ms before the next key, only where the value changes, for rotation, position, scale and morph weights. Saved and exported files write these keys as LINEAR and look the same.
+- File names in a `.gltf` are percent-decoded to UTF-8 before the folder checks. When the decoded name does not exist and the written one does, the written one is used, so files whose names really hold a percent sign still open.
+- `Material` lives in form3d and has no fields for alpha mode, cutoff, two-sided and the metallic and roughness factors. Until it has, one import warning names what is dropped and on which materials. Files FormRig wrote itself give no warning.
+
 ## v0.23.2 · 2026-12-25 · clips, layers, locks and names follow joint edits (frg-commands follow.rs, rig_cmds.rs)
 
 - The form3d joint edits change the skeleton and `mesh.skin` only. `follow.rs` compares the document before and after a command and brings the rest along, so the pinned crates stay as they are.

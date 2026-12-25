@@ -6,24 +6,50 @@ use frg_core::{Clip, Document, Joint, Material, Mesh, Morph, Node, Skeleton, Ski
 #[path = "vrm_in.rs"]
 mod vrm_in;
 
-type Keys =(Vec<f32>, Vec<[f32; 4]>, Vec<[f32; 3]>);
+type Channel<T> = (Vec<f32>, Vec<T>);
+type Keys = (Channel<[f32; 4]>, Channel<[f32; 3]>);
 
+const HOLD: f32 = 1e-4;
 const MAX_DATA_URI: usize = 256 << 20;
 const MAX_BUFFER: u64 = 512 << 20;
 const MAX_TOTAL: u64 = 1 << 30;
 
+fn unescaped(uri: &str) -> String {
+    let raw = uri.as_bytes();
+    let digit = |at: usize| raw.get(at).and_then(|b| char::from(*b).to_digit(16)).map(|d| d as u8);
+    let mut out = Vec::with_capacity(raw.len());
+    let mut at = 0;
+    while at < raw.len() {
+        match (raw[at], digit(at + 1), digit(at + 2)) {
+            (b'%', Some(high), Some(low)) => {
+                out.push(high * 16 + low);
+                at += 3;
+            }
+            (other, _, _) => {
+                out.push(other);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| uri.to_string())
+}
+
+fn stays_inside(name: &str) -> bool {
+    let plain = !(name.is_empty() || name.contains(':') || name.contains('\\') || name.contains('\0') || name.starts_with('/'));
+    plain && Path::new(name).components().all(|c| matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir))
+}
+
 fn external(dir: &Path, uri: &str) -> Result<Vec<u8>, String> {
-    let name = uri.replace("%20", " ");
+    let mut name = unescaped(uri);
     let refuse = || format!("the glTF buffer URI {uri} is not a plain relative path inside the model folder");
-    if name.is_empty() || name.contains(':') || name.contains('\\') || name.contains('\0') || name.starts_with('/') {
+    if !stays_inside(&name) {
         return Err(refuse());
     }
-    let relative = Path::new(&name);
-    if relative.components().any(|c| !matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir)) {
-        return Err(refuse());
+    if name != uri && stays_inside(uri) && !dir.join(&name).exists() && dir.join(uri).is_file() {
+        name = uri.to_string();
     }
     let root = dir.canonicalize().map_err(|e| format!("could not resolve the model folder: {e}"))?;
-    let full = root.join(relative).canonicalize().map_err(|e| format!("could not read buffer {name}: {e}"))?;
+    let full = root.join(&name).canonicalize().map_err(|e| format!("could not read buffer {name}: {e}"))?;
     if !full.starts_with(&root) {
         return Err(refuse());
     }
@@ -114,6 +140,69 @@ fn specular_textures(bytes: &[u8]) -> Vec<Option<usize>> {
     root["materials"].as_array().map_or(Vec::new(), |list| list.iter().map(|m| m["extensions"]["KHR_materials_specular"]["specularColorTexture"]["index"].as_u64().map(|i| i as usize)).collect())
 }
 
+fn material_losses(src: &gltf::Document) -> Option<String> {
+    let mut lost: [(&str, Vec<String>); 4] = [("cut-out transparency", Vec::new()), ("blended transparency", Vec::new()), ("two-sided faces", Vec::new()), ("metallic and roughness values", Vec::new())];
+    for m in src.materials() {
+        let Some(index) = m.index() else { continue };
+        let pbr = m.pbr_metallic_roughness();
+        let kept = if pbr.metallic_roughness_texture().is_some() { (1.0, 1.0) } else { (0.0, 0.8) };
+        let mode = m.alpha_mode();
+        let found = [
+            mode == gltf::material::AlphaMode::Mask,
+            mode == gltf::material::AlphaMode::Blend && pbr.base_color_factor()[3] >= 1.0,
+            m.double_sided(),
+            (pbr.metallic_factor() - kept.0).abs() > 1e-3 || (pbr.roughness_factor() - kept.1).abs() > 1e-3,
+        ];
+        for (slot, _) in lost.iter_mut().zip(found).filter(|(_, hit)| *hit) {
+            slot.1.push(m.name().map_or_else(|| format!("material {}", index + 1), str::to_string));
+        }
+    }
+    let parts: Vec<String> = lost
+        .iter()
+        .filter(|(_, names)| !names.is_empty())
+        .map(|(what, names)| match names.len() {
+            0..=3 => format!("{what} ({})", names.join(", ")),
+            n => format!("{what} ({} and {} more)", names[..3].join(", "), n - 3),
+        })
+        .collect();
+    (!parts.is_empty()).then(|| format!("some material settings are not kept: {}; saved projects and exports hold the defaults instead", parts.join("; ")))
+}
+
+fn stepped<T: Clone + PartialEq>(step: bool, (times, values): Channel<T>) -> Channel<T> {
+    if !step {
+        return (times, values);
+    }
+    let mut out: Channel<T> = (Vec::with_capacity(times.len() * 2), Vec::with_capacity(times.len() * 2));
+    for (i, value) in values.iter().enumerate() {
+        out.0.push(times[i]);
+        out.1.push(value.clone());
+        if values.get(i + 1).is_some_and(|next| next != value) && times[i + 1] - HOLD > times[i] {
+            out.0.push(times[i + 1] - HOLD);
+            out.1.push(value.clone());
+        }
+    }
+    out
+}
+
+fn joined((turned, moved): Keys, rest: [f32; 4]) -> (Vec<f32>, Vec<[f32; 4]>, Vec<[f32; 3]>) {
+    if turned.0.is_empty() {
+        let rotations = vec![rest; moved.0.len()];
+        return (moved.0, rotations, moved.1);
+    }
+    if moved.0.is_empty() || moved.0 == turned.0 {
+        return (turned.0, turned.1, moved.1);
+    }
+    let mut times: Vec<f32> = turned.0.iter().chain(&moved.0).copied().collect();
+    times.sort_by(f32::total_cmp);
+    times.dedup_by(|b, a| *b - *a < 1e-6);
+    let still = vec![rest; moved.0.len()];
+    let turned = Track { times: turned.0, rotations: turned.1, ..Track::default() };
+    let moved = Track { times: moved.0, rotations: still, translations: moved.1, ..Track::default() };
+    let rotations = times.iter().map(|t| frg_anim::sample(&turned, *t).map_or(rest, |k| k.0.to_array())).collect();
+    let translations = times.iter().filter_map(|t| frg_anim::sample(&moved, *t)?.1).map(|p| p.to_array()).collect();
+    (times, rotations, translations)
+}
+
 pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
     let g = gltf::Gltf::from_slice(bytes).map_err(|e| format!("not a valid glTF file: {e}"))?;
     let buffers = load_buffers(&g, dir)?;
@@ -142,6 +231,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
         slot
     };
     let specular = specular_textures(bytes);
+    doc.warnings.extend(material_losses(src));
     for m in src.materials() {
         let pbr = m.pbr_metallic_roughness();
         let base_tex = pick(&mut doc, pbr.base_color_texture().map(|t| t.texture()));
@@ -292,6 +382,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
             let mut scaled: std::collections::BTreeMap<usize, (Vec<f32>, Vec<[f32; 3]>)> = std::collections::BTreeMap::new();
             for channel in anim.channels() {
                 let node = channel.target().node().index();
+                let step = channel.sampler().interpolation() == gltf::animation::Interpolation::Step;
                 if channel.target().property() == gltf::animation::Property::MorphTargetWeights {
                     let cubic = channel.sampler().interpolation() == gltf::animation::Interpolation::CubicSpline;
                     let reader = channel.reader(data);
@@ -301,7 +392,8 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                         if !times.is_empty() && all.len().is_multiple_of(times.len() * per) {
                             let count = all.len() / (times.len() * per);
                             let values: Vec<f32> = if cubic { (0..times.len()).flat_map(|k| all[(k * 3 + 1) * count..(k * 3 + 2) * count].to_vec()).collect() } else { all };
-                            weighted.push((node, times, values));
+                            let (times, values) = stepped(step && count > 0, (times, values.chunks(count.max(1)).map(<[f32]>::to_vec).collect()));
+                            weighted.push((node, times, values.concat()));
                         }
                     }
                     continue;
@@ -318,39 +410,32 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
                         let all: Vec<[f32; 4]> = r.into_f32().collect();
                         let values: Vec<[f32; 4]> = if cubic { all.iter().skip(1).step_by(3).copied().collect() } else { all };
                         if values.len() == times.len() {
-                            slot.0 = times;
-                            slot.1 = values;
+                            slot.0 = stepped(step, (times, values));
                         }
                     }
                     Some(gltf::animation::util::ReadOutputs::Translations(t)) if channel.target().property() == gltf::animation::Property::Translation => {
                         let all: Vec<[f32; 3]> = t.collect();
                         let values: Vec<[f32; 3]> = if cubic { all.iter().skip(1).step_by(3).copied().collect() } else { all };
                         if values.len() == times.len() {
-                            if slot.0.is_empty() {
-                                slot.0 = times;
-                            }
-                            slot.2 = values;
+                            slot.1 = stepped(step, (times, values));
                         }
                     }
                     Some(gltf::animation::util::ReadOutputs::Scales(sc)) if channel.target().property() == gltf::animation::Property::Scale => {
                         let all: Vec<[f32; 3]> = sc.collect();
                         let values: Vec<[f32; 3]> = if cubic { all.iter().skip(1).step_by(3).copied().collect() } else { all };
                         if values.len() == times.len() {
-                            scaled.insert(node, (times, values));
+                            scaled.insert(node, stepped(step, (times, values)));
                         }
                     }
                     _ => {}
                 }
             }
             let mut clip = Clip { name: anim.name().map_or_else(|| format!("Clip {}", ai + 1), str::to_string), source: "glTF".into(), fps: 30.0, ..Clip::default() };
-            for (node, (times, mut rotations, translations)) in found {
+            for (node, keys) in found {
+                let (times, rotations, translations) = joined(keys, doc.nodes[node].rotation);
                 if times.is_empty() {
                     continue;
                 }
-                if rotations.len() != times.len() {
-                    rotations = vec![doc.nodes[node].rotation; times.len()];
-                }
-                let translations = if translations.len() == times.len() { translations } else { Vec::new() };
                 clip.duration = clip.duration.max(times[times.len() - 1]);
                 clip.tracks.push(Track { joint: doc.nodes[node].name.clone(), times, rotations, translations });
             }
