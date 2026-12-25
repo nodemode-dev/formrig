@@ -459,7 +459,7 @@ export class ControlsController {
       return true;
     });
     if (ok) {
-      this.deps.toast(`${t('Keyed')} ${created || clips[existing]?.name} ·${Math.max(0, at).toFixed(2)} s`);
+      this.deps.toast(`${t('Keyed')} ${created || clips[existing]?.name} · ${Math.max(0, at).toFixed(2)} s`);
       if (created && p) p.request(created);
     }
   }
