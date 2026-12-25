@@ -705,3 +705,7 @@ Files: a file opened or shared from another app arrives as a full path in the da
 ## v0.23.2 · the unsaved changes question waits for the save (shell/file-commands.ts, app.ts)
 
 - `save`, `saveAs` and `saveTo` answer true only after `file.save` was accepted. A cancelled Save As dialog, a declined "Replace file" and a failed write answer false, and then nothing that would drop the document runs: New, Open, Import and closing the window all stop there. The toast of a failed save is unchanged.
+
+## v0.23.2 · clip dialogs offer what the engine reads (pose/clipstrip.ts, retarget/controller.ts)
+
+- The engine reads motion from FBX, BVH and AMC with its ASF (`MOTION_EXTENSIONS` in `frg-io`). The Import clip dialog, the Retarget file dialogs and `POST /api/files/store?kind=motion` also took GLB and glTF, which always ended in an error. They are off the lists; reading clips from glTF would be a feature.
