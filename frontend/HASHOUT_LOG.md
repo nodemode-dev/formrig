@@ -701,3 +701,7 @@ Files: a file opened or shared from another app arrives as a full path in the da
 - The terminal keeps it: xterm moves its text box under the pointer, so the menu there is Cut, Copy, Paste.
 - Android is skipped: a long press selects text there and no browser menu exists.
 - `public/splash.html` runs none of the bundle, so it has its own line that cancels the event.
+
+## v0.23.2 · the unsaved changes question waits for the save (shell/file-commands.ts, app.ts)
+
+- `save`, `saveAs` and `saveTo` answer true only after `file.save` was accepted. A cancelled Save As dialog, a declined "Replace file" and a failed write answer false, and then nothing that would drop the document runs: New, Open, Import and closing the window all stop there. The toast of a failed save is unchanged.

@@ -325,7 +325,7 @@ export function startApp(): void {
       if (!session.active || !session.dirty) return true;
       const choice = await askSaveChanges(session.name());
       if (choice === 'cancel') return false;
-      if (choice === 'save') await files.save();
+      if (choice === 'save') return files.save();
       return true;
     },
   });

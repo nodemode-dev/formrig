@@ -83,7 +83,7 @@ export class Files {
     if (!s.active || !s.dirty || !this.c.prefs().askBeforeReplace) return true;
     const choice = await askSaveChanges(s.name());
     if (choice === 'cancel') return false;
-    if (choice === 'save') await this.save();
+    if (choice === 'save') return this.save();
     return true;
   }
 
@@ -187,31 +187,34 @@ export class Files {
     return promptName('Save As', current ?? `${folder}${fallback}`, 'Save');
   }
 
-  async save(): Promise<void> {
+  async save(): Promise<boolean> {
     const s = this.c.session;
-    if (!s.active) return;
-    if (s.path && PROJECT_EXT.test(s.path)) { await this.saveTo(s.path, false); return; }
-    await this.saveAs();
+    if (!s.active) return false;
+    if (s.path && PROJECT_EXT.test(s.path)) return this.saveTo(s.path, false);
+    return this.saveAs();
   }
 
-  async saveAs(): Promise<void> {
+  async saveAs(): Promise<boolean> {
     const s = this.c.session;
-    if (!s.active) return;
+    if (!s.active) return false;
     const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
     const path = await this.target('project', s.path, `${base}.frig`);
-    if (!path) return;
-    await this.saveTo(path, nativeDialogs());
-    if (s.path === path && !s.dirty) offerDevice(path);
+    if (!path) return false;
+    const saved = await this.saveTo(path, nativeDialogs());
+    if (saved) offerDevice(path);
+    return saved;
   }
 
-  private async saveTo(path: string, asked: boolean): Promise<void> {
-    await this.guard('Saving', async () => {
-      if (!(await writeOrAsk((overwrite) => this.c.engine.call('file.save', { path, overwrite }), path, asked))) return;
+  private async saveTo(path: string, asked: boolean): Promise<boolean> {
+    const saved = await this.guard('Saving', async () => {
+      if (!(await writeOrAsk((overwrite) => this.c.engine.call('file.save', { path, overwrite }), path, asked))) return false;
       this.c.session.set(path, false, this.c.session.docName);
       this.c.session.remember(path, 'project', this.c.prefs().recentFileCount);
       void this.c.session.pull();
       await this.refresh();
+      return true;
     });
+    return saved === true;
   }
 
   async exportAs(format: 'glb' | 'gltf' | 'vrm' | 'bvh'): Promise<void> {
