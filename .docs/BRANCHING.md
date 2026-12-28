@@ -22,7 +22,7 @@ main ──────●──────────●───────
 ## Workflow
 
 1. `git switch main && git pull`, then `git switch -c feat/[topic]`.
-2. Commit in small steps in Conventional Commits form (`feat(engine): retarget foot planting (0.14.0)`), authored and committed as `nodemode-ai <mackin@nodemode.ai>` when the maintainer nodemode-ai makes them, with no attribution trailers and no emoji. Everyone else commits under their own name and GitHub email (see [CONTRIBUTING.md](../CONTRIBUTING.md#your-name-on-your-work)).
+2. Commit in small steps in Conventional Commits form (`feat(engine): retarget foot planting (0.14.0)`), with no attribution trailers and no emoji. nodemode-ai's own work is authored and committed as `nodemode-ai <mackin@nodemode.ai>`; a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased.
 3. Open the pull request with `fpush`, which signs the commits and merges with a merge commit once CI passes. Never squash.
 4. Delete the branch after the merge.
 

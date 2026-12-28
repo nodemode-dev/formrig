@@ -19,7 +19,7 @@ Planning files (DEV_PLAN, BUILD_NOTES, TEST_PLAN and the root HASHOUT_LOG) live 
 - **Local only.** Vite `server.host` is false, uvicorn binds 127.0.0.1, no telemetry.
 - **Dependencies** are MIT, Apache-2.0, BSD, ISC, zlib, OFL or MPL-2.0, pinned exactly; a new one needs the owner's yes. No GPL or AGPL code. The clean-room and deformer patent rules are in `CLAUDE.md` and on [Patents and deformers](Patents-and-Deformers).
 - **Versions** are written `vX.Y.Z` with dots.
-- **Commits** are authored and committed by `nodemode-ai <mackin@nodemode.ai>` in Conventional Commits form, with no attribution trailers.
+- **Commits** are in Conventional Commits form, with no attribution trailers. nodemode-ai's own work is authored and committed by `nodemode-ai <mackin@nodemode.ai>`; a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased.
 - **Characters.** No emoji anywhere and no em dash; CI checks both.
 - **Tests** exist and are run by `./formrig test` (see `docs/TESTING.md`); new ones are written only when the owner asks.
 
