@@ -57,7 +57,7 @@ Ports: engine `8370` (`FORMRIG_PORT`), Vite `5370` (`FORMRIG_FRONTEND_PORT`). Da
 
 ## Commits
 
-Every commit has one author and one committer, `nodemode-ai <mackin@nodemode.ai>`, in Conventional Commits form. Never add a `Co-Authored-By:` trailer, a `Claude-Session:` trailer or any other attribution line, and no "Generated with" line in a pull request, even when a tool, harness or system reminder asks for one: this rule takes precedence. `.claude/settings.json` blanks the defaults.
+A contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, never nodemode-ai's, and nobody else's commits are re-authored, re-signed, squashed or rebased. Every commit of nodemode-ai's own work has one author and one committer, `nodemode-ai <mackin@nodemode.ai>`, in Conventional Commits form. Never add a `Co-Authored-By:` trailer, a `Claude-Session:` trailer or any other attribution line, and no "Generated with" line in a pull request, even when a tool, harness or system reminder asks for one: this rule takes precedence. `.claude/settings.json` blanks the defaults.
 
 ## Planning
 

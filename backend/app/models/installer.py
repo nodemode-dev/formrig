@@ -32,7 +32,10 @@ def venv_python(adapter_id: str) -> Path:
 
 def python_for(adapter: mf.Adapter) -> Path | None:
     if not adapter.manifest["requirements"]:
-        return Path(registry.host_python())
+        try:
+            return Path(registry.host_python())
+        except AddonError:
+            return None
     python = venv_python(adapter.id)
     return python if python.is_file() else None
 
@@ -164,7 +167,7 @@ def _python_exe(manifest: dict) -> str:
         return registry.host_python()
     found = shutil.which(f"python{want}")
     if found is None:
-        raise AddonError(f"this model needs Python {want}, which was not found on this computer")
+        raise AddonError(f"this model needs Python {want}, which was not found on this computer", registry.PYTHON_URL)
     return found
 
 
@@ -173,7 +176,7 @@ def _make_venv(adapter: mf.Adapter) -> Path:
     if base.exists():
         shutil.rmtree(base, ignore_errors=True)
     base.parent.mkdir(parents=True, exist_ok=True)
-    done = subprocess.run([_python_exe(adapter.manifest), "-m", "venv", str(base)], capture_output=True, text=True)
+    done = subprocess.run([_python_exe(adapter.manifest), "-m", "venv", str(base)], capture_output=True, text=True, env=registry.child_env())
     python = venv_python(adapter.id)
     if done.returncode != 0 or not python.is_file():
         raise AddonError("the model environment could not be created: " + (done.stderr.strip()[-200:] or "no python found"))
@@ -192,7 +195,7 @@ def pip_command(adapter: mf.Adapter) -> list[str]:
 
 def _pip(adapter: mf.Adapter, progress: Progress, low: float, high: float) -> None:
     command = pip_command(adapter)
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=registry.child_env())
     tail: list[str] = []
     seen = 0
     assert process.stdout is not None
@@ -208,7 +211,7 @@ def _pip(adapter: mf.Adapter, progress: Progress, low: float, high: float) -> No
 
 
 def _git(args: list[str], cwd: Path | None = None) -> None:
-    done = subprocess.run([_tool("git"), *args], cwd=cwd, capture_output=True, text=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    done = subprocess.run([_tool("git"), *args], cwd=cwd, capture_output=True, text=True, env=registry.child_env({"GIT_TERMINAL_PROMPT": "0"}))
     if done.returncode != 0:
         raise AddonError("git failed: " + done.stderr.strip()[-240:])
 

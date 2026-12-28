@@ -439,11 +439,11 @@ export class ControlsController {
     await this.refreshState();
   }
 
-  async key(target: string, time: number | null): Promise<void> {
+  async key(target: number, time: number | null): Promise<void> {
     if (!this.exists || this.working) return;
     const p = this.currentPlayer;
     const clips = p?.clips ?? [];
-    const existing = target === '' ? -1 : clips.findIndex((c) => c.name === target);
+    const existing = clips[target] ? target : -1;
     const at = time ?? (existing >= 0 && p?.index === existing ? p.state.time : 0);
     let created = '';
     const args: Record<string, unknown> = { time: Math.max(0, at) };
@@ -459,7 +459,7 @@ export class ControlsController {
       return true;
     });
     if (ok) {
-      this.deps.toast(`${t('Keyed')} ${created || target} · ${Math.max(0, at).toFixed(2)} s`);
+      this.deps.toast(`${t('Keyed')} ${created || clips[existing]?.name} · ${Math.max(0, at).toFixed(2)} s`);
       if (created && p) p.request(created);
     }
   }

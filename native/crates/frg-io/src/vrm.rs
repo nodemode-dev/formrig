@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use frg_core::{Document, Side};
+use frg_core::{AlphaMode, Document, Side};
 use frg_rig::LimbKind;
 use glam::{Mat4, Vec3};
 use serde_json::{json, Map, Value};
@@ -871,6 +871,7 @@ pub fn state(doc: &Document) -> Value {
         "warnings": c.analysis.warnings,
         "humanoid": {"count": c.analysis.bones.len(), "bones": bones, "missing": missing},
         "meta": c.vrm["meta"],
+        "meta_stored": stored(doc).get("meta").is_some_and(Value::is_object),
         "lookAt": c.vrm["lookAt"],
         "expressions": c.expressions,
         "spring": c.springs,
@@ -1360,7 +1361,11 @@ pub fn to_vrm0(doc: &Document) -> Result<(Vec<u8>, Value), String> {
             json!({
                 "name": m.name,
                 "shader": "VRM_USE_GLTFSHADER",
-                "renderQueue": if m.base_color[3] < 1.0 { 3000 } else { 2000 },
+                "renderQueue": match gltf_out::alpha_mode(m) {
+                    AlphaMode::Blend => 3000,
+                    AlphaMode::Mask => 2450,
+                    AlphaMode::Auto | AlphaMode::Opaque => 2000,
+                },
                 "floatProperties": {},
                 "vectorProperties": {},
                 "textureProperties": {},

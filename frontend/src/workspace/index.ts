@@ -250,7 +250,7 @@ export function mountWorkspace(host: HTMLElement, deps: ShellDeps): WorkspaceHan
       units.setSummary(hasDoc ? summary : null);
       ai.setSummary(hasDoc ? summary : null);
       motion.setSummary(hasDoc ? summary : null);
-      exportPane.setSummaryName(hasDoc ? summary.name : null);
+      exportPane.setSummary(hasDoc ? summary : null);
       gof.setSummary(hasDoc ? summary : null);
       face.setSummary(hasDoc ? summary : null);
       void rig.runCheck();

@@ -11,7 +11,7 @@ The Game export section at the end of the Export tab writes one GLB for game eng
 | Morphs | Every morph target, with deltas shorter than a micrometre dropped, so a face with 72 control shapes keeps about a tenth of the dense data |
 | Pose | The bind pose, or with Keep pose the pose the document holds |
 | Clips | None, or every clip of the document, sampled at the frame rate you set (30 by default) and written as animations of the game joints. Motion of a joint that was merged, such as a root above the hips, lands on the hips |
-| Materials | Colour, emissive colour and transparency of each material, and its PNG and JPEG images (base colour, normal, emissive, occlusion, metallic-roughness) unchanged |
+| Materials | Colour, emissive colour, transparency (cut-out too), two-sided faces, metallic and roughness of each material, and its PNG and JPEG images (base colour, normal, emissive, occlusion, metallic-roughness) unchanged |
 
 Units are written in metres, whatever the document uses.
 

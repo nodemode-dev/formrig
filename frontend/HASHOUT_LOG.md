@@ -701,3 +701,36 @@ Files: a file opened or shared from another app arrives as a full path in the da
 - The terminal keeps it: xterm moves its text box under the pointer, so the menu there is Cut, Copy, Paste.
 - Android is skipped: a long press selects text there and no browser menu exists.
 - `public/splash.html` runs none of the bundle, so it has its own line that cancels the event.
+
+## v0.23.2 · the unsaved changes question waits for the save (shell/file-commands.ts, app.ts)
+
+- `save`, `saveAs` and `saveTo` answer true only after `file.save` was accepted. A cancelled Save As dialog, a declined "Replace file" and a failed write answer false, and then nothing that would drop the document runs: New, Open, Import and closing the window all stop there. The toast of a failed save is unchanged.
+
+## v0.23.2 · clip dialogs offer what the engine reads (pose/clipstrip.ts, retarget/controller.ts)
+
+- The engine reads motion from FBX, BVH and AMC with its ASF (`MOTION_EXTENSIONS` in `frg-io`). The Import clip dialog, the Retarget file dialogs and `POST /api/files/store?kind=motion` also took GLB and glTF, which always ended in an error. They are off the lists; reading clips from glTF would be a feature.
+
+## v0.23.2 · the window follows a file someone else opened (shell/file-commands.ts, app.ts)
+
+- The session's path was set only by the window's own New, Open, Import and Save, so after another app opened a file in this window (`load_rig`, a second browser tab) Save still wrote to the project before it. `Files.changed` now takes every `engine.changed` event. For `file.new`, `file.open`, `file.import` and `file.save` it waits for the window's own running call, reads `doc.summary` and gives the session its path, dirty flag and name.
+- An import the window made itself counts as saved, one from outside does not. The two are told apart by the summary the window's own call returned (`taken`): the same summary at the same path is the window's own.
+- An event that arrives while the summary is read starts the reading again, so an edit made in that moment is never marked saved.
+
+## v0.23.2 · the VRM form belongs to the open character (motion/export-pane.ts, export/controller.ts; native frg-io vrm.rs)
+
+- The form was one set of values in localStorage for every document, read from the document only on the very first use, and Export sent all of it, so an imported VRM went out with the last person's author and licence. `take()` now fills the form from `vrm.state` whenever the document's own terms change (another file, undo, an agent). `vrm.state` gained `meta_stored`, because its `meta` always carries defaults and cannot say whether the document holds any.
+- With own terms, `held` keeps what the form was filled with and Export sends only the fields that differ, null for an emptied one; nothing changed means no `vrm.meta.set` and no undo step. This also keeps an author with a comma in the name in one piece. Without own terms the form starts from `formrig.motion.vrmmeta` as before and is sent whole.
+- A VRM 0.x import drops its terms (the engine says so), so its form starts from the strict defaults, not from the last used ones. What is typed over someone else's terms is not remembered for other documents; every other edit is, field by field. The key and its shape are unchanged.
+
+## v0.23.2 · clips are chosen by their place in the list (pose/player.ts, controls, motionlib, lipsync; native anim_cmds.rs, file_cmds.rs)
+
+- The player looked its clip up by name, so with two clips of one name (two "Take 001" from one file) the second could not stay chosen, and posing, looping and keying went to the first. `Player.index` is now the chosen place; after a reload it stays when the clip there still has that name, tries the place before it (a clip above was removed), and only then goes by name. The Key pose list holds places instead of names.
+- The engine no longer makes new doubles: `file.import` numbers a repeated clip name ("Take 001 2") and `anim.rename` to a taken name does the same. A project that already holds doubles opens unchanged.
+
+## v0.23.2 · what an import leaves out is said in the window (shell/file-commands.ts)
+
+- `doc.summary.warnings` (material settings that are not kept, a second skin, the terms and spring bones of a VRM 0.x) reached agents only. `landed` now shows them in one notice after an import or an open: the first three and how many more there are, for ten seconds or as long as Preferences says when that is longer. The sentences are the engine's, in English like its other messages.
+
+## v0.23.2 · undo and redo carry the project file over (shell/file-commands.ts)
+
+- The engine keeps the open project's path across undo and redo, except over an import, where it goes back to the project before it (`history_cmds.rs`). `Files.changed` follows `history.undo` and `history.redo` the same way as the file commands, so after an undone import the window's Save goes to that project and not to the file the import was saved as. The document is marked changed at once, before the summary is read.

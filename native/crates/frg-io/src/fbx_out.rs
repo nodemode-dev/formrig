@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use frg_core::Document;
+use frg_core::{Document, Track};
 use glam::{DMat3, DMat4, DQuat, DVec3};
 use serde_json::{json, Value};
 
@@ -10,6 +10,7 @@ const FOOT_ID: [u8; 16] = [0xfa, 0xbc, 0xab, 0x09, 0xd0, 0xc8, 0xd4, 0x66, 0xb1,
 const FOOT_MAGIC: [u8; 16] = [0xf8, 0x5a, 0x8c, 0x6a, 0xde, 0xf5, 0xd9, 0x7e, 0xec, 0xe9, 0x0c, 0xe3, 0x75, 0x8f, 0x29, 0x0b];
 const CREATION: &str = "1970-01-01 10:00:00:000";
 const VERSION: u32 = 7400;
+const MAX_TURN: f64 = 5.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FbxAxis {
@@ -465,6 +466,32 @@ fn keep_times(times: &[f32], limit: usize) -> (Vec<usize>, Vec<i64>) {
     (keep, kt)
 }
 
+fn turn_keys(track: &Track, keep: &[usize], fps: f32) -> (Vec<i64>, Vec<DQuat>) {
+    let fps = if fps.is_finite() && fps > 0.0 { fps as f64 } else { 30.0 };
+    let mut times = Vec::with_capacity(keep.len());
+    let mut turns = Vec::with_capacity(keep.len());
+    for (n, i) in keep.iter().enumerate() {
+        let from = quat(track.rotations[*i]);
+        times.push(ktime(track.times[*i]));
+        turns.push(from);
+        let Some(next) = keep.get(n + 1) else { break };
+        let to = quat(track.rotations[*next]);
+        let (start, end) = (track.times[*i] as f64 * fps, track.times[*next] as f64 * fps);
+        let angle = 2.0 * from.dot(to).abs().min(1.0).acos().to_degrees();
+        if angle <= MAX_TURN || end - start < 1.5 {
+            continue;
+        }
+        let stride = ((end - start) / angle.ceil()).floor().max(1.0);
+        let mut frame = (start + 0.25).ceil();
+        while frame < end - 0.25 {
+            times.push((frame / fps * KTIME).round() as i64);
+            turns.push(from.slerp(to, (frame - start) / (end - start)));
+            frame += stride;
+        }
+    }
+    (times, turns)
+}
+
 pub fn to_fbx(doc: &Document, opts: &FbxOptions) -> Result<(Vec<u8>, Value), String> {
     to_fbx_with(doc, opts, false)
 }
@@ -912,17 +939,12 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
                     continue;
                 }
                 last_time = last_time.max(*kt.last().unwrap());
-                let mut eulers: Vec<[f64; 3]> = keep
-                    .iter()
-                    .map(|i| {
-                        let q = quat(track.rotations[*i]);
-                        euler_xyz(if is_root { qr * q } else { q })
-                    })
-                    .collect();
+                let (turn_times, turns) = turn_keys(track, &keep, clip.fps);
+                let mut eulers: Vec<[f64; 3]> = turns.into_iter().map(|q| euler_xyz(if is_root { qr * q } else { q })).collect();
                 unwrap_series(&mut eulers);
                 let node = curve_node(&mut sc, "R", &[("X", eulers[0][0]), ("Y", eulers[0][1]), ("Z", eulers[0][2])]);
                 for (c, label) in ["d|X", "d|Y", "d|Z"].iter().enumerate() {
-                    let id = curve(&mut sc, &kt, eulers.iter().map(|e| e[c] as f32).collect());
+                    let id = curve(&mut sc, &turn_times, eulers.iter().map(|e| e[c] as f32).collect());
                     sc.op(id, node, label);
                 }
                 sc.op(node, model, "Lcl Rotation");

@@ -76,10 +76,10 @@ pub fn attach(glb: &[u8], doc: &Document) -> Result<Carried, String> {
             m["pbrMetallicRoughness"]["metallicRoughnessTexture"] = json!({ "index": t });
         }
         if let Some(t) = source.normal_tex.and_then(|k| pack.texture(k)) {
-            m["normalTexture"] = json!({ "index": t });
+            m["normalTexture"] = json!({ "index": t, "scale": source.normal_scale });
         }
         if let Some(t) = source.occlusion_tex.and_then(|k| pack.texture(k)) {
-            m["occlusionTexture"] = json!({ "index": t });
+            m["occlusionTexture"] = json!({ "index": t, "strength": source.occlusion_strength });
         }
         if let Some(t) = source.emissive_tex.and_then(|k| pack.texture(k)) {
             m["emissiveTexture"] = json!({ "index": t });

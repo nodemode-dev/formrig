@@ -127,7 +127,7 @@ def install(progress: Progress) -> None:
 
 
 def _probe() -> str:
-    done = subprocess.run([str(registry.venv_python(ID)), "-I", "-c", "import mediapipe; print(mediapipe.__version__)"], capture_output=True, text=True, timeout=120)
+    done = subprocess.run([str(registry.venv_python(ID)), "-I", "-c", "import mediapipe; print(mediapipe.__version__)"], capture_output=True, text=True, timeout=120, env=registry.child_env())
     if done.returncode != 0:
         raise AddonError("the installed package does not import: " + done.stderr.strip()[-200:])
     return done.stdout.strip()
@@ -144,7 +144,7 @@ def detect(images: list[Path], confidence: float = 0.3) -> list[dict]:
         request = Path(work) / "request.json"
         out = Path(work) / "out.json"
         request.write_text(json.dumps({"model": str(model_path()), "images": [str(p) for p in images], "confidence": confidence, "out": str(out)}))
-        done = subprocess.run([str(registry.venv_python(ID)), "-I", "-c", RUNNER, str(request)], capture_output=True, text=True, timeout=300)
+        done = subprocess.run([str(registry.venv_python(ID)), "-I", "-c", RUNNER, str(request)], capture_output=True, text=True, timeout=300, env=registry.child_env())
         if done.returncode != 0 or not out.is_file():
             raise AddonError("the landmarker failed: " + done.stderr.strip()[-300:])
         return json.loads(out.read_text())["results"]

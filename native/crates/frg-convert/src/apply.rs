@@ -94,6 +94,65 @@ fn rewrite(v: &mut Value, ren: &HashMap<String, String>, key: Option<&str>) {
     }
 }
 
+fn swap(v: Option<&mut Value>, ren: &HashMap<String, String>) {
+    match v {
+        Some(Value::String(s)) => {
+            if let Some(n) = ren.get(s.as_str()) {
+                *s = n.clone();
+            }
+        }
+        Some(Value::Array(a)) => a.iter_mut().for_each(|e| swap(Some(e), ren)),
+        _ => {}
+    }
+}
+
+fn rename_references(doc: &mut Document, ren: &HashMap<String, String>) {
+    for clip in doc.clips.iter_mut() {
+        for joint in clip.tracks.iter_mut().map(|t| &mut t.joint).chain(clip.scales.iter_mut().map(|t| &mut t.joint)) {
+            if let Some(n) = ren.get(joint.as_str()) {
+                *joint = n.clone();
+            }
+        }
+    }
+    for (k, v) in doc.ext.iter_mut() {
+        if k != KEY && k != "ai" {
+            rewrite(v, ren, None);
+        }
+    }
+    if let Some(control) = doc.ext.get_mut("control") {
+        for key in ["left", "right", "head"] {
+            swap(control.get_mut("eyes").and_then(|e| e.get_mut(key)), ren);
+        }
+        for piston in control.get_mut("pistons").and_then(Value::as_array_mut).into_iter().flatten() {
+            for key in ["body", "rod"] {
+                swap(piston.get_mut(key), ren);
+            }
+        }
+        for limb in control.get_mut("limbs").and_then(Value::as_array_mut).into_iter().flatten() {
+            for key in ["up_object", "up_object_end"] {
+                swap(limb.get_mut("settings").and_then(|s| s.get_mut(key)), ren);
+            }
+        }
+    }
+    if let Some(chains) = doc.ext.get_mut("retarget").and_then(|r| r.get_mut("chains")).and_then(Value::as_object_mut) {
+        chains.values_mut().for_each(|list| swap(Some(list), ren));
+    }
+}
+
+pub fn rename_joint(doc: &mut Document, old: &str, new: &str) {
+    if old == new {
+        return;
+    }
+    rename_references(doc, &HashMap::from([(old.to_string(), new.to_string())]));
+    for part in ["map", "user"] {
+        if let Some(names) = doc.ext.get_mut(KEY).and_then(|v| v.get_mut(part)).and_then(Value::as_object_mut) {
+            if let Some(slot) = names.remove(old) {
+                names.insert(new.to_string(), slot);
+            }
+        }
+    }
+}
+
 pub fn rename(doc: &mut Document, target: &str) -> Result<Value, String> {
     let id = if target == "formrig" { "vrm" } else { target };
     let table = tables::table(id).ok_or_else(|| format!("unknown target convention {target}"))?;
@@ -138,18 +197,7 @@ pub fn rename(doc: &mut Document, target: &str) -> Result<Value, String> {
             }
         }
     }
-    for clip in doc.clips.iter_mut() {
-        for t in clip.tracks.iter_mut() {
-            if let Some(n) = ren.get(&t.joint) {
-                t.joint = n.clone();
-            }
-        }
-    }
-    for (k, v) in doc.ext.iter_mut() {
-        if k != KEY {
-            rewrite(v, &ren, None);
-        }
-    }
+    rename_references(doc, &ren);
     let user = stored_object(doc).remove("user").unwrap_or_else(|| json!({}));
     let user = match user {
         Value::Object(m) => Value::Object(m.into_iter().map(|(k, v)| (ren.get(&k).cloned().unwrap_or(k), v)).collect()),

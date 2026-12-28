@@ -2,6 +2,65 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.2 · 2026-12-25 · glTF material settings (frg-io gltf_in.rs, gltf_out.rs, vrm.rs, frg-gameexport)
+
+- Alpha mode and cutoff, two-sided, metallic, roughness, normal scale and occlusion strength are read into `Material` and written as they are by GLB, glTF, VRM, the project scene and the game export. A material read from FBX keeps the defaults 0 and 0.8, one-sided, and `AlphaMode::Auto`, which writes BLEND below full alpha as before. Projects saved earlier hold those same values in their scene, so they open and export as they did.
+- Metallic and roughness fall back to 0 and 0.8 in two cases, because glTF's own default of 1 would turn the surface into metal: the metallic-roughness image could not be read, or the material is shaded by `KHR_materials_unlit` or `KHR_materials_pbrSpecularGlossiness`, which FormRig does not hold, and names no metallic factor.
+- VRM 0.x names a render queue per material: 2000 opaque, 2450 cut-out, 3000 blended.
+- FBX has no slot for cut-out, two-sided, metallic and roughness, so FBX files are the same as before. USD takes metallic and roughness from the exported GLB by itself.
+
+## v0.23.2 · 2026-12-25 · the pin moves to form3d 0.17.3
+
+- `native/form3d.json` is a byte copy of the packed record (`form3d-0.17.3.json`; archive 6,574,080 bytes, 360 files, SHA-256 `8754b3d7`), unpacked to `vendor/form3d-0.17.3/` by `setup/form3d.py`; the 16 path dependencies in `native/Cargo.toml` follow. Nine pack crates change their version in `native/Cargo.lock`; no crates.io package is added or removed. The versions between 0.14.0 and 0.17.3 were never pinned here.
+- Paint layers: the pack compares the stored stack with the skin when the hash differs and keeps the stored base while every weight agrees within 0.00001, so a project reopened from its GLB scene no longer gets its layers twice. The row format and the hash that `follow.rs` repeats are the same in both packs.
+- Mesh fixes: `frg_analyze::fix_*` moves clips, scale tracks, placed markers and face landmarks of joints at the top of the scene itself. `mesh_cmds.rs` must not convert them a second time.
+- Shared meshes: `rig.build`, `skin.bind`, `ai.apply` and the spring commands give every further node that uses an unskinned mesh a copy of its own (`Document::separate_meshes`), so `doc.meshes` can be longer afterwards. Meshes that were there keep their numbers.
+- By itself with the pack: library clips hold the head, eyes and jaw by their own rest and no longer by the joint that lies under the head; `frg_motion::retarget` refuses a clip whose hips go below the height of its ankles; `frg_anim::detect` knows MHR names, so an MHR skeleton gets its humanoid slots without the fallbacks.
+- `Material` has seven new fields; the glTF reader fills them with their defaults in this step, which gives the constants FormRig wrote before.
+- The copies in `frg-facerig` (opposed pairs, eye channels) were compared with the pack's tables and are the same. The pack exports both since 0.17.0 (`opposed_controls`, `eye_channel_controls`).
+- Notices: `NOTICE`, `LICENSES.md` and the generated `THIRD-PARTY-NOTICES.txt` name 0.17.3. The new rows in the pack's own notice belong to `frg-gnm` and to data packs, which FormRig does not link or download.
+
+## v0.23.2 · 2026-12-25 · renaming a clip (frg-commands anim_cmds.rs)
+
+- A lip sync track finds its clip by name (`lipsync_cmds.rs` :: `state_run`), so `anim.rename` moves the name in `ext.lipsync` along. With two clips of one name the track belongs to the first, so only renaming that one moves it.
+- The clip's own old name no longer counts as taken: "Take 001 3" renamed to "Take 001" beside "Take 001" and "Take 001 2" stays "Take 001 3" and does not become "Take 001 4".
+
+## v0.23.2 · 2026-12-25 · undo keeps the project file (frg-commands history_cmds.rs)
+
+- An undo snapshot is the whole document, with its path and name. The undo and redo commands carry the current path and name over to the restored document, because Save As is not an undo step. The exception is the step labelled `IMPORT`, which swaps one project for another, so there the stored path is the right one. `History` itself still restores exactly what it stored.
+
+## v0.23.2 · 2026-12-25 · FBX turns between sparse keys (frg-io fbx_out.rs)
+
+- FBX rotation curves are Euler angles with straight lines between keys, which is another path than the player's slerp. `turn_keys` adds slerped keys on the clip's frame grid where two keys turn by more than 5 degrees and lie at least one and a half frames apart. Dense clips keep their keys, and a 30 fps clip gives the same bytes as before.
+- Long spans take every n-th frame so that a span never gets more than about one key per degree. Position and scale curves are straight lines in both and stay as they are.
+
+## v0.23.2 · 2026-12-25 · FBX skins are placed by the bind pose (frg-io fbx.rs)
+
+- ufbx's `geometry_to_world` uses the bone's current transform, while the joints use the inverse of `bind_to_world`, so a file saved on a posed frame had the first bone's pose applied twice. Vertices now go through the bind matrix the joint was made from times `geometry_to_bone`.
+- The bind matrix is the one of the first cluster that named the bone (`bind_of`), not the mesh's own `bind_to_world`: meshes of one character can store different bind matrices for a bone, and the joint has only one inverse bind. In a file saved in its bind pose the result is the same as before.
+
+## v0.23.2 · 2026-12-25 · glTF keys, file names and material losses (frg-io gltf_in.rs)
+
+- Rotation and position channels keep their own times until the track is built. With equal times the values go in untouched; otherwise the track takes the sorted union of both lists (times closer than a microsecond are one) and each channel is sampled there, slerp and lerp as the player does. `Track` still holds one list of times.
+- STEP has no counterpart in a clip, so each value is repeated 0.1 ms before the next key, only where the value changes, for rotation, position, scale and morph weights. Saved and exported files write these keys as LINEAR and look the same.
+- File names in a `.gltf` are percent-decoded to UTF-8 before the folder checks. When the decoded name does not exist and the written one does, the written one is used, so files whose names really hold a percent sign still open.
+- An import warning for dropped material settings was written for this version and taken out again before the release, because form3d 0.17.3 can hold them (entry above).
+
+## v0.23.2 · 2026-12-25 · clips, layers, locks and names follow joint edits (frg-commands follow.rs, rig_cmds.rs)
+
+- The form3d joint edits change the skeleton and `mesh.skin` only. `follow.rs` compares the document before and after a command and brings the rest along, so the pinned crates stay as they are.
+- Clips: a key is an absolute local rotation, so with P the rest turn of the parent and W the rest turn of the joint the new key is `P'^-1 P q W^-1 W'`. That keeps the turn against the parent's motion, in world axes, relative to rest. Positions keep their offset from rest, `t' = rest' + L (t - rest)` with L from the parents' matrices, so Move joint on the hips shifts the whole clip with it. Scale keys keep their ratio to the rest scale, turned into the new axes. Joints whose rest did not change are not touched. It runs after move, mirror, reparent, remove, roll and build. After Reparent and Remove a joint therefore follows its new parent; the world path of the old one is not baked in.
+- Paint layers hold joint numbers. Base, layer rows and `replace_set` are renumbered with a removed joint going to its nearest kept ancestor, as `joint_remove` does with the skin; locks on a removed joint are dropped. `skin_hash`, `pack` and `unpack` repeat the private format of `frg-weights` `layers.rs` and must move with it. The stored hash is refreshed only when it matched before and the skin differs by the renumbering alone; otherwise the pack decides as before.
+- Helpers, spring, jiggle and face commands also drop joints, so they call `follow::layers` too; that one pairs joints by name.
+- `rig.build` and `ai.apply` make a new skeleton: paint layers go, and `rig.build` now clears the joint locks as `ai.apply` did.
+- Rename and Add refuse a name another joint has, since everything outside the skeleton refers to joints by name. When an imported file already holds two joints of one name, only the first one owns the clip tracks, so renaming the second leaves them alone.
+
+## v0.23.2 · 2026-12-25 · a rename reaches every place that names a joint (frg-convert)
+
+- `rename_references` is the one step that follows a joint rename: rotation, position and scale tracks, the general key list over `doc.ext`, and three places by path, because their keys (`left`, `right`, `head`, `body`, `rod`) are ordinary words elsewhere: `control.eyes`, `control.pistons`, `control.limbs[].settings.up_object` and `up_object_end`, and every string under `retarget.chains`. An `up_object` that names a control is left alone: joints are looked up first, as the solver does.
+- `ai` is skipped. A stored candidate is a skeleton of its own; the general list renamed only its `parent` fields, after which the candidate could not be applied any more.
+- `rename_joint` renames one joint for the Skeleton tab and moves its entry in the stored map and in the person's overrides, so the joint keeps its humanoid slot.
+
 ## v0.21.0 · 2026-12-21 · frg-gameexport and the game export commands
 
 - New crate `frg-gameexport` and two commands in `Group::Export` (`game_export_cmds.rs`): `export.game.plan` (read only) and `export.game.run` (writes a `.glb`); catalogue 189 to 191. FormRig's own `frg-export` (profiles, checks, T pose bake) is untouched; form3d's crate is `form3d-export`, so nothing is aliased.
@@ -186,7 +245,7 @@ Living context for the Rust engine. What would be comments in the crates lives h
 
 ## v0.3.0 · POSE
 
-- `frg-anim` (frg-core, glam): `Motion` (source skeleton with local rest TRS plus per-frame local rotations and translations), BVH parser (channel order composes as the matrix product in listed order, root offset plus position channels), name mapping, `Target` (rest data and a solver that turns desired world rotations into local ones), `retarget`, `range_of_motion`, sampling. `frg-io` depends on `frg-anim` only for the `Motion` type.
+- `frg-anim` (frg-core, glam): `Motion` (source skeleton with local rest TRS plus per-frame local rotations and translations), BVH parser (channel order composes as the matrix product in listed order, root offset plus position channels; since form3d 0.17.3 also files whose position channels already hold the offsets, told apart by the numbers), name mapping, `Target` (rest data and a solver that turns desired world rotations into local ones), `retarget`, `range_of_motion`, sampling. `frg-io` depends on `frg-anim` only for the `Motion` type.
 - FBX motion (`fbx_anim.rs`): ufbx with animation on and geometry ignored, same axes and unit options as `fbx.rs`. Rest is the scene's static `node_to_world`, frames come from `evaluate_scene` per frame at the file frame rate; local = inverse(parent `node_to_world`) times own, decomposed. Kept nodes: bones plus their ancestors (all non-mesh nodes if the file has no bones). One motion per animation stack.
 - Names: convention is detected from the source and the target names (Mixamo, Xsens, generic) and both sides map to VRM humanoid names; then a plain-name match (case and separators ignored). Xsens `Chest` is spine, `Chest2` chest, `Chest3` upperChest, `Chest4` is left unmapped. Mixamo `Spine1/2` are chest and upperChest, finger digit 1 of the thumb is Metacarpal, digit 4 and `_End` joints are unmapped.
 - Retarget: for a mapped pair the target world rotation is `Ws * Rs_rest^-1 * arc * Rt_rest` where `Ws` is the animated source world rotation, `arc` is the shortest arc taking the target rest bone direction (to its nearest mapped descendant) onto the source one. Without `arc` a T source on an A target would end with arms 45 degrees off. Hips use identity; head, hands, toes, eyes, jaw and fingers inherit the arc of their nearest mapped ancestor. Unmapped target joints keep their rest local rotation. Local rotations come from the parent's animated world rotation, so unmapped intermediate joints are absorbed.

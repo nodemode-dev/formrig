@@ -181,7 +181,7 @@ export class ControlsPane {
   keyNow(): Promise<void> {
     const v = this.time.value.trim();
     const n = v === '' ? null : Number(v);
-    return this.ctl.key(this.target.value, n !== null && Number.isFinite(n) ? n : null);
+    return this.ctl.key(Number(this.target.value || -1), n !== null && Number.isFinite(n) ? n : null);
   }
 
   private attrNode(e: Event): { row: HTMLElement; name: string; owner: string } | null {
@@ -351,11 +351,13 @@ export class ControlsPane {
     const key = `${clips.map((x) => x.name).join('\n')}|${t('New clip')}`;
     if (key !== this.targetKey) {
       this.targetKey = key;
-      const keep = this.target.value;
+      const at = Number(this.target.value || -1);
+      const keep = this.target.selectedOptions[0]?.textContent;
       this.target.textContent = '';
       this.target.add(new Option(t('New clip'), ''));
-      for (const x of clips) this.target.add(new Option(x.name, x.name));
-      this.target.value = clips.some((x) => x.name === keep) ? keep : '';
+      clips.forEach((x, i) => this.target.add(new Option(x.name, String(i))));
+      const now = at < 0 ? -1 : [at, at - 1].find((i) => clips[i]?.name === keep) ?? clips.findIndex((x) => x.name === keep);
+      this.target.value = now < 0 ? '' : String(now);
     }
     setDisabled(this.target, !has || this.ctl.working > 0);
     setDisabled(this.time, !has || this.ctl.working > 0);

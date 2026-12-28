@@ -11,7 +11,7 @@ from app.routers.engine import CHUNK, UPLOAD_LIMIT, safe_name
 
 router = APIRouter()
 
-MOTION = {".fbx", ".bvh", ".asf", ".amc", ".glb", ".gltf"}
+MOTION = {".fbx", ".bvh", ".asf", ".amc"}
 WEIGHTS = {".json", ".xml"}
 
 

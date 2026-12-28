@@ -55,7 +55,7 @@ def install(progress: Progress) -> None:
 
 
 def _probe() -> str:
-    done = subprocess.run([str(registry.venv_python(ID)), "-I", "-c", "from pxr import Usd; print('.'.join(str(n) for n in Usd.GetVersion()))"], capture_output=True, text=True, timeout=120)
+    done = subprocess.run([str(registry.venv_python(ID)), "-I", "-c", "from pxr import Usd; print('.'.join(str(n) for n in Usd.GetVersion()))"], capture_output=True, text=True, timeout=120, env=registry.child_env())
     if done.returncode != 0:
         raise AddonError("the installed package does not import: " + done.stderr.strip()[-200:])
     return done.stdout.strip()
@@ -76,7 +76,7 @@ def convert(source: Path, target: Path, name: str | None = None, fps: float | No
         request = folder / "request.json"
         result = folder / "result.json"
         request.write_text(json.dumps({"input": str(source), "output": str(staged), "result": str(result), "name": name, "fps": fps, "version": version}))
-        done = subprocess.run([str(registry.venv_python(ID)), "-I", str(SCRIPT), str(request)], capture_output=True, text=True, timeout=900)
+        done = subprocess.run([str(registry.venv_python(ID)), "-I", str(SCRIPT), str(request)], capture_output=True, text=True, timeout=900, env=registry.child_env())
         if done.returncode != 0 or not result.is_file() or not staged.is_file():
             raise AddonError("the USD converter failed: " + (done.stderr.strip()[-400:] or "no output"))
         stats = json.loads(result.read_text())

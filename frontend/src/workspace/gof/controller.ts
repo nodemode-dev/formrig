@@ -24,7 +24,7 @@ export class GofController {
   returnDone = '';
   reveal: () => void = () => undefined;
   readonly reports = new Map<string, ReturnReport>();
-  private readonly seenReturns = new Set<string>();
+  private readonly seenReturns = new Map<string, Returned>();
   private firstReturns = true;
   private readonly listeners = new Set<() => void>();
   private readonly known = new Set<string>();
@@ -78,8 +78,16 @@ export class GofController {
   }
 
   private noticeReturns(): void {
-    const fresh = this.returns().filter((r) => r.status === 'new' && !this.seenReturns.has(r.manifest));
-    for (const r of this.returns()) this.seenReturns.add(r.manifest);
+    const fresh = this.returns().filter((r) => {
+      const before = this.seenReturns.get(r.manifest);
+      return r.status === 'new' && (before?.status !== 'new' || before.sent !== r.sent);
+    });
+    for (const r of this.returns()) this.seenReturns.set(r.manifest, r);
+    for (const r of fresh) {
+      if (!this.reports.delete(r.manifest)) continue;
+      this.returnDone = '';
+      this.returnError = '';
+    }
     if (!this.firstReturns) {
       for (const r of fresh) {
         this.picked = r.manifest;
@@ -103,7 +111,8 @@ export class GofController {
     this.emit();
     const end = this.deps.status.working('Reading the returned file');
     try {
-      this.reports.set(cur.manifest, await inspectReturn(cur.manifest));
+      const report = await inspectReturn(cur.manifest);
+      if (this.seenReturns.get(cur.manifest)?.sent === cur.sent) this.reports.set(cur.manifest, report);
     } catch (err) {
       this.returnError = message(err);
     } finally {

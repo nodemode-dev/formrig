@@ -54,6 +54,13 @@ def _write_json(path: Path, data: dict) -> None:
     tmp.replace(path)
 
 
+def whole(value, other: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return other
+
+
 def _state() -> dict:
     return _json(_state_path())
 
@@ -62,6 +69,7 @@ def _set_state(manifest: str, **fields) -> dict:
     with _lock:
         state = _state()
         entry = {**(state.get(manifest) if isinstance(state.get(manifest), dict) else {}), **fields}
+        entry = {k: v for k, v in entry.items() if v is not None}
         state[manifest] = entry
         _write_json(_state_path(), state)
         return entry
@@ -103,6 +111,18 @@ def _manifest_path(raw: str) -> Path:
     return path
 
 
+def _mark(path: Path, data: dict) -> dict:
+    try:
+        written = path.stat().st_mtime_ns
+    except OSError as e:
+        raise HTTPException(status_code=404, detail=f"{path} is not a file") from e
+    return {"sent": whole(data.get("sent")), "written": written}
+
+
+def _changed(kept, mark: dict) -> bool:
+    return "sent" in kept and any(kept.get(k) != v for k, v in mark.items())
+
+
 def _item(path: Path, state: dict) -> dict | None:
     try:
         data = read_manifest(path)
@@ -115,7 +135,7 @@ def _item(path: Path, state: dict) -> dict | None:
         "app": data.get("app") if data.get("app") in ENGINES else "other",
         "send": data.get("send"),
         "doc": data.get("doc"),
-        "sent": int(data.get("sent") or 0),
+        "sent": whole(data.get("sent")),
         "status": kept.get("status", "new"),
     }
     if isinstance(kept.get("summary"), dict):
@@ -150,13 +170,16 @@ def _announce(item: dict) -> None:
 def register(raw: str, announce: bool = True) -> dict:
     path = _manifest_path(raw)
     data = read_manifest(path)
+    mark = _mark(path, data)
     with _lock:
-        state = _state()
-        fresh = str(path) not in state
+        kept = _state().get(str(path))
+        fresh = not isinstance(kept, dict) or _changed(kept, mark)
         if fresh:
-            _set_state(str(path), status="new", at=int(time.time()))
-        elif state[str(path)].get("status") == "dismissed" and announce:
-            _set_state(str(path), status="new")
+            _set_state(str(path), status="new", at=int(time.time()), summary=None, applied_at=None, **mark)
+        elif kept.get("status") == "dismissed" and announce:
+            _set_state(str(path), status="new", **mark)
+        elif "sent" not in kept:
+            _set_state(str(path), **mark)
     item = _item(path, _state())
     if item is None:
         raise HTTPException(status_code=422, detail=f"{path.name} could not be read")
@@ -200,21 +223,24 @@ def _summary(report: dict) -> dict:
 def inspect(raw: str) -> dict:
     path = _manifest_path(raw)
     data = read_manifest(path)
+    mark = _mark(path, data)
     report = _run("roundtrip.inspect", _args(path, data))
     with _lock:
         kept = _state().get(str(path)) or {}
-        if kept.get("status") not in ("applied", "dismissed"):
-            _set_state(str(path), status="inspected")
-        _set_state(str(path), summary=_summary(report))
+        if not _changed(kept, mark):
+            if kept.get("status") not in ("applied", "dismissed"):
+                _set_state(str(path), status="inspected")
+            _set_state(str(path), summary=_summary(report))
     return {"manifest": str(path), "report": report}
 
 
 def apply(raw: str, shapes: bool = False, method: str = "rows") -> dict:
     path = _manifest_path(raw)
     data = read_manifest(path)
+    mark = _mark(path, data)
     result = _run("roundtrip.apply", {**_args(path, data), "shapes": shapes, "method": method})
     report = result.get("roundtrip") or {}
-    _set_state(str(path), status="applied", summary=_summary(report), applied_at=int(time.time()))
+    _set_state(str(path), status="applied", summary=_summary(report), applied_at=int(time.time()), **mark)
     return {"manifest": str(path), "report": report, "applied": result.get("applied")}
 
 
@@ -232,17 +258,20 @@ def _scan() -> None:
     for p in folder.glob(f"*{SUFFIX}"):
         key = str(p)
         try:
-            stamp = (p.stat().st_mtime, p.stat().st_size)
+            info = p.stat()
         except OSError:
             continue
-        if key in state:
+        stamp = (info.st_mtime, info.st_size)
+        kept = state.get(key)
+        known = isinstance(kept, dict)
+        if known and kept.get("written") == info.st_mtime_ns:
             continue
         old = _cache.get(key)
         if old is None or (old[0], old[1]) != (stamp[0], stamp[1]):
             _cache[key] = (stamp[0], stamp[1], {})
             continue
         try:
-            register(key)
+            register(key, announce=not known or "sent" in kept)
         except HTTPException:
             continue
 

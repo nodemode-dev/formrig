@@ -14,6 +14,8 @@ The Export tab writes the document for a target. A profile sets names, axes, uni
 
 Textures are kept. Base colour, normal, emissive, occlusion and metallic-roughness images are read from GLB, glTF, VRM and FBX files, stored in the project, and written back by GLB, glTF and VRM. FBX writes base colour, normal and emissive images; occlusion and metallic-roughness have no portable FBX slot and are listed as left out. The Textures choice for FBX is Beside the file (default: copies in a `NAME.textures` folder with relative paths), In the file (embedded, binary FBX only) or Leave out.
 
+The material settings of a GLB, glTF or VRM file are kept too: opaque, cut-out (with its cutoff) or blended transparency, two-sided faces, the metallic and roughness values, and the strength of the normal and occlusion images. They are stored in the project and written back by GLB, glTF, VRM and the game export. FBX has no place for them. Shading beyond glTF's basic material, such as clear coat, sheen, unlit or MToon, is not kept.
+
 ## Profiles
 
 | Profile | Format | Axes, unit | Influences | What it sets |
@@ -84,3 +86,5 @@ The document stores what one model unit is (metres, centimetres, millimetres, in
 ## VRM licence fields
 
 The VRM form in the tab sets the authors, licence terms and permissions. Empty authors become `Unknown` with a warning. The licence URL must be `https://vrm.dev/licenses/1.0/`. Only the fields you fill are written.
+
+A character that brings its own VRM 1.0 terms, an imported VRM or a project that was exported as VRM before, shows those terms, and the export changes only the fields you change; a field you empty is removed. Any other character starts with the terms you used last on this computer. A VRM 0.x file does not bring its terms along, so it starts with the strictest ones: no author, only the author may use it, no commercial use, no changes.

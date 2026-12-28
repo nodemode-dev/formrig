@@ -8,8 +8,8 @@ import { pickFiles, storeFile } from './store';
 import { DEFAULTS, LEG_LABEL, optionArgs, ORIENT_DEFAULT, PELVIS_DEFAULT, readBatch, readChains, readClips, readOptions, readOutcome, STRIDE_DEFAULT, type ChainRow, type ClipRow, type Orient, type Pelvis, type RetargetOptions, type SourceKind, type Stride } from './types';
 
 const STORE = 'formrig.retarget.options';
-const FILTERS = [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc', 'glb', 'gltf'] }];
-const ACCEPT = '.fbx,.bvh,.amc,.asf,.glb,.gltf';
+const FILTERS = [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc'] }];
+const ACCEPT = '.fbx,.bvh,.amc,.asf';
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const baseName = (p: string): string => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);

@@ -3,7 +3,7 @@ use glam::Vec3;
 use serde_json::{json, Value};
 
 use crate::doc_cmds::summary_of;
-use crate::{args, no_args, Command, CommandError, Group, Session, READ, SET, WRITE};
+use crate::{args, follow, no_args, Command, CommandError, Group, Session, READ, SET, WRITE};
 
 fn bad(m: impl Into<String>) -> CommandError {
     CommandError::new("bad_args", m)
@@ -46,6 +46,18 @@ fn need_skeleton(s: &Session) -> Result<(), CommandError> {
         return Err(CommandError::new("no_skeleton", "build or import a skeleton first"));
     }
     Ok(())
+}
+
+fn joint_index(s: &Session, name: &str) -> Option<usize> {
+    s.doc.skeleton.as_ref()?.joints.iter().position(|j| j.name == name)
+}
+
+fn joint_named(s: &Session, index: usize) -> Option<String> {
+    s.doc.skeleton.as_ref()?.joints.get(index).map(|j| j.name.clone())
+}
+
+fn name_taken(name: &str) -> CommandError {
+    CommandError::new("bad_joint", format!("another joint is already named {name}; joint names must be unique"))
 }
 
 fn commit(s: &mut Session, label: &str, mut doc: Document) {
@@ -281,6 +293,9 @@ fn build(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     let provisional = a.get("bind").and_then(Value::as_str) != Some("none");
     let mut doc = s.doc.clone();
     frg_rig::build(&mut doc, provisional, flag(a, "replace_skin", false)).map_err(|(code, m)| CommandError::new(code, m))?;
+    doc.skin_locks.clear();
+    doc.ext.remove(follow::LAYERS);
+    follow::clips(&s.doc, &mut doc);
     commit(s, "Build skeleton", doc);
     Ok(summary_of(s))
 }
@@ -306,6 +321,7 @@ fn joint_move(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     need_skeleton(s)?;
     let mut doc = s.doc.clone();
     frg_rig::joint_move(&mut doc, uint(a, "index")?, vec3(a, "position")?, flag(a, "mirror", true)).map_err(|e| CommandError::new("bad_joint", e))?;
+    follow::clips(&s.doc, &mut doc);
     commit(s, "Move joint", doc);
     Ok(summary_of(s))
 }
@@ -330,6 +346,9 @@ fn joint_add(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     if name.is_empty() {
         return Err(bad("name must not be empty"));
     }
+    if joint_index(s, &name).is_some() {
+        return Err(name_taken(&name));
+    }
     frg_rig::joint_add(&mut doc, uint(a, "parent")?, &name, vec3(a, "position")?).map_err(|e| CommandError::new("bad_joint", e))?;
     commit(s, "Add joint", doc);
     Ok(summary_of(s))
@@ -342,7 +361,11 @@ fn remove_schema() -> Value {
 fn joint_remove(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     need_skeleton(s)?;
     let mut doc = s.doc.clone();
-    frg_rig::joint_remove(&mut doc, uint(a, "index")?).map_err(|e| CommandError::new("bad_joint", e))?;
+    let index = uint(a, "index")?;
+    frg_rig::joint_remove(&mut doc, index).map_err(|e| CommandError::new("bad_joint", e))?;
+    doc.skin_locks = doc.skin_locks.iter().filter(|j| **j != index).map(|j| if *j > index { j - 1 } else { *j }).collect();
+    follow::layers_without(&s.doc, &mut doc, index);
+    follow::clips(&s.doc, &mut doc);
     commit(s, "Remove joint", doc);
     Ok(summary_of(s))
 }
@@ -354,7 +377,15 @@ fn rename_schema() -> Value {
 fn joint_rename(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     need_skeleton(s)?;
     let mut doc = s.doc.clone();
-    frg_rig::joint_rename(&mut doc, uint(a, "index")?, args::string(a, "name")?.trim()).map_err(|e| CommandError::new("bad_joint", e))?;
+    let (index, name) = (uint(a, "index")?, args::string(a, "name")?.trim());
+    let old = joint_named(s, index);
+    if joint_index(s, name).is_some_and(|i| i != index) {
+        return Err(name_taken(name));
+    }
+    frg_rig::joint_rename(&mut doc, index, name).map_err(|e| CommandError::new("bad_joint", e))?;
+    if let Some(old) = old.filter(|n| joint_index(s, n) == Some(index)) {
+        frg_convert::rename_joint(&mut doc, &old, name);
+    }
     commit(s, "Rename joint", doc);
     Ok(summary_of(s))
 }
@@ -367,6 +398,7 @@ fn joint_reparent(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     need_skeleton(s)?;
     let mut doc = s.doc.clone();
     frg_rig::joint_reparent(&mut doc, uint(a, "index")?, uint(a, "parent")?).map_err(|e| CommandError::new("bad_joint", e))?;
+    follow::clips(&s.doc, &mut doc);
     commit(s, "Reparent joint", doc);
     Ok(summary_of(s))
 }
@@ -375,6 +407,7 @@ fn mirror(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     need_skeleton(s)?;
     let mut doc = s.doc.clone();
     frg_rig::mirror_joints(&mut doc, args::string(a, "from")? == "left").map_err(|e| CommandError::new("bad_joint", e))?;
+    follow::clips(&s.doc, &mut doc);
     commit(s, "Mirror joints", doc);
     Ok(summary_of(s))
 }
@@ -397,6 +430,7 @@ fn roll(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
     };
     let mut doc = s.doc.clone();
     frg_rig::roll(&mut doc, mode).map_err(|e| CommandError::new("bad_joint", e))?;
+    follow::clips(&s.doc, &mut doc);
     commit(s, "Roll joints", doc);
     Ok(summary_of(s))
 }
@@ -529,7 +563,7 @@ pub(crate) fn commands() -> Vec<Command> {
             mcp: "rig_joint_rename",
             group: Group::Rig,
             label: "Rename Joint",
-            description: "Rename a joint. Returns doc.summary.",
+            description: "Rename a joint. Clips, controls, drivers, springs and retarget chains that use it follow. A name another joint has is refused with bad_joint. Returns doc.summary.",
             keys: &[],
             hints: SET,
             schema: rename_schema,

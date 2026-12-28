@@ -12,6 +12,7 @@ mod face_cmds;
 mod face_rig_cmds;
 mod face_shape_cmds;
 mod file_cmds;
+mod follow;
 mod game_export_cmds;
 mod helpers_cmds;
 mod history;

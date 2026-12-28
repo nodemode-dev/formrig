@@ -62,16 +62,48 @@ export async function writeOrAsk<T>(send: (overwrite: boolean) => Promise<T>, pa
   return send(true);
 }
 
+const FILE_EVENT = /^file[._]/;
+const SWAPS = /^(file[._](new|open|import|save)|history[._](undo|redo))$/;
+const NOTES_SHOWN = 3;
+const NOTES_MS = 10000;
+
 export class Files {
+  private own: Promise<void> = Promise.resolve();
+  private taken = '';
+  private turn = 0;
+
   constructor(private readonly c: FileCtx) {}
 
   async refresh(): Promise<void> {
     try { this.c.onSummary(await this.c.engine.call<DocSummary>('doc.summary')); } catch { this.c.onSummary(null); }
   }
 
+  changed(name: string): void {
+    this.turn += 1;
+    if (!FILE_EVENT.test(name)) this.c.session.touch();
+    void (SWAPS.test(name) ? this.follow() : this.refresh());
+  }
+
+  private async follow(): Promise<void> {
+    await this.own;
+    const turn = this.turn;
+    let s: DocSummary;
+    try { s = await this.c.engine.call<DocSummary>('doc.summary'); } catch { this.c.onSummary(null); return; }
+    if (turn !== this.turn) return this.follow();
+    const open = this.c.session;
+    const imported = s.path === open.path && JSON.stringify(s) === this.taken;
+    if (open.active && !imported && (s.path !== open.path || s.dirty !== open.dirty || s.name !== open.docName)) {
+      open.set(s.path, s.dirty, s.name);
+      void open.pull();
+    }
+    this.c.onSummary(s);
+  }
+
   private async guard<T>(label: string, run: () => Promise<T>): Promise<T | undefined> {
     const end = this.c.status.working(label);
-    try { return await run(); } catch (err) {
+    const work = run();
+    this.own = Promise.all([this.own, work.then(() => undefined, () => undefined)]).then(() => undefined);
+    try { return await work; } catch (err) {
       this.c.toast(message(err), 'error');
       this.c.status.setHint(message(err), true);
       return undefined;
@@ -83,7 +115,7 @@ export class Files {
     if (!s.active || !s.dirty || !this.c.prefs().askBeforeReplace) return true;
     const choice = await askSaveChanges(s.name());
     if (choice === 'cancel') return false;
-    if (choice === 'save') await this.save();
+    if (choice === 'save') return this.save();
     return true;
   }
 
@@ -97,10 +129,19 @@ export class Files {
   }
 
   private landed(s: DocSummary, remember: string | null, kind: 'project' | 'model', project: string | null): void {
+    this.taken = JSON.stringify(s);
     this.c.session.set(project, false, s.name || '');
     if (remember) this.c.session.remember(remember, kind, this.c.prefs().recentFileCount);
     this.c.onSummary(s);
     void this.c.session.pull();
+    this.notes(s);
+  }
+
+  private notes(s: DocSummary): void {
+    const notes = s.warnings ?? [];
+    if (!notes.length) return;
+    const more = notes.length > NOTES_SHOWN ? ` · +${notes.length - NOTES_SHOWN}` : '';
+    toast(`${s.name}: ${notes.slice(0, NOTES_SHOWN).join(' · ')}${more}`, 'info', { ms: Math.max(NOTES_MS, this.c.prefs().noticeSeconds * 1000) });
   }
 
   async importPath(path: string): Promise<void> {
@@ -187,31 +228,34 @@ export class Files {
     return promptName('Save As', current ?? `${folder}${fallback}`, 'Save');
   }
 
-  async save(): Promise<void> {
+  async save(): Promise<boolean> {
     const s = this.c.session;
-    if (!s.active) return;
-    if (s.path && PROJECT_EXT.test(s.path)) { await this.saveTo(s.path, false); return; }
-    await this.saveAs();
+    if (!s.active) return false;
+    if (s.path && PROJECT_EXT.test(s.path)) return this.saveTo(s.path, false);
+    return this.saveAs();
   }
 
-  async saveAs(): Promise<void> {
+  async saveAs(): Promise<boolean> {
     const s = this.c.session;
-    if (!s.active) return;
+    if (!s.active) return false;
     const base = (s.name() || 'Untitled').replace(/\.[^.]+$/, '');
     const path = await this.target('project', s.path, `${base}.frig`);
-    if (!path) return;
-    await this.saveTo(path, nativeDialogs());
-    if (s.path === path && !s.dirty) offerDevice(path);
+    if (!path) return false;
+    const saved = await this.saveTo(path, nativeDialogs());
+    if (saved) offerDevice(path);
+    return saved;
   }
 
-  private async saveTo(path: string, asked: boolean): Promise<void> {
-    await this.guard('Saving', async () => {
-      if (!(await writeOrAsk((overwrite) => this.c.engine.call('file.save', { path, overwrite }), path, asked))) return;
+  private async saveTo(path: string, asked: boolean): Promise<boolean> {
+    const saved = await this.guard('Saving', async () => {
+      if (!(await writeOrAsk((overwrite) => this.c.engine.call('file.save', { path, overwrite }), path, asked))) return false;
       this.c.session.set(path, false, this.c.session.docName);
       this.c.session.remember(path, 'project', this.c.prefs().recentFileCount);
       void this.c.session.pull();
       await this.refresh();
+      return true;
     });
+    return saved === true;
   }
 
   async exportAs(format: 'glb' | 'gltf' | 'vrm' | 'bvh'): Promise<void> {

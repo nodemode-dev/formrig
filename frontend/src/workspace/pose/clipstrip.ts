@@ -18,7 +18,7 @@ interface ImportResult { clips?: Array<{ name?: string }>; mapped?: number; unma
 
 async function pickClipPath(): Promise<string | null> {
   const core = await import('@tauri-apps/api/core');
-  const chosen = await core.invoke<string | null>('plugin:dialog|open', { options: { multiple: false, directory: false, filters: [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc', 'glb', 'gltf'] }] } });
+  const chosen = await core.invoke<string | null>('plugin:dialog|open', { options: { multiple: false, directory: false, filters: [{ name: 'Animation', extensions: ['fbx', 'bvh', 'amc'] }] } });
   return typeof chosen === 'string' ? chosen : null;
 }
 

@@ -25,6 +25,15 @@ fn unique(doc: &Document, name: &str) -> String {
     (2..).map(|n| format!("{name} {n}")).find(|c| !doc.clips.iter().any(|x| x.name == *c)).unwrap_or_else(|| name.to_string())
 }
 
+pub(crate) fn separate_names(doc: &mut Document) {
+    for i in 1..doc.clips.len() {
+        let name = doc.clips[i].name.clone();
+        if doc.clips[..i].iter().any(|c| c.name == name) {
+            doc.clips[i].name = unique(doc, &name);
+        }
+    }
+}
+
 fn index_arg(s: &Session, a: &Value) -> Result<usize, CommandError> {
     let i = a.get("index").and_then(Value::as_u64).ok_or_else(|| CommandError::new("bad_args", "index must be a non-negative integer"))? as usize;
     if i >= s.doc.clips.len() {
@@ -164,7 +173,17 @@ fn rename(s: &mut Session, a: &Value) -> Result<Value, CommandError> {
         return Err(CommandError::new("bad_args", "name must not be empty"));
     }
     let mut next = s.doc.clone();
-    next.clips[i].name = name;
+    if next.clips[i].name != name {
+        let first = next.clips.iter().position(|c| c.name == next.clips[i].name) == Some(i);
+        let old = std::mem::take(&mut next.clips[i].name);
+        let name = unique(&next, &name);
+        let mut tracks = frg_lipsync::tracks(&next);
+        if first && !old.is_empty() && tracks.iter().any(|t| t.name == old) {
+            tracks.iter_mut().filter(|t| t.name == old).for_each(|t| t.name = name.clone());
+            frg_lipsync::store(&mut next, &tracks);
+        }
+        next.clips[i].name = name;
+    }
     next.dirty = true;
     s.replace("Rename Clip", next);
     Ok(with_clips(s))

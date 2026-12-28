@@ -12,7 +12,7 @@ File, Send to..., or the Send to block in the Export tab. Targets:
 | Unity | FBX | the Unity profile |
 | Unreal | FBX | the Unreal profile |
 
-Files go to `<data>/GoF` as `<stem>_<target>.<ext>`, so targets never overwrite each other. The gof.json file follows formsculpt's shape (`gof`, `app`, `version`, `up_axis`, `mm_per_unit`, `objects`) plus `skin`, `joints`, `profile` and `up` for each entry. The profile's check runs first; a profile with error findings writes nothing and says why. The window shows which of formcraft, formfabric and formsurface are running (a green dot) by asking their local health route; Blender, Unity, Unreal and Any show no dot.
+Files go to `<data>/GoF` as `<stem>_<target>.<ext>`, so targets never overwrite each other. The stem is the character's name with everything but English letters and digits as `_`. When another character already has that file, six letters and digits made from the name are added (`<stem>_<mark>_<target>.<ext>`), so two characters never share one file; sending a character again always replaces its own. The gof.json file follows formsculpt's shape (`gof`, `app`, `version`, `up_axis`, `mm_per_unit`, `objects`) plus `skin`, `joints`, `profile` and `up` for each entry. The profile's check runs first; a profile with error findings writes nothing and says why. The window shows which of formcraft, formfabric and formsurface are running (a green dot) by asking their local health route; Blender, Unity, Unreal and Any show no dot.
 
 ## Receive
 
@@ -28,7 +28,7 @@ Weights you paint, joints you move and shapes you edit in Unity or Unreal can re
 
 1. In FormRig, send to Unity or Unreal as before. Every send also writes a small send record under `<data>/GoF/.sends/`: a fingerprint of the document (joint names, mesh names, vertex counts), the joint names, the morph names and a hash of every weight row. The gof.json file gains `doc` and `record` for the entry.
 2. In Unity choose Tools > FormRig > Send Edits Back (or Send Edits Back (selected)). In Unreal run `formrig_gof.send_back()` in the Python console with the skeletal mesh selected. Each script writes a GLB (an FBX in Unreal as a fallback) with the id of the send inside, a `<name>.frgreturn` file and an entry in a `Return` folder of the GoF folder.
-3. FormRig sees the new file within a second (the folder is polled once a second, and a file is read only after it has stopped changing). A toast says edits arrived. The Export tab has a **Received edits** card under Send.
+3. FormRig sees the new file within a second (the folder is polled once a second, and a file is read only after it has stopped changing). A toast says edits arrived. The Export tab has a **Received edits** card under Send. The scripts write a second round of edits over the same file names; FormRig tells it by its time, shows it as New again and reads it afresh.
 
 ### The Received edits card
 

@@ -16,11 +16,13 @@ The new skeleton is bound rigidly: each vertex follows its nearest bone with wei
 | --- | --- |
 | Move | the gizmo moves the joint; its parent bone is re-aimed at it and the children stay in place |
 | Add | a new joint under a parent at a world position |
-| Remove | the children move to the parent and the joint's weights go to the parent |
-| Rename | any name; see [Convert](Convert) for renaming a whole convention |
+| Remove | the children move to the parent and the joint's weights go to the parent, in paint layers too |
+| Rename | any name no other joint has; clips, controls, drivers, springs and retarget chains follow. See [Convert](Convert) for renaming a whole convention |
 | Reparent | drag a row onto another in the joint tree; the joint keeps its world position |
 | Mirror | copy the joints of one side onto their counterparts (matched by `left` and `right`, `_l` and `_r`, `.L` and `.R`) |
 | Roll | recompute orientation: `auto` (limb plane for limbs, world up elsewhere), `world_up` or `plane` |
+
+Clips keep up with these edits: their keys are rewritten so that each joint moves as before, measured from the new rest pose. Building a skeleton again does the same for joints that keep their name, and it removes paint layers and joint locks.
 
 While the rig is still on its first rigid bind, joint edits redo that bind. After a real bind or any weight edit, they do not.
 
