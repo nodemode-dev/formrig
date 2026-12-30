@@ -134,6 +134,21 @@ AI rigging models, cloud rigging, add-ons and the terminal are not available on 
 - **Window:** vanilla TypeScript and Vite with a three.js viewport, 26 themes and 30 languages (`frontend/`).
 - **Service:** a FastAPI engine service on 127.0.0.1:8370 that hosts files, jobs and the AI adapters (`backend/`).
 
+<!-- formbench:start -->
+## FormBench
+
+<p>
+  <a href="https://formai.tools/benchmarks/formrig/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://formai.tools/benchmarks/formrig/score-dark.svg">
+      <img src="https://formai.tools/benchmarks/formrig/score.svg" alt="FormRig's current FormBench scores: Parity and Beyond" width="720">
+    </picture>
+  </a>
+</p>
+
+How FormRig compares with what it replaces and with its open rivals, check by check: [formai.tools/benchmarks/formrig](https://formai.tools/benchmarks/formrig/). The picture always shows the newest scores.
+<!-- formbench:end -->
+
 ## Download
 
 | Platform | Download | Release |
