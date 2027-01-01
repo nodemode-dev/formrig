@@ -43,7 +43,7 @@ Sections: General, Interface, Workspace, Performance, Rigging Defaults, File Han
 
 | Format | Read | Write |
 | --- | --- | --- |
-| GLB, glTF | yes (first skin only; other skins lose weights with a warning) | yes |
+| GLB, glTF | yes, with spring bones and the custom properties of nodes (first skin only; other skins lose weights with a warning) | yes |
 | FBX | yes (converted to Y up and metres; animation-only files are read as clips) | yes, FBX 7.4 binary |
 | OBJ, STL, PLY | yes (PLY big endian is refused) | no |
 | VRM | read as GLB | VRM 1.0 and 0.x |

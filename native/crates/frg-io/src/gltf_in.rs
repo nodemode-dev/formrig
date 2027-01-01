@@ -9,6 +9,7 @@ mod vrm_in;
 type Channel<T> = (Vec<f32>, Vec<T>);
 type Keys = (Channel<[f32; 4]>, Channel<[f32; 3]>);
 
+pub(crate) const NODE_EXTRAS: &str = "node_extras";
 const HOLD: f32 = 1e-4;
 const MAX_DATA_URI: usize = 256 << 20;
 const MAX_BUFFER: u64 = 512 << 20;
@@ -183,6 +184,30 @@ fn joined((turned, moved): Keys, rest: [f32; 4]) -> (Vec<f32>, Vec<[f32; 4]>, Ve
     let rotations = times.iter().map(|t| frg_anim::sample(&turned, *t).map_or(rest, |k| k.0.to_array())).collect();
     let translations = times.iter().filter_map(|t| frg_anim::sample(&moved, *t)?.1).map(|p| p.to_array()).collect();
     (times, rotations, translations)
+}
+
+fn read_node_extras(doc: &mut Document, src: &gltf::Document) {
+    let mut times: HashMap<&str, usize> = HashMap::new();
+    for node in &doc.nodes {
+        *times.entry(node.name.as_str()).or_default() += 1;
+    }
+    let mut kept = Vec::new();
+    let mut lost = 0usize;
+    for (raw, node) in src.as_json().nodes.iter().zip(&doc.nodes) {
+        let Some(extras) = raw.extras.as_ref().and_then(|e| serde_json::from_str::<serde_json::Value>(e.get()).ok()).filter(|e| !e.is_null()) else { continue };
+        if times[node.name.as_str()] == 1 {
+            kept.push(serde_json::json!({"joint": node.name, "extras": extras}));
+        } else {
+            lost += 1;
+        }
+    }
+    doc.ext.remove(NODE_EXTRAS);
+    if !kept.is_empty() {
+        doc.ext.insert(NODE_EXTRAS.into(), serde_json::Value::Array(kept));
+    }
+    if lost > 0 {
+        doc.warnings.push(format!("the custom properties of {lost} node(s) were not kept: another node has the same name"));
+    }
 }
 
 pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
@@ -470,6 +495,7 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Document, String> {
             doc.ext.extend(map);
         }
     }
+    read_node_extras(&mut doc, src);
     vrm_in::read(&mut doc, bytes);
     if doc.meshes.is_empty() && doc.nodes.is_empty() {
         return Err("the glTF file has no meshes".into());
