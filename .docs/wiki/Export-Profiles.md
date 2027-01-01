@@ -6,7 +6,7 @@ The Export tab writes the document for a target. A profile sets names, axes, uni
 
 | Format | Notes |
 | --- | --- |
-| GLB, glTF | skin, joints, morphs, clips and the FormRig data kept; the skin always passes the Khronos validator |
+| GLB, glTF | skin, joints, morphs, clips and the FormRig data kept; spring chains and colliders as `VRMC_springBone`, which other apps read; custom properties of nodes as they came in; the skin always passes the Khronos validator |
 | FBX | FBX 7.4 binary written by FormRig (no Autodesk SDK). Axis (Y up or Z up), forward, unit (metres or centimetres), embedded animation, and numbered blend shape names for tools that need them |
 | VRM | 1.0 and 0.x: humanoid bones, expressions, look-at, first person, spring bones and licence fields |
 | BVH | one clip, chosen unit, order and rate |

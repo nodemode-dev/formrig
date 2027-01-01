@@ -39,7 +39,7 @@ Live preview steps the simulation while you pose or play. It runs for 2.5 second
 
 ## Export
 
-VRM 1.0 and 0.x write the chains and colliders as spring bones. A chain is cut where a joint is not below the one before, a chain needs at least two joints, and chains may not share nodes. VRM 0.x writes one bone group per chain with the mean settings and turns capsules into rows of spheres.
+VRM 1.0 and 0.x, GLB and glTF write the chains and colliders as spring bones. GLB and glTF use the same `VRMC_springBone` extension as VRM 1.0, and FormRig reads it back from any glTF file that has it. A chain is cut where a joint is not below the one before, a chain needs at least two joints, and chains may not share nodes. VRM 0.x writes one bone group per chain with the mean settings and turns capsules into rows of spheres.
 
 The PhysBones parameter map is a heuristic table for VRChat (pull, spring, momentum, stiffness, gravity). Its numeric ranges are not documented by VRChat, so treat the values as a starting point.
 
