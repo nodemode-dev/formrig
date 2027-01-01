@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use frg_core::{AlphaMode, Document, Material};
 use serde_json::{json, Map, Value};
 
+use crate::gltf_in::NODE_EXTRAS;
+
 const F32: u32 = 5126;
 const U16: u32 = 5123;
 const U32: u32 = 5125;
@@ -171,6 +173,7 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
     };
 
     let has_skin = doc.skeleton.as_ref().is_some_and(|s| !s.joints.is_empty());
+    let node_extras: HashMap<&str, &Value> = doc.ext.get(NODE_EXTRAS).and_then(Value::as_array).into_iter().flatten().filter_map(|e| Some((e["joint"].as_str()?, e.get("extras")?))).collect();
     let mut nodes: Vec<Value> = Vec::new();
     let mut placed = vec![false; doc.meshes.len()];
     let mut mesh_node: Vec<Option<usize>> = vec![None; doc.meshes.len()];
@@ -199,6 +202,9 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
                 n.insert("skin".into(), json!(0));
             }
         }
+        if let Some(extras) = node_extras.get(node.name.as_str()) {
+            n.insert("extras".into(), (*extras).clone());
+        }
         nodes.push(Value::Object(n));
     }
     let mut roots: Vec<usize> = doc.roots();
@@ -217,7 +223,7 @@ pub(crate) fn build(doc: &Document, buffer_uri: Option<&str>) -> Result<(Value, 
 
     let mut root = Map::new();
     root.insert("asset".into(), json!({"version": "2.0", "generator": format!("FormRig {}", crate::APP_VERSION)}));
-    let carried: std::collections::BTreeMap<&String, &Value> = doc.ext.iter().filter(|(k, _)| k.as_str() != "paint_layers").collect();
+    let carried: std::collections::BTreeMap<&String, &Value> = doc.ext.iter().filter(|(k, _)| !["paint_layers", NODE_EXTRAS].contains(&k.as_str())).collect();
     if !carried.is_empty() {
         root.insert("extras".into(), json!({"formrig": carried}));
     }

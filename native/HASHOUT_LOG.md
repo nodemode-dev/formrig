@@ -2,6 +2,14 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.3 · 2027-01-01 · custom node properties (frg-io gltf_in.rs, gltf_out.rs)
+
+- The `extras` of glTF nodes are kept in `ext.node_extras` as `{joint, extras}` rows and written back on the node with that name by GLB, glTF, VRM and the project scene. FormCharacter keeps its joint ranges there (`limits`), and they were lost on the way through FormRig.
+- The row names its node with the key `joint` because `frg-convert` :: `rewrite` renames the value of that key in every part of `ext`, so the rows follow a renamed joint and a change of naming convention with no code of their own.
+- FormRig does not read or change what is inside. Turning or scaling the model with Fix leaves the values as the file had them.
+- Two nodes with one name cannot be told apart by a row, so theirs are left out and the import says so. `core::Node` has no field for them, and the crate is the pack's.
+- FBX and USD get no custom properties.
+
 ## v0.23.3 · 2027-01-01 · spring bones in plain glTF (frg-io vrm_in.rs, gltf_out.rs, vrm.rs)
 
 - `VRMC_springBone` is an extension of its own and needs no `VRMC_vrm` beside it. `vrm_in.rs` :: `read_springs` runs for every glTF; before, a GLB with only the spring extension lost its chains and colliders without a word. Springs in `extras.formrig` still win over the extension, since they also hold grids and tuning.
