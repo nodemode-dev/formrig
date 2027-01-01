@@ -2,6 +2,10 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.3 · 2027-01-01 · FBX names its textures from the file's own folder (frg-io fbx_out.rs)
+
+- `FileName` and `Filename` held the absolute path on the exporting computer (v0.10.0), so a shared FBX carried the name of the user's home folder, and the path meant nothing on another computer. Both now repeat `RelativeFilename`, `NAME.textures/file.ext`, which is what Export-Profiles.md promised. `write_fbx_textures` still uses `opts.target` to place the copies.
+
 ## v0.23.3 · 2027-01-01 · custom node properties (frg-io gltf_in.rs, gltf_out.rs)
 
 - The `extras` of glTF nodes are kept in `ext.node_extras` as `{joint, extras}` rows and written back on the node with that name by GLB, glTF, VRM and the project scene. FormCharacter keeps its joint ranges there (`limits`), and they were lost on the way through FormRig.

@@ -125,15 +125,15 @@ pub fn write_fbx_textures(doc: &Document, opts: &FbxOptions) -> Result<Vec<Strin
     Ok(written)
 }
 
-fn video_node(id: i64, name: &str, rel: &str, abs: &str, content: Option<&[u8]>) -> N {
+fn video_node(id: i64, name: &str, rel: &str, content: Option<&[u8]>) -> N {
     let mut n = N::new("Video")
         .l(id)
         .s(&nm(name, "Video"))
         .s("Clip")
         .k(leaf("Type", V::S("Clip".into())))
-        .k(props70(vec![p70("Path", "KString", "XRefUrl", "", vec![V::S(abs.to_string())])]))
+        .k(props70(vec![p70("Path", "KString", "XRefUrl", "", vec![V::S(rel.to_string())])]))
         .k(leaf("UseMipMap", V::I32(0)))
-        .k(leaf("Filename", V::S(abs.to_string())))
+        .k(leaf("Filename", V::S(rel.to_string())))
         .k(leaf("RelativeFilename", V::S(rel.to_string())));
     if let Some(bytes) = content {
         n = n.k(leaf("Content", V::Raw(bytes.to_vec())));
@@ -141,7 +141,7 @@ fn video_node(id: i64, name: &str, rel: &str, abs: &str, content: Option<&[u8]>)
     n
 }
 
-fn texture_node(id: i64, name: &str, rel: &str, abs: &str) -> N {
+fn texture_node(id: i64, name: &str, rel: &str) -> N {
     N::new("Texture")
         .l(id)
         .s(&nm(name, "Texture"))
@@ -151,7 +151,7 @@ fn texture_node(id: i64, name: &str, rel: &str, abs: &str) -> N {
         .k(leaf("TextureName", V::S(nm(name, "Texture"))))
         .k(props70(vec![p70("UseMaterial", "bool", "", "", vec![V::I32(1)]), p70("UseMipMap", "bool", "", "", vec![V::I32(0)]), pe("WrapModeU", 0), pe("WrapModeV", 0)]))
         .k(leaf("Media", V::S(nm(name, "Video"))))
-        .k(leaf("FileName", V::S(abs.to_string())))
+        .k(leaf("FileName", V::S(rel.to_string())))
         .k(leaf("RelativeFilename", V::S(rel.to_string())))
         .k(N::new("ModelUVTranslation").p(V::F64(0.0)).p(V::F64(0.0)))
         .k(N::new("ModelUVScaling").p(V::F64(1.0)).p(V::F64(1.0)))
@@ -672,22 +672,18 @@ pub fn to_fbx_with(doc: &Document, opts: &FbxOptions, index_morph_names: bool) -
         for (prop, label, image) in slots {
             let Some(ii) = image else { continue };
             let rel = &texture_paths[ii];
-            let abs = match opts.target.as_deref().and_then(|t| std::path::Path::new(t).parent()) {
-                Some(dir) if dir.is_absolute() => dir.join(rel).to_string_lossy().replace('\\', "/"),
-                _ => rel.clone(),
-            };
             let video = match video_of.get(&ii) {
                 Some(v) => *v,
                 None => {
                     let v = sc.id();
                     let embedded = (texture_mode == FbxTextures::Embed).then(|| doc.images[ii].bytes.as_slice());
-                    sc.add("Video", video_node(v, &format!("{name}_{label}"), rel, &abs, embedded));
+                    sc.add("Video", video_node(v, &format!("{name}_{label}"), rel, embedded));
                     video_of.insert(ii, v);
                     v
                 }
             };
             let tid = sc.id();
-            sc.add("Texture", texture_node(tid, &format!("{name}_{label}"), rel, &abs));
+            sc.add("Texture", texture_node(tid, &format!("{name}_{label}"), rel));
             sc.oo(video, tid);
             sc.op(tid, mat_id[mi], prop);
             texture_total += 1;
