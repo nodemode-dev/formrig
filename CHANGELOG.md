@@ -2,6 +2,17 @@
 
 Versions follow `v*.*.*` with dots. Dates are UTC.
 
+## 0.23.3 · 2027-01-01
+
+A fix release: hair, cloth and joint ranges survive the way through FormRig in GLB and glTF files.
+
+Fixed
+
+- Opening a GLB or glTF file brings its spring bones in: chains, colliders and collider groups. Before, they were read from VRM files only, and any other file lost them without a notice.
+- GLB and glTF files carry the spring bones in the form other apps read. Before, they sat in a part of the file that only FormRig knows, so hair and cloth hung still everywhere else.
+- Custom properties on joints and other nodes stay in GLB, glTF and VRM files and in projects, and follow a renamed joint. FormCharacter keeps its joint ranges there, and they were lost.
+- An FBX names its texture files from its own folder. Before, it also held the full path on the computer that wrote it, with the name of the home folder.
+
 ## 0.23.2 · 2026-12-25
 
 A fix release: your work survives a cancelled save, joint edits, imports and exports.
