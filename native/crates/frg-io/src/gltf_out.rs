@@ -405,8 +405,18 @@ fn pad(buf: &mut Vec<u8>, with: u8) {
     }
 }
 
+fn with_springs(doc: &Document, root: &mut Value) {
+    let (Some(spring), _) = crate::vrm::springs(doc, &mut Vec::new()) else { return };
+    root["extensions"]["VRMC_springBone"] = spring;
+    match root["extensionsUsed"].as_array_mut() {
+        Some(used) => used.push(json!("VRMC_springBone")),
+        None => root["extensionsUsed"] = json!(["VRMC_springBone"]),
+    }
+}
+
 pub fn to_glb(doc: &Document) -> Result<Vec<u8>, String> {
-    let (json, bin) = build(doc, None)?;
+    let (mut json, bin) = build(doc, None)?;
+    with_springs(doc, &mut json);
     pack(&json, bin)
 }
 
@@ -435,7 +445,8 @@ pub(crate) fn pack(json: &Value, bin: Vec<u8>) -> Result<Vec<u8>, String> {
 }
 
 pub fn to_gltf(doc: &Document, bin_name: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
-    let (json, bin) = build(doc, Some(bin_name))?;
+    let (mut json, bin) = build(doc, Some(bin_name))?;
+    with_springs(doc, &mut json);
     let text = serde_json::to_vec_pretty(&json).map_err(|e| e.to_string())?;
     Ok((text, bin))
 }

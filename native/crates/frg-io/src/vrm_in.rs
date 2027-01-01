@@ -184,17 +184,20 @@ fn read_v1(doc: &mut Document, root: &Value, notes: &mut Vec<String>) {
             doc.ext.insert("vrm".into(), Value::Object(kept));
         }
     }
-    if let Some(sb) = root["extensions"].get("VRMC_springBone") {
-        if !doc.ext.contains_key("spring") {
-            let count = sb["springs"].as_array().map_or(0, Vec::len);
-            match springs(doc, sb) {
-                Ok(Some(cfg)) => {
-                    doc.ext.insert("spring".into(), cfg);
-                }
-                Ok(None) => {}
-                Err(why) => notes.push(format!("the file's {count} spring bone chain(s) and their colliders were not kept: {why}")),
-            }
+}
+
+fn read_springs(doc: &mut Document, root: &Value, notes: &mut Vec<String>) {
+    let Some(sb) = root["extensions"].get("VRMC_springBone") else { return };
+    if doc.ext.contains_key("spring") {
+        return;
+    }
+    let count = sb["springs"].as_array().map_or(0, Vec::len);
+    match springs(doc, sb) {
+        Ok(Some(cfg)) => {
+            doc.ext.insert("spring".into(), cfg);
         }
+        Ok(None) => {}
+        Err(why) => notes.push(format!("the file's {count} spring bone chain(s) and their colliders were not kept: {why}")),
     }
 }
 
@@ -370,8 +373,7 @@ pub fn read(doc: &mut Document, bytes: &[u8]) {
         read_v1(doc, &root, &mut notes);
     } else if root["extensions"].get("VRM").is_some() {
         read_v0(doc, &root, &mut notes);
-    } else {
-        return;
     }
+    read_springs(doc, &root, &mut notes);
     doc.warnings.extend(notes);
 }

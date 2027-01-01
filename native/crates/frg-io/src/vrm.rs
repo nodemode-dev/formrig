@@ -658,7 +658,7 @@ fn spring_joint(node: usize, p: &Value) -> Value {
     })
 }
 
-fn springs(doc: &Document, notes: &mut Vec<String>) -> (Option<Value>, Value) {
+pub(crate) fn springs(doc: &Document, notes: &mut Vec<String>) -> (Option<Value>, Value) {
     let none = json!({"colliders": 0, "colliderGroups": 0, "springs": 0, "joints": 0, "dropped": 0, "gridWarnings": []});
     let (Some(s), Some(sk)) = (doc.ext.get("spring"), doc.skeleton.as_ref()) else { return (None, none) };
     let mut node_of: HashMap<&str, usize> = HashMap::new();

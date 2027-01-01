@@ -2,6 +2,12 @@
 
 Living context for the Rust engine. What would be comments in the crates lives here, newest first. Read before editing anything under `native/`.
 
+## v0.23.3 · 2027-01-01 · spring bones in plain glTF (frg-io vrm_in.rs, gltf_out.rs, vrm.rs)
+
+- `VRMC_springBone` is an extension of its own and needs no `VRMC_vrm` beside it. `vrm_in.rs` :: `read_springs` runs for every glTF; before, a GLB with only the spring extension lost its chains and colliders without a word. Springs in `extras.formrig` still win over the extension, since they also hold grids and tuning.
+- `to_glb` and `to_gltf` add the extension through `with_springs`, which uses the same `vrm.rs` :: `springs` as the VRM file. It is not in `build`, because the two VRM writers call `build` and write their own extensions. A chain that cannot be written is left out of the extension and stays in `extras.formrig`.
+- The project scene is written with `to_glb`, so it holds the extension too; the manifest is still what a project is read from.
+
 ## v0.23.2 · 2026-12-25 · glTF material settings (frg-io gltf_in.rs, gltf_out.rs, vrm.rs, frg-gameexport)
 
 - Alpha mode and cutoff, two-sided, metallic, roughness, normal scale and occlusion strength are read into `Material` and written as they are by GLB, glTF, VRM, the project scene and the game export. A material read from FBX keeps the defaults 0 and 0.8, one-sided, and `AlphaMode::Auto`, which writes BLEND below full alpha as before. Projects saved earlier hold those same values in their scene, so they open and export as they did.
